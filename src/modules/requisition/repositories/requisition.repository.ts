@@ -19,6 +19,7 @@ import {
 } from "@/db/schema";
 
 import type {
+  PendingDeliveryGateDto,
   RequisitionDto,
   RequisitionLineDto,
   RequisitionListItemDto,
@@ -478,9 +479,8 @@ export async function insertAcknowledgementReceipt(
 }
 
 /**
- * The request's prepared dispatch that has not been released yet, if any. A
- * request has at most one open AR at a time; released dispatches stay as
- * history, so a partial issue can be followed by another for the remainder.
+ * The request's prepared dispatch awaiting the Inventory Manager's For Delivery
+ * gate, if any.
  */
 export async function findPreparedDispatchByRequisition(
   tx: Tx,
@@ -489,6 +489,75 @@ export async function findPreparedDispatchByRequisition(
   const [row] = await tx
     .select({ dispatchId: dispatches.dispatchId, status: dispatches.status })
     .from(dispatches)
+    .where(and(eq(dispatches.requisitionId, requisitionId), eq(dispatches.status, "prepared")))
+    .orderBy(asc(dispatches.dispatchId))
+    .limit(1);
+
+  return row ?? null;
+}
+
+/**
+ * The request's dispatch already approved For Delivery by the Inventory
+ * Manager and waiting for the Custodian to release it.
+ */
+export async function findForDeliveryDispatchByRequisition(
+  tx: Tx,
+  requisitionId: number,
+): Promise<{ dispatchId: number; status: string } | null> {
+  const [row] = await tx
+    .select({ dispatchId: dispatches.dispatchId, status: dispatches.status })
+    .from(dispatches)
+    .where(and(eq(dispatches.requisitionId, requisitionId), eq(dispatches.status, "for_delivery")))
+    .orderBy(asc(dispatches.dispatchId))
+    .limit(1);
+
+  return row ?? null;
+}
+
+/**
+ * Any unreleased open dispatch (either waiting at the manager gate or set For
+ * Delivery). Used to stop preparing a second AR while one is still open.
+ */
+export async function findOpenDispatchByRequisition(
+  tx: Tx,
+  requisitionId: number,
+): Promise<{ dispatchId: number; status: string } | null> {
+  const [row] = await tx
+    .select({ dispatchId: dispatches.dispatchId, status: dispatches.status })
+    .from(dispatches)
+    .where(
+      and(
+        eq(dispatches.requisitionId, requisitionId),
+        inArray(dispatches.status, ["prepared", "for_delivery"]),
+      ),
+    )
+    .orderBy(asc(dispatches.dispatchId))
+    .limit(1);
+
+  return row ?? null;
+}
+
+/**
+ * Details of the prepared AR currently awaiting the Inventory Manager's
+ * For Delivery gate, if any.
+ */
+export async function findPendingDeliveryGateDetails(
+  tx: Tx,
+  requisitionId: number,
+): Promise<PendingDeliveryGateDto | null> {
+  const [row] = await tx
+    .select({
+      dispatchId: dispatches.dispatchId,
+      deliveryPersonnel: dispatches.deliveryPersonnel,
+      preparedByName: users.fullName,
+      preparedAt: acknowledgementReceipts.preparedAt,
+    })
+    .from(dispatches)
+    .innerJoin(
+      acknowledgementReceipts,
+      eq(acknowledgementReceipts.dispatchId, dispatches.dispatchId),
+    )
+    .innerJoin(users, eq(users.userId, acknowledgementReceipts.preparedBy))
     .where(and(eq(dispatches.requisitionId, requisitionId), eq(dispatches.status, "prepared")))
     .orderBy(asc(dispatches.dispatchId))
     .limit(1);
@@ -582,9 +651,39 @@ export async function findRequisitionsReadyForAr(
         sql`not exists (
           select 1 from ${dispatches}
           where ${dispatches.requisitionId} = ${requisitions.requisitionId}
-            and ${dispatches.status} = 'prepared'
+            and ${dispatches.status} in ('prepared', 'for_delivery')
         )`,
       ),
+    )
+    .orderBy(desc(requisitions.isUrgent), desc(requisitions.submittedAt))
+    .limit(limit);
+}
+
+/**
+ * Requests that have a prepared AR awaiting the Inventory Control Manager's
+ * For Delivery gate (BR-RQ-10).
+ */
+export async function findRequisitionsWaitingForDeliveryGate(
+  tx: Tx,
+  limit: number,
+): Promise<RequisitionListItemDto[]> {
+  return tx
+    .select({
+      ...requisitionColumns,
+      lineCount: sql<number>`(
+        select count(*)::int
+        from ${requisitionLines}
+        where ${requisitionLines.requisitionId} = ${requisitions.requisitionId}
+      )`,
+    })
+    .from(requisitions)
+    .innerJoin(users, eq(users.userId, requisitions.submittedBy))
+    .where(
+      sql`exists (
+        select 1 from ${dispatches}
+        where ${dispatches.requisitionId} = ${requisitions.requisitionId}
+          and ${dispatches.status} = 'prepared'
+      )`,
     )
     .orderBy(desc(requisitions.isUrgent), desc(requisitions.submittedAt))
     .limit(limit);

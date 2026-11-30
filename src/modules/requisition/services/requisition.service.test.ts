@@ -29,6 +29,10 @@ import {
   dispatchRequisitionService as dispatchRequisition,
   listReadyForDispatchService as listReadyForDispatch,
 } from "./requisition.dispatch.service";
+import {
+  listWaitingForDeliveryGateService as listWaitingForDeliveryGate,
+  setForDeliveryService as setForDelivery,
+} from "./requisition.for-delivery.service";
 import { getRequisitionDetailService } from "./requisition.get-details.service";
 import { listActiveMechanicsService, listMyRequestsService } from "./requisition.lists.service";
 import {
@@ -608,7 +612,7 @@ describeWithDatabase("requisition service", () => {
     ).rejects.toThrow("can still be reserved");
   });
 
-  it("prepares the AR and dispatches, deducting stock exactly once (BR-IN-04)", async () => {
+  it("prepares the AR, passes the Manager gate, and dispatches, deducting stock once (BR-RQ-10, BR-IN-04)", async () => {
     const { requisitionId, line } = await approvedRequest("10");
     await reserveRequisition(people.inventory_custodian, {
       requisitionId,
@@ -621,11 +625,33 @@ describeWithDatabase("requisition service", () => {
       lines: [{ requisitionLineId: line.requisitionLineId, sentQty: "10" }],
     });
 
+    // Preparing the AR does not move the request For Delivery; it waits at the Manager gate.
     const [prepared] = await db
       .select()
       .from(requisitions)
       .where(eq(requisitions.requisitionId, requisitionId));
-    expect(prepared.status).toBe("for_delivery");
+    expect(prepared.status).toBe("approved");
+    expect((await listWaitingForDeliveryGate()).map((r) => r.requisitionId)).toContain(
+      requisitionId,
+    );
+    expect((await listReadyForDispatch()).map((r) => r.requisitionId)).not.toContain(
+      requisitionId,
+    );
+    await expect(
+      dispatchRequisition(people.inventory_custodian, { requisitionId }),
+    ).rejects.toBeInstanceOf(BlockedActionError);
+    expect(await onHand(itemId)).toBe("100.000");
+
+    await setForDelivery(people.inventory_manager, { requisitionId });
+
+    const [forDelivery] = await db
+      .select()
+      .from(requisitions)
+      .where(eq(requisitions.requisitionId, requisitionId));
+    expect(forDelivery.status).toBe("for_delivery");
+    expect((await listWaitingForDeliveryGate()).map((r) => r.requisitionId)).not.toContain(
+      requisitionId,
+    );
 
     const readyBefore = await listReadyForDispatch();
     expect(readyBefore.map((r) => r.requisitionId)).toContain(requisitionId);
@@ -689,6 +715,7 @@ describeWithDatabase("requisition service", () => {
       inTransit: "0.000",
     });
 
+    await setForDelivery(people.inventory_manager, { requisitionId });
     await dispatchRequisition(people.inventory_custodian, { requisitionId });
 
     expect(await figures()).toEqual({
@@ -714,12 +741,15 @@ describeWithDatabase("requisition service", () => {
 
     await prepareFirst();
 
-    // The open AR cannot be prepared twice before it is dispatched.
+    // The open AR cannot be prepared twice before it passes the gate and is dispatched.
     await expect(prepareFirst()).rejects.toBeInstanceOf(BlockedActionError);
     expect((await listReadyForArPreparation()).map((r) => r.requisitionId)).not.toContain(
       requisitionId,
     );
 
+    await setForDelivery(people.inventory_manager, { requisitionId });
+    // Even after set For Delivery, another AR cannot be prepared until dispatched.
+    await expect(prepareFirst()).rejects.toBeInstanceOf(BlockedActionError);
     await dispatchRequisition(people.inventory_custodian, { requisitionId });
     expect(await onHand(itemId)).toBe("96.000");
 
@@ -749,6 +779,7 @@ describeWithDatabase("requisition service", () => {
       deliveryPersonnel: "Test Driver",
       lines: [{ requisitionLineId: line.requisitionLineId, sentQty: "6" }],
     });
+    await setForDelivery(people.inventory_manager, { requisitionId });
     await dispatchRequisition(people.inventory_custodian, { requisitionId });
 
     expect(await onHand(itemId)).toBe("90.000");
@@ -791,6 +822,7 @@ describeWithDatabase("requisition service", () => {
       deliveryPersonnel: "Test Driver",
       lines: [{ requisitionLineId: line.requisitionLineId, sentQty: "6" }],
     });
+    await setForDelivery(people.inventory_manager, { requisitionId });
     await dispatchRequisition(people.inventory_custodian, { requisitionId });
 
     expect(await onHand(itemId)).toBe("94.000");
@@ -841,5 +873,82 @@ describeWithDatabase("requisition service", () => {
     expect(audits.some((a) => a.action === "blocked:requisition.prepare-ar")).toBe(true);
     expect(audits.some((a) => a.action === "blocked:requisition.dispatch")).toBe(true);
     expect(await onHand(itemId)).toBe("100.000");
+  });
+
+  it("enforces the Inventory Manager delivery gate, surfaces gate details, and notifies roles (BR-RQ-10)", async () => {
+    const { requisitionId, line } = await approvedRequest("5");
+    await reserveRequisition(people.inventory_custodian, {
+      requisitionId,
+      lines: [{ requisitionLineId: line.requisitionLineId, quantity: "5" }],
+    });
+
+    // Manager cannot approve before an AR is prepared.
+    await expect(
+      setForDelivery(people.inventory_manager, { requisitionId }),
+    ).rejects.toBeInstanceOf(BlockedActionError);
+
+    await prepareAcknowledgementReceipt(people.inventory_custodian, {
+      requisitionId,
+      deliveryPersonnel: "Alex Courier",
+      lines: [{ requisitionLineId: line.requisitionLineId, sentQty: "5" }],
+    });
+
+    const waitingDetail = await getRequisitionDetailService(people.inventory_manager, requisitionId);
+    expect(waitingDetail?.pendingDeliveryGate).toMatchObject({
+      deliveryPersonnel: "Alex Courier",
+      preparedByName: people.inventory_custodian.fullName,
+    });
+
+    const gateAlerts = await db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.notificationType, "requisition.ar_prepared"));
+    expect(gateAlerts).toHaveLength(1);
+    expect(gateAlerts[0].recipientUserId).toBe(people.inventory_manager.userId);
+
+    // Custodian, requester, and system administrator cannot pass the delivery gate.
+    for (const actor of [
+      people.inventory_custodian,
+      people.requester,
+      people.system_administrator,
+    ]) {
+      await expect(setForDelivery(actor, { requisitionId })).rejects.toBeInstanceOf(
+        BlockedActionError,
+      );
+    }
+
+    const auditsBefore = await db
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.action, "blocked:requisition.set-for-delivery"));
+    expect(auditsBefore).toHaveLength(4);
+
+    // Manager sets For Delivery.
+    const { dispatchId } = await setForDelivery(people.inventory_manager, { requisitionId });
+    const [dispatchRow] = await db
+      .select()
+      .from(dispatches)
+      .where(eq(dispatches.dispatchId, dispatchId));
+    expect(dispatchRow.status).toBe("for_delivery");
+
+    const afterGateDetail = await getRequisitionDetailService(
+      people.inventory_custodian,
+      requisitionId,
+    );
+    expect(afterGateDetail?.requisition.status).toBe("for_delivery");
+    expect(afterGateDetail?.pendingDeliveryGate).toBeNull();
+
+    const forDeliveryAlerts = await db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.notificationType, "requisition_for_delivery"));
+    expect(forDeliveryAlerts.map((n) => n.recipientUserId).sort()).toEqual(
+      [people.inventory_custodian.userId, people.delivery_operations.userId].sort(),
+    );
+
+    // Setting For Delivery twice is refused.
+    await expect(
+      setForDelivery(people.inventory_manager, { requisitionId }),
+    ).rejects.toBeInstanceOf(BlockedActionError);
   });
 });

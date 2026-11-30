@@ -15,7 +15,7 @@ export default async function ArPreparationPage() {
     <>
       <PageHeader
         title="AR preparation"
-        description="Requests with reserved stock. Prepare an acknowledgement receipt to set them For Delivery."
+        description="Requests with reserved stock. Prepare an acknowledgement receipt for the Inventory Control Manager to set For Delivery."
       />
       <ArPreparationQueue requisitions={requisitions} />
     </>

@@ -121,7 +121,7 @@ flowchart TD
 | BR-RQ-07 | An approved RF appears in the Inventory queue (connector A). Nothing is reserved until the Custodian verifies the stock. | Proposal | Planned |
 | BR-RQ-08 | The RF status only summarizes the line quantities. Each line tracks requested, approved, reserved, dispatched, accepted, returned, cancelled, and outstanding quantities. The line quantities are what the system relies on. | PLAN section 7 | Planned |
 | BR-RQ-09 | Unissued need = approved - accepted - in transit. Approved here excludes any separately cancelled quantity. | PLAN section 7 | Planned |
-| BR-RQ-10 | Inventory Control or Monitoring Manager sets For Delivery. The requisition approver marks Fulfilled, from the proposed Delivered status that means every approved quantity is accepted or cancelled. | Decision 5 | Built (Fulfilled); Planned (For Delivery by the manager) |
+| BR-RQ-10 | Inventory Control or Monitoring Manager sets For Delivery. The requisition approver marks Fulfilled, from the proposed Delivered status that means every approved quantity is accepted or cancelled. | Decision 5 | Built |
 | BR-RQ-11 | A requisition becomes Fulfilled only when every required quantity is accepted, or the remaining balance is separately cancelled. | Plan rule 5 | Built |
 | BR-RQ-12 | A supplier receipt alone never fulfills a requisition. | Plan rule 4 | Planned |
 | BR-RQ-13 | The requisition approver can cancel a remaining request balance. Cancelling a requisition does not cancel a PO. | Plan rule 6 | Planned |

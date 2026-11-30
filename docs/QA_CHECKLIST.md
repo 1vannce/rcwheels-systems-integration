@@ -7,8 +7,7 @@ with [PLAN.md](PLAN.md) section 9 (end-to-end scenarios), [BUSINESS_RULES.md](BU
 The prototype uses **fictional data only**. Never put real client records,
 supplier documents, or personal information into the database.
 
-**Baseline:** `main` at `fcdc4ea` (2026-11-25). Update this line when the
-checklist is revised for a later commit.
+**Baseline:** `feat/inventory-manager-delivery-gate` (branched from `main` at `fa71f26`, 2026-12-01). Update this line when the checklist is revised for a later commit.
 
 ## How to use this checklist
 
@@ -162,7 +161,7 @@ the later-phase screen.
 | `requester@` | Requisition: New requisition, My requests. Delivery: Acceptance and AR signing, Requester discrepancies. |
 | `approver@`, `depthead@` | Requisition: Approval queue, Rejected reviews, All requisitions, Completed request. Delivery: Requester discrepancies. |
 | `custodian@` | Requisition: All requisitions. Inventory: Items, Issue queue, AR preparation, Dispatch, Adjustments, Sales deductions, Low-stock review (placeholder). Delivery: Receipt inspection (placeholder), Supplier discrepancies (placeholder), Return inspection. |
-| `invmanager@` | Requisition: All requisitions. Inventory: Items, Adjustments, Low-stock review (placeholder). |
+| `invmanager@` | Requisition: All requisitions. Inventory: Items, Delivery gate, Adjustments, Low-stock review (placeholder). |
 | `purchasing@` | Purchasing: Suppliers (placeholder), Purchase Requisition queue (shown as "PR queue"), Purchase orders, Open PO follow-up. |
 | `accounting@` | Purchasing: Accounting review, Open PO follow-up. |
 | `delivery@` | Delivery: Receiving queue (placeholder), Receipt inspection (placeholder), Internal delivery queue, Acceptance and AR signing, Return inspection. |
@@ -406,9 +405,29 @@ reorder points.
 - [ ] **QA-INV-15** — AR preparation lists only requests with reserved
       quantities. The Custodian can name the delivery person and choose sent
       quantities up to each line's reservation.
-- [ ] **QA-INV-16** — Preparing an AR does **not** deduct stock and does **not**
-      put the quantity in transit yet. The request becomes **For Delivery** and
-      moves to the dispatch queue.
+- [ ] **QA-INV-16** — Preparing an AR does **not** deduct stock, does **not**
+      put the quantity in transit yet, and does **not** set the request **For
+      Delivery**. The request keeps its current status while the prepared AR
+      waits at the Inventory Manager's delivery gate (BR-RQ-10).
+- [ ] **QA-INV-16a** — After AR preparation, the request leaves `/inventory/ar-preparation`,
+      appears in `/inventory/delivery-gate` for `invmanager@`, and refuses a
+      second AR preparation while the prepared AR is still open.
+- [ ] **QA-INV-16b** — Preparing an AR sends an in-system notification to
+      `invmanager@` (`requisition.ar_prepared`); the request detail shows the
+      prepared AR summary and the **Set For Delivery** button for `invmanager@`
+      (and an **Awaiting delivery gate** notice for `custodian@`).
+- [ ] **QA-INV-16c** — Setting **For Delivery** is allowed only for
+      `invmanager@`. Calling or replaying `setForDeliveryAction` as
+      `custodian@`, `admin@`, or any other role is refused on the server and
+      writes a `blocked:requisition.set-for-delivery` audit row.
+- [ ] **QA-INV-16d** — When `invmanager@` sets **For Delivery**, the dispatch
+      and request move to **For Delivery**, an append-only status-history row
+      and audit entry are written, stock remains untouched, the item moves from
+      `/inventory/delivery-gate` to `/inventory/dispatch`, and `custodian@` and
+      `delivery@` are notified.
+- [ ] **QA-INV-16e** — The Custodian cannot dispatch a request until
+      `invmanager@` has set it **For Delivery**; calling dispatch beforehand is
+      refused on the server.
 - [ ] **QA-INV-17** — Sending more than the reserved quantity or more than usable
       stock is refused.
 - [ ] **QA-INV-18** — Dispatch deducts usable stock once, consumes the
@@ -702,8 +721,8 @@ is listed for information; it does not replace a manual run.
 Checks:
 
 - [ ] **QA-E2E-01** — Scenario 1 passes end to end: submit → approve → reserve →
-      AR preparation → dispatch (stock deducted once) → requester accepts and
-      signs → Delivered → approver marks Fulfilled.
+      AR preparation → Manager sets For Delivery → dispatch (stock deducted
+      once) → requester accepts and signs → Delivered → approver marks Fulfilled.
 - [ ] **QA-E2E-02** — Scenario 2 passes: partial reserve → partial dispatch →
       partial acceptance → remainder returns to the Inventory queue and can be
       issued later.
@@ -747,7 +766,6 @@ built, move its checks into the relevant section and update the baseline.
 | Request timeline and dashboard count cards | PLAN phase 7; NAVIGATION |
 | Document attachment upload UI (service and tests only) | Core module |
 | System administrator account and role management screen | BUSINESS_RULES BR-AC-08 |
-| Separate Inventory Manager "For Delivery" gate; the Custodian currently prepares the AR and sets For Delivery | REQUISITION_MODULE, known deviations |
 | Running scenarios on the deployed site; Phase 5 migrations on hosted Supabase | PHASE_CHECKLIST 2026-11-24 note |
 
 ---

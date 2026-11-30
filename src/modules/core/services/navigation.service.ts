@@ -27,6 +27,7 @@ const builtScreens: readonly AppScreen[] = [
   "inventory-item-list",
   "inventory-issue-queue",
   "inventory-ar-preparation",
+  "inventory-delivery-gate",
   "inventory-dispatch",
   "inventory-adjustments",
   "inventory-sales-deductions",
@@ -106,6 +107,11 @@ const screenRoutes: Record<Exclude<AppScreen, "login">, ScreenRoute> = {
   "inventory-ar-preparation": {
     label: "AR preparation",
     href: "/inventory/ar-preparation",
+    group: "Inventory",
+  },
+  "inventory-delivery-gate": {
+    label: "Delivery gate",
+    href: "/inventory/delivery-gate",
     group: "Inventory",
   },
   "inventory-dispatch": {

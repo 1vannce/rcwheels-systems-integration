@@ -37,10 +37,13 @@ export async function prepareAcknowledgementReceiptAction(
   }
 
   revalidatePath("/inventory/ar-preparation");
+  revalidatePath("/inventory/delivery-gate");
+  revalidatePath("/notifications");
   revalidatePath(`/requisitions/${requisitionId}`);
 
   return {
     ok: true,
-    message: "Acknowledgement receipt prepared; the request is now For Delivery.",
+    message:
+      "Acknowledgement receipt prepared; sent to the Inventory Control Manager to set For Delivery.",
   };
 }

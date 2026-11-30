@@ -83,8 +83,8 @@ table holds).
 | Kind | DTOs | Used by |
 | --- | --- | --- |
 | Create | `CreateRequisitionDto`, `CreateRequisitionLineDto` | `submitRequisitionAction` |
-| Update | `ApproveRequisitionDto`, `RejectRequisitionDto`, `ResubmitRequisitionDto`, `ReserveRequisitionDto`, `PrepareAcknowledgementReceiptDto`, `DispatchRequisitionDto` | approve/reject/resubmit/reserve/AR/dispatch actions |
-| Read | `RequisitionDto`, `RequisitionListItemDto`, `RequisitionLineDto`, `RequisitionStatusEntryDto`, `RequisitionDetailDto` | services and pages |
+| Update | `ApproveRequisitionDto`, `RejectRequisitionDto`, `ResubmitRequisitionDto`, `ReserveRequisitionDto`, `PrepareAcknowledgementReceiptDto`, `SetForDeliveryDto`, `DispatchRequisitionDto` | approve/reject/resubmit/reserve/AR/delivery-gate/dispatch actions |
+| Read | `RequisitionDto`, `RequisitionListItemDto`, `RequisitionLineDto`, `RequisitionStatusEntryDto`, `PendingDeliveryGateDto`, `RequisitionDetailDto` | services and pages |
 
 - Create/update DTOs are imported **by direct path** inside the module and are
   not re-exported from `index.ts` (mirrors the inventory module's treatment of
@@ -103,6 +103,7 @@ table holds).
 | Approval queue | `/requisitions/approvals` | requisition approver | `listPendingApprovals` |
 | Issue queue | `/inventory/issue-queue` | inventory custodian | `listApprovedForIssue` / `reserveRequisition` |
 | AR preparation | `/inventory/ar-preparation` | inventory custodian | `listReadyForArPreparation` / `prepareAcknowledgementReceipt` |
+| Delivery gate | `/inventory/delivery-gate` | inventory manager | `listWaitingForDeliveryGate` / `setForDelivery` |
 | Dispatch | `/inventory/dispatch` | inventory custodian | `listReadyForDispatch` / `dispatchRequisition` |
 
 `getRequisitionDetail` allows the submitter, the assigned approver, the inventory
@@ -117,8 +118,8 @@ stateDiagram-v2
   rejected --> pending_approval: resubmit (corrected)
   pending_approval --> approved: approve (per-line qty)
   approved --> awaiting_stock: reserve finds a shortfall
-  approved --> for_delivery: prepare AR + dispatch lines
-  awaiting_stock --> for_delivery: reserve then prepare AR
+  approved --> for_delivery: prepare AR, then manager sets For Delivery
+  awaiting_stock --> for_delivery: reserve, prepare AR, then manager sets For Delivery
   for_delivery --> out_for_delivery: dispatch (stock -q)
   out_for_delivery --> fulfilled: phase 4 acceptance
   out_for_delivery --> pending_resolution: phase 4 RDR
@@ -165,6 +166,7 @@ The SQL lives in `repositories/requisition.repository.ts` so every screen agrees
 | BR-RQ-05 | per-line `approvedQty` in `ApproveRequisitionDto`, checked in `approveRequisition` |
 | BR-RQ-06 | `rejectRequisition` + `resubmitRequisition` keep history |
 | BR-RQ-08/09 | derived line quantities |
+| BR-RQ-10 | `setForDeliveryService` (Inventory Manager delivery gate) |
 | BR-RQ-15 | `insertRequisitionStatusHistory` on every transition |
 | BR-RQ-16 | approval never creates a purchase record |
 | BR-AC-06/07 | self-approval and non-assigned approver blocked in `lockForDecision` |
@@ -189,10 +191,16 @@ The SQL lives in `repositories/requisition.repository.ts` so every screen agrees
    writes reservations. A fully reserved request stays `approved`; any shortfall
    moves it to `awaiting_stock`.
 5. **Prepare AR** — the custodian names the delivery person and confirms sent
-   quantities. `prepareAcknowledgementReceipt` writes `dispatches`,
-   `dispatch_lines`, and `acknowledgement_receipts`, sets `for_delivery`, and
-   notifies delivery operations. No stock moves yet.
-6. **Dispatch** — the custodian releases it. `dispatchRequisition` calls
+   quantities. `prepareAcknowledgementReceipt` writes `dispatches` (`prepared`),
+   `dispatch_lines`, and `acknowledgement_receipts`, leaves the requisition in
+   its current status, and notifies the Inventory Control Manager. No stock
+   moves yet.
+6. **Delivery gate** — the Inventory Control Manager reviews the prepared AR in
+   `/inventory/delivery-gate` and sets it **For Delivery** (`setForDelivery`,
+   BR-RQ-10, PLAN decision 5), updating the dispatch and requisition to
+   `for_delivery`, appending status history, and notifying the Custodian and
+   Delivery Operations. No stock moves yet.
+7. **Dispatch** — the custodian releases it. `dispatchRequisition` calls
    `dispatchStockLines` (inventory), which deducts usable stock once and posts in
    transit, sets the dispatch to `dispatched`, and the request to
    `out_for_delivery`.
@@ -205,7 +213,8 @@ The SQL lives in `repositories/requisition.repository.ts` so every screen agrees
   `recordBlockedAction` writes refused actions outside it.
 - Notifications are in-system only. Types used here: `requisition_submitted`,
   `requisition_approved`, `requisition_rejected`, `requisition_reserved`,
-  `requisition_for_delivery`, `requisition_out_for_delivery`.
+  `requisition.ar_prepared`, `requisition_for_delivery`,
+  `requisition_out_for_delivery`.
 
 ## File map
 
@@ -228,6 +237,7 @@ src/modules/requisition/
     ├── reserve-form.tsx
     ├── ar-preparation-queue.tsx
     ├── ar-preparation-form.tsx
+    ├── set-for-delivery-button.tsx
     ├── dispatch-queue.tsx
     └── dispatch-button.tsx
 
@@ -239,6 +249,7 @@ src/app/(app)/
 ├── requisitions/[requisitionId]/page.tsx
 ├── inventory/issue-queue/page.tsx
 ├── inventory/ar-preparation/page.tsx
+├── inventory/delivery-gate/page.tsx
 └── inventory/dispatch/page.tsx
 ```
 
@@ -256,8 +267,5 @@ npm run test:run -- src/modules/requisition/services/requisition.service.test.ts
 
 ## Known deviations
 
-- **BR-RQ-10** says the Inventory Manager sets For Delivery, while the plan's
-  phase 3 and the current screen/role map let the Custodian prepare the AR and
-  set `for_delivery`. Adding a separate manager gate is a follow-up.
 - Phase 4 (acceptance, AR signing, RDR, returns, Fulfilled) and phase 5 (the
-  shortage PR for `awaiting_stock`) are not built here.
+  shortage PR for `awaiting_stock`) are built in their respective modules.

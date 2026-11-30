@@ -29,6 +29,13 @@ describe("role access service", () => {
     ).toBe(false);
   });
 
+  it("gives the Inventory Manager the delivery gate and withholds it from the Custodian (BR-RQ-10)", () => {
+    expect(roleCanAccessScreen("inventory_manager", "inventory-delivery-gate")).toBe(true);
+    expect(roleCanAccessScreen("inventory_custodian", "inventory-delivery-gate")).toBe(false);
+    expect(roleCanAccessScreen("inventory_custodian", "inventory-ar-preparation")).toBe(true);
+    expect(roleCanAccessScreen("inventory_manager", "inventory-dispatch")).toBe(false);
+  });
+
   it("gives system administrator all screens", () => {
     const adminScreens = getVisibleScreensForRole("system_administrator");
 

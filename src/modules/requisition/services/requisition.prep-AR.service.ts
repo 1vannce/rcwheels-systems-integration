@@ -1,38 +1,39 @@
 import "server-only";
 
-import { AppUser, recordAudit, runBusinessEvent } from "@/modules/core";
+import { db } from "@/db";
+import { AppUser, notifyRoles, recordAudit, runBusinessEvent } from "@/modules/core";
+import { compareQuantities, formatQuantity } from "@/modules/inventory";
+
+import {
+  findOpenDispatchByRequisition,
+  findRequisitionLines,
+  findRequisitionsReadyForAr,
+  insertAcknowledgementReceipt,
+  insertDispatch,
+  insertDispatchLines,
+  lockRequisition,
+} from "../repositories/requisition.repository";
 import { PrepareAcknowledgementReceiptDto } from "../schemas/requisition.dto";
 import {
   AR_PREPARABLE_STATUSES,
   RequisitionQueueItemDto,
 } from "../types/requisition.dto";
-import { 
-    lockRequisition, 
-    findRequisitionLines, 
-    updateRequisitionStatus, 
-    insertRequisitionStatusHistory, 
-    findPreparedDispatchByRequisition, 
-    insertDispatch, 
-    insertDispatchLines, 
-    insertAcknowledgementReceipt,
-    findRequisitionsReadyForAr,
-} from "../repositories/requisition.repository";
-import { compareQuantities, formatQuantity } from "@/modules/inventory";
-import { notifyRoles } from "@/modules/core";
-import { actionBlockedUtil as blocked } from "./utils/requisition.action-blocker.util";
 import { attachLinesToRequisitions } from "./requisition.lists.service";
-import { db } from "@/db";
+import { actionBlockedUtil as blocked } from "./utils/requisition.action-blocker.util";
 
 /** Defines How many rows a request list returns before it needs paging. */
 const REQUEST_LIST_LIMIT = 100;
 
+/** Notification type fired when the Custodian prepares an AR awaiting the Manager gate. */
+const AR_PREPARED_NOTIFICATION = "requisition.ar_prepared";
+
 /**
  * Prepares the dispatch and acknowledgement receipt for a reserved request.
  *
- * One transaction writes the dispatch and its lines, the prepared AR, the
- * status change to For Delivery, the history, the audit entry, and the
- * delivery queue notification (connector C). Stock is not deducted here; the
- * dispatch posts it once when released (BR-IN-04).
+ * One transaction writes the dispatch (`status = "prepared"`) and its lines,
+ * the prepared AR, the audit entry, and alerts the Inventory Control Manager
+ * to review and set the request For Delivery (BR-RQ-10, PLAN decision 5).
+ * Stock is not deducted here; the dispatch posts it once when released (BR-IN-04).
  */
 export async function prepareAcknowledgementReceiptService(
   actor: AppUser,
@@ -53,11 +54,11 @@ export async function prepareAcknowledgementReceiptService(
       );
     }
 
-    // One open AR at a time: the prepared issue must be dispatched before the
-    // remainder of a partial issue can be prepared (issue #31).
-    if (await findPreparedDispatchByRequisition(tx, dto.requisitionId)) {
+    // One open AR at a time: any prepared or For Delivery dispatch must be
+    // released before the remainder of a partial issue can be prepared (issue #31).
+    if (await findOpenDispatchByRequisition(tx, dto.requisitionId)) {
       throw blocked(
-        "An acknowledgement receipt is already waiting for dispatch on this request.",
+        "An acknowledgement receipt is already open on this request.",
         "requisition.prepare-ar",
         dto,
       );
@@ -105,15 +106,6 @@ export async function prepareAcknowledgementReceiptService(
       preparedBy: actor.userId,
     });
 
-    await updateRequisitionStatus(tx, dto.requisitionId, "for_delivery");
-    await insertRequisitionStatusHistory(tx, {
-      requisitionId: dto.requisitionId,
-      changedBy: actor.userId,
-      fromStatus: locked.status,
-      toStatus: "for_delivery",
-      reason: "Acknowledgement receipt prepared",
-    });
-
     await recordAudit(tx, {
       actorUserId: actor.userId,
       entityType: "requisitions",
@@ -127,11 +119,16 @@ export async function prepareAcknowledgementReceiptService(
       },
     });
 
-    await notifyRoles(tx, ["delivery_operations"], {
-      type: "requisition_for_delivery",
-      message: `Request #${dto.requisitionId} is ready for delivery; the acknowledgement receipt is prepared.`,
-      requisitionId: dto.requisitionId,
-    });
+    await notifyRoles(
+      tx,
+      ["inventory_manager"],
+      {
+        type: AR_PREPARED_NOTIFICATION,
+        message: `Acknowledgement receipt for RF #${dto.requisitionId} was prepared and awaits your approval to set For Delivery.`,
+        requisitionId: dto.requisitionId,
+      },
+      actor.userId,
+    );
 
     return { dispatchId, acknowledgementReceiptId };
   });
