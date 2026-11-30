@@ -60,27 +60,31 @@ export default async function RequisitionDetailPage({
   const backHref =
     fromSource === "notifications"
       ? "/notifications"
-      : isApprover
-        ? "/requisitions/approvals"
-        : isCustodian
-          ? detail.requisition.status === "for_delivery"
-            ? "/inventory/dispatch"
-            : "/inventory/issue-queue"
-          : user.role === "inventory_manager" || user.role === "system_administrator"
-            ? "/requisitions"
-            : "/requisitions/my-requests";
+      : user.role === "delivery_operations"
+        ? "/delivery/internal"
+        : isApprover
+          ? "/requisitions/approvals"
+          : isCustodian
+            ? detail.requisition.status === "for_delivery"
+              ? "/inventory/dispatch"
+              : "/inventory/issue-queue"
+            : user.role === "inventory_manager" || user.role === "system_administrator"
+              ? "/requisitions"
+              : "/requisitions/my-requests";
   const backLabel =
     fromSource === "notifications"
       ? "Back to notifications"
-      : isApprover
-        ? "Back to approval queue"
-        : isCustodian
-          ? detail.requisition.status === "for_delivery"
-            ? "Back to dispatch"
-            : "Back to issue queue"
-          : user.role === "inventory_manager" || user.role === "system_administrator"
-            ? "Back to all requisitions"
-            : "Back to my requests";
+      : user.role === "delivery_operations"
+        ? "Back to internal delivery queue"
+        : isApprover
+          ? "Back to approval queue"
+          : isCustodian
+            ? detail.requisition.status === "for_delivery"
+              ? "Back to dispatch"
+              : "Back to issue queue"
+            : user.role === "inventory_manager" || user.role === "system_administrator"
+              ? "Back to all requisitions"
+              : "Back to my requests";
 
   const reserveLines = detail.lines.map((line) => {
     const available =

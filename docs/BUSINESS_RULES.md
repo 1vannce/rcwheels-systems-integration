@@ -76,7 +76,7 @@ flowchart TD
 | Approve or reject stock counts, maintain reorder points, set For Delivery, review exceptions | Inventory Control or Monitoring Manager |
 | Maintain and evaluate suppliers, prepare and place POs, follow up deliveries, record SDR resolutions | Purchasing Staff |
 | Approve or return POs with a budget yes or no, authorize PO balance cancellation, approve inventory value changes | Accounting Associate |
-| Assist receiving, deliver items, return rejected items | Delivery or Operations personnel |
+| Assist receiving, deliver items, return rejected items, read a request in a delivery state (read-only) | Delivery or Operations personnel |
 | Manage accounts and roles | System administrator |
 
 ---
@@ -387,6 +387,7 @@ flowchart TD
 | BR-DL-10 | The requisition approver resolves an RDR by approving a replacement or cancelling the quantity. | Proposal | Built |
 | BR-DL-11 | An approved replacement, and any remaining quantity after partial issue or partial acceptance, goes back to the Inventory queue (connector F). | PLAN section 5 | Built |
 | BR-DL-12 | The request is Fulfilled only when every required quantity is accepted or the balance is separately cancelled. | Plan rule 5 | Built |
+| BR-DL-13 | Delivery or Operations personnel may open a request read-only only while it is For Delivery, Out for Delivery, Delivered, or Pending Resolution, the states where they deliver or return items. Earlier and closed requests stay hidden. | BR-AC-02; BR-DL-03 | Built |
 
 ---
 
