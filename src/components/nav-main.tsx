@@ -53,6 +53,7 @@ const screenIcons: Partial<Record<AppScreen, LucideIcon>> = {
   "inventory-item-list": PackageIcon,
   "inventory-issue-queue": ListChecksIcon,
   "inventory-ar-preparation": ClipboardCheckIcon,
+  "inventory-delivery-gate": BadgeCheckIcon,
   "inventory-dispatch": TruckIcon,
   "inventory-adjustments": SlidersHorizontalIcon,
   "inventory-sales-deductions": ReceiptIcon,

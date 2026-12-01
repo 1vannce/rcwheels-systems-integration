@@ -46,6 +46,7 @@ const roleScreenMap: Record<AppRole, readonly AppScreen[]> = {
     "requisition-all",
     "inventory-item-list",
     "inventory-stock-detail-and-movements",
+    "inventory-delivery-gate",
     "inventory-adjustments",
     "inventory-low-stock-review",
   ],

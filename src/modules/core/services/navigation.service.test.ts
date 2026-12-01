@@ -97,7 +97,7 @@ describe("navigation service", () => {
     expect(
       purchasingLinks.find((item) => item.href === "/purchasing/suppliers")
         ?.isBuilt,
-    ).toBe(false);
+    ).toBe(true);
     expect(
       accountingLinks.find(
         (item) => item.href === "/purchasing/accounting-review",
@@ -107,5 +107,15 @@ describe("navigation service", () => {
       accountingLinks.find((item) => item.href === "/purchasing/open-orders")
         ?.isBuilt,
     ).toBe(true);
+  });
+
+  it("exposes the built Delivery gate page to the Inventory Manager", () => {
+    const managerLinks = getNavigationForRole("inventory_manager").flatMap(
+      (group) => group.items,
+    );
+
+    expect(managerLinks.find((item) => item.href === "/inventory/delivery-gate")?.isBuilt).toBe(
+      true,
+    );
   });
 });

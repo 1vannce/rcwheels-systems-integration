@@ -29,8 +29,16 @@ const dateFormat = new Intl.DateTimeFormat("en-PH", {
  */
 export function DispatchQueue({
   requisitions,
+  itemsHeading = "Items to dispatch",
+  emptyMessage = "No requests are waiting to be dispatched. Wait for the Inventory Control Manager to set a prepared AR For Delivery.",
+  actionLabel = "Dispatch",
+  detailFrom,
 }: {
   requisitions: RequisitionQueueItemDto[];
+  itemsHeading?: string;
+  emptyMessage?: string;
+  actionLabel?: string;
+  detailFrom?: string;
 }) {
   const [tab, setTab] = useState<"all" | "urgent">("all");
   const [search, setSearch] = useState("");
@@ -105,7 +113,7 @@ export function DispatchQueue({
               <th className="p-3 font-medium">Priority</th>
               <th className="p-3 font-medium">Submitted</th>
               <th className="p-3 font-medium">Requester</th>
-              <th className="p-3 font-medium">Items to dispatch</th>
+              <th className="p-3 font-medium">{itemsHeading}</th>
               <th className="p-3 font-medium">Status</th>
               <th className="p-3 text-right font-medium">Action</th>
             </tr>
@@ -115,7 +123,7 @@ export function DispatchQueue({
               <tr>
                 <td colSpan={7} className="p-8 text-center text-sm text-muted-foreground">
                   {requisitions.length === 0
-                    ? "No requests are waiting to be dispatched. Prepare an acknowledgement receipt in AR preparation first."
+                    ? emptyMessage
                     : "No requests match your current search or filter."}
                 </td>
               </tr>
@@ -124,13 +132,16 @@ export function DispatchQueue({
                 const rfNumber = formatRfNumber(req.requisitionId, req.submittedAt);
                 const lines = req.lines ?? [];
                 const recipientIsDifferent = req.requestedForUserId !== null;
+                const detailHref = detailFrom
+                  ? `/requisitions/${req.requisitionId}?from=${encodeURIComponent(detailFrom)}`
+                  : `/requisitions/${req.requisitionId}`;
 
                 return (
                   <tr key={req.requisitionId} className="hover:bg-muted/50 transition-colors">
                     {/* RF Number */}
                     <td className="p-3 align-top whitespace-nowrap">
                       <Link
-                        href={`/requisitions/${req.requisitionId}`}
+                        href={detailHref}
                         className="font-medium text-primary underline-offset-4 hover:underline"
                       >
                         {rfNumber}
@@ -210,9 +221,9 @@ export function DispatchQueue({
                       <Button
                         size="sm"
                         variant="outline"
-                        render={<Link href={`/requisitions/${req.requisitionId}`} />}
+                        render={<Link href={detailHref} />}
                       >
-                        Dispatch
+                        {actionLabel}
                       </Button>
                     </td>
                   </tr>

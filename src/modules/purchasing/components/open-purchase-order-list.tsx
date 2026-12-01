@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
 import { formatQuantity, subtractQuantities } from "@/modules/inventory";
@@ -53,8 +55,10 @@ function formatDate(value: Date | null): string {
 /** Approved, placed, and partially received POs with open commitments. */
 export function OpenPurchaseOrderList({
   orders,
+  canOpenAccountingReview,
 }: {
   orders: PurchaseOrderDto[];
+  canOpenAccountingReview: boolean;
 }) {
   if (orders.length === 0) {
     return (
@@ -136,7 +140,15 @@ export function OpenPurchaseOrderList({
                     : " · Not yet placed"}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {canOpenAccountingReview && (
+                  <Link
+                    href={`/purchasing/accounting-review/${order.purchaseOrderId}`}
+                    className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    Review / cancel balance
+                  </Link>
+                )}
                 <span className="text-sm text-muted-foreground">
                   Version {order.currentVersion}
                 </span>

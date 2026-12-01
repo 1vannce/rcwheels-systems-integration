@@ -139,9 +139,18 @@ export type RequisitionStatusEntryDto = {
   changedAt: Date;
 };
 
+/** Prepared acknowledgement receipt awaiting the Inventory Manager's For Delivery gate (BR-RQ-10). */
+export type PendingDeliveryGateDto = {
+  dispatchId: number;
+  deliveryPersonnel: string;
+  preparedByName: string;
+  preparedAt: Date;
+};
+
 /** Everything a requisition detail screen renders in one value. */
 export type RequisitionDetailDto = {
   requisition: RequisitionDto;
   lines: RequisitionLineDto[];
   history: RequisitionStatusEntryDto[];
+  pendingDeliveryGate?: PendingDeliveryGateDto | null;
 };

@@ -209,6 +209,16 @@ export const DispatchRequisitionDto = z.object({
 
 export type DispatchRequisitionDto = z.infer<typeof DispatchRequisitionDto>;
 
+/**
+ * Inventory Control Manager decision setting a prepared AR For Delivery
+ * before the Custodian can dispatch it (BR-RQ-10, PLAN decision 5).
+ */
+export const SetForDeliveryDto = z.object({
+  requisitionId: id,
+});
+
+export type SetForDeliveryDto = z.infer<typeof SetForDeliveryDto>;
+
 /** The assigned approver marks a Delivered request Fulfilled (decision 5). */
 export const MarkRequisitionFulfilledDto = z.object({
   requisitionId: id,

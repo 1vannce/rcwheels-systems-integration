@@ -22,12 +22,14 @@ import {
 import { createItem, onHand } from "@/test/stock-fixtures";
 
 import { approveRequisitionService as approveRequisition } from "../services/requisition.approve.service";
+import { setForDeliveryService as setForDelivery } from "../services/requisition.for-delivery.service";
 import { prepareAcknowledgementReceiptService as prepareAcknowledgementReceipt } from "../services/requisition.prep-AR.service";
 import { reserveRequisitionService as reserveRequisition } from "../services/requisition.reserve.service";
 import { submitRequisitionService as submitRequisition } from "../services/requisition.submit.service";
 import { dispatchRequisitionAction } from "./action.dispatch-requisition";
 import { prepareAcknowledgementReceiptAction } from "./action.prep-requisition-AR";
 import { reserveRequisitionAction } from "./action.reserve-requisition";
+import { setForDeliveryAction } from "./action.set-for-delivery";
 
 // Scenario 12 (PLAN.md section 9): the server blocks and records another role
 // calling the custodian's actions. Only the Next.js request APIs are faked:
@@ -158,6 +160,16 @@ describeWithDatabase("requisition actions role blocks (scenario 12)", () => {
     return request;
   }
 
+  async function forDeliveryRequest() {
+    const request = await preparedRequest();
+
+    await setForDelivery(people.inventory_manager, {
+      requisitionId: request.requisitionId,
+    });
+
+    return request;
+  }
+
   async function snapshot(requisitionId: number) {
     const [header] = await db
       .select({ status: requisitions.status })
@@ -215,10 +227,17 @@ describeWithDatabase("requisition actions role blocks (scenario 12)", () => {
     {
       name: "dispatch",
       audit: "requisition.dispatch",
-      setUp: preparedRequest,
+      setUp: forDeliveryRequest,
       call: ({ requisitionId }: { requisitionId: number }) =>
         dispatchRequisitionAction(null, form({ requisitionId: String(requisitionId) })),
     },
+  ] as const;
+
+  const setForDeliveryBlockedRoles = [
+    ["requester", () => people.requester],
+    ["mechanic", () => mechanic],
+    ["inventory custodian", () => people.inventory_custodian],
+    ["system administrator", () => people.system_administrator],
   ] as const;
 
   for (const action of actions) {
@@ -250,16 +269,70 @@ describeWithDatabase("requisition actions role blocks (scenario 12)", () => {
     }
   }
 
-  it("lets the inventory custodian reserve, prepare the AR, and dispatch", async () => {
+  for (const [label, actor] of setForDeliveryBlockedRoles) {
+    it(`blocks the set For Delivery action for a ${label} and records it`, async () => {
+      const request = await preparedRequest();
+      const before = await snapshot(request.requisitionId);
+      const user = actor();
+
+      await signInAs(user);
+      const result = await setForDeliveryAction(
+        null,
+        form({ requisitionId: String(request.requisitionId) }),
+      );
+
+      expect(result.ok).toBe(false);
+      expect(await snapshot(request.requisitionId)).toEqual(before);
+
+      const entries = await blockedEntries("requisition.set-for-delivery");
+
+      expect(entries).toHaveLength(1);
+      expect(entries[0]).toMatchObject({
+        actorUserId: user.userId,
+        entityType: "users",
+        entityId: user.userId,
+      });
+      expect(JSON.parse(entries[0].changeDetails ?? "{}")).toMatchObject({
+        reason: "role not allowed",
+        role: user.role,
+      });
+    });
+  }
+
+  it("lets the inventory custodian reserve and prepare the AR, the manager set For Delivery, and the custodian dispatch", async () => {
     const { requisitionId, requisitionLineId } = await approvedRequest();
 
     await signInAs(people.inventory_custodian);
+    expect(
+      await reserveRequisitionAction(
+        null,
+        form({
+          requisitionId: String(requisitionId),
+          lines: [{ requisitionLineId, quantity: "10" }],
+        }),
+      ),
+    ).toMatchObject({ ok: true });
 
-    for (const action of actions) {
-      const result = await action.call({ requisitionId, requisitionLineId });
+    expect(
+      await prepareAcknowledgementReceiptAction(
+        null,
+        form({
+          requisitionId: String(requisitionId),
+          deliveryPersonnel: "Test Driver",
+          lines: [{ requisitionLineId, sentQty: "10" }],
+        }),
+      ),
+    ).toMatchObject({ ok: true });
 
-      expect(result).toMatchObject({ ok: true });
-    }
+    await signInAs(people.inventory_manager);
+    expect(
+      await setForDeliveryAction(null, form({ requisitionId: String(requisitionId) })),
+    ).toMatchObject({ ok: true });
+
+    await signInAs(people.inventory_custodian);
+    expect(
+      await dispatchRequisitionAction(null, form({ requisitionId: String(requisitionId) })),
+    ).toMatchObject({ ok: true });
 
     const after = await snapshot(requisitionId);
 
