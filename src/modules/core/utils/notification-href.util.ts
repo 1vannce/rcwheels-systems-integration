@@ -84,6 +84,12 @@ export function getNotificationActionLabel(notification: NotificationLike): stri
     case "count":
       return "Review Count";
     case "purchase_requisition":
+      if (notification.notificationType === "purchase_requisition_reopened") {
+        return "Review demand";
+      }
+      if (notification.notificationType === "purchase_requisition_cancelled") {
+        return "View request";
+      }
       return "View PR";
     case "purchase_order":
       return "View PO";
@@ -108,6 +114,12 @@ export function getNotificationHref(notification: NotificationLike): string | nu
 
   switch (classifyNotification(notification)) {
     case "purchase_requisition":
+      if (
+        type === "purchase_requisition_cancelled" &&
+        notification.requisitionId
+      ) {
+        return `/requisitions/${notification.requisitionId}?from=notifications`;
+      }
       return "/purchasing/requisitions";
 
     case "purchase_order": {
