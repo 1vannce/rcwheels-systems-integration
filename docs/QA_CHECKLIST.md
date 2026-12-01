@@ -7,8 +7,7 @@ with [PLAN.md](PLAN.md) section 9 (end-to-end scenarios), [BUSINESS_RULES.md](BU
 The prototype uses **fictional data only**. Never put real client records,
 supplier documents, or personal information into the database.
 
-**Baseline:** `main` at `fcdc4ea` (2026-11-25). Update this line when the
-checklist is revised for a later commit.
+**Baseline:** `feat/supplier-management` (branched from `main` at `fa71f26`, 2026-12-01). Update this line when the checklist is revised for a later commit.
 
 ## How to use this checklist
 
@@ -163,7 +162,7 @@ the later-phase screen.
 | `approver@`, `depthead@` | Requisition: Approval queue, Rejected reviews, All requisitions, Completed request. Delivery: Requester discrepancies. |
 | `custodian@` | Requisition: All requisitions. Inventory: Items, Issue queue, AR preparation, Dispatch, Adjustments, Sales deductions, Low-stock review (placeholder). Delivery: Receipt inspection (placeholder), Supplier discrepancies (placeholder), Return inspection. |
 | `invmanager@` | Requisition: All requisitions. Inventory: Items, Adjustments, Low-stock review (placeholder). |
-| `purchasing@` | Purchasing: Suppliers (placeholder), Purchase Requisition queue (shown as "PR queue"), Purchase orders, Open PO follow-up. |
+| `purchasing@` | Purchasing: Suppliers, Purchase Requisition queue (shown as "PR queue"), Purchase orders, Open PO follow-up. |
 | `accounting@` | Purchasing: Accounting review, Open PO follow-up. |
 | `delivery@` | Delivery: Receiving queue (placeholder), Receipt inspection (placeholder), Internal delivery queue, Acceptance and AR signing, Return inspection. |
 | `admin@` | Every screen above, including every placeholder. |
@@ -613,6 +612,25 @@ Use `custodian@` for the shortage, `purchasing@` for the Purchase Order, and
 - [ ] **QA-PU-26** — Purchasing Staff cannot cancel a Purchase Order balance
       without Accounting authorization.
 
+### 8.5 Suppliers and evaluation
+
+- [ ] **QA-PU-27** — `/purchasing/suppliers` loads for `purchasing@` (with add and
+      edit forms) and read-only for `admin@`. Other roles cannot open it.
+- [ ] **QA-PU-28** — `purchasing@` can add a new supplier with a name and
+      optional contact person, contact details, and address. The new supplier
+      appears in the Purchase Order form dropdown immediately.
+- [ ] **QA-PU-29** — `purchasing@` can edit an existing supplier's name and
+      contact fields. Earlier Purchase Order version snapshots keep their
+      recorded supplier details.
+- [ ] **QA-PU-30** — Adding or renaming a supplier to a duplicate name
+      (case-insensitive) or submitting a blank name is refused on the server.
+      Non-`purchasing@` roles (including `admin@`) calling create/update actions
+      are refused and audited (`blocked:supplier.create` /
+      `blocked:supplier.update`).
+- [ ] **QA-PU-31** — Supplier evaluation metrics on `/purchasing/suppliers`
+      accurately show each supplier's order counts, committed spend, receipt
+      acceptance rate, and open/total Supplier Discrepancy Reports.
+
 ---
 
 ## 9. Supplier receiving — not built (Phase 6)
@@ -742,7 +760,6 @@ built, move its checks into the relevant section and update the baseline.
 | Gap | Where documented |
 | --- | --- |
 | Supplier receiving: receiving queue, receipt inspection, Supplier Discrepancy Reports, follow-up deliveries, connector D flag, supplier returns | PLAN phase 6; PHASE_CHECKLIST |
-| Supplier create/edit and supplier evaluation | PHASE_CHECKLIST phase 5 |
 | Reorder alerts and the low-stock review screen | PLAN phase 7; PHASE_CHECKLIST |
 | Request timeline and dashboard count cards | PLAN phase 7; NAVIGATION |
 | Document attachment upload UI (service and tests only) | Core module |

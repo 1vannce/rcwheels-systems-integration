@@ -81,7 +81,7 @@ describe("navigation service", () => {
     expect(
       purchasingLinks.find((item) => item.href === "/purchasing/suppliers")
         ?.isBuilt,
-    ).toBe(false);
+    ).toBe(true);
     expect(
       accountingLinks.find(
         (item) => item.href === "/purchasing/accounting-review",

@@ -55,7 +55,7 @@ Issues:
 
 - [x] Implement Connector B and uncovered-shortfall calculation
 - [x] Implement shortage PR creation
-- [ ] Implement supplier create/edit and evaluation
+- [x] Implement supplier create/edit and evaluation
 - [x] Implement PO creation and Accounting review
 - [x] Implement the PO revision loop and placement
 - [x] Implement Connector E
@@ -64,9 +64,9 @@ Issues:
 - [x] Implement Accounting open PO follow-up
 - [x] Implement Accounting-authorized PO balance cancellation and connector G
 
-Open in Phase 5: supplier create/edit and evaluation are not built; the PO
-screens use the seeded suppliers. DB-backed verification of the accounting flow
-waits for a configured `TEST_DATABASE_URL`.
+Phase 5 implementation is complete: supplier create/edit and computed evaluation
+metrics live at `/purchasing/suppliers`. DB-backed verification of the accounting
+flow waits for a configured `TEST_DATABASE_URL`.
 
 ## Phase 6 - Supplier receiving
 
