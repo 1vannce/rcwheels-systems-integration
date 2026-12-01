@@ -160,9 +160,9 @@ the later-phase screen.
 | --- | --- |
 | `requester@` | Requisition: New requisition, My requests. Delivery: Acceptance and AR signing, Requester discrepancies. |
 | `approver@`, `depthead@` | Requisition: Approval queue, Rejected reviews, All requisitions, Completed request. Delivery: Requester discrepancies. |
-| `custodian@` | Requisition: All requisitions. Inventory: Items, Issue queue, AR preparation, Dispatch, Adjustments, Sales deductions, Low-stock review (placeholder). Delivery: Receipt inspection (placeholder), Supplier discrepancies (placeholder), Return inspection. |
-| `invmanager@` | Requisition: All requisitions. Inventory: Items, Delivery gate, Adjustments, Low-stock review (placeholder). |
-| `purchasing@` | Purchasing: Suppliers (placeholder), Purchase Requisition queue (shown as "PR queue"), Purchase orders, Open PO follow-up. |
+| `custodian@` | Requisition: All requisitions. Inventory: Items, Issue queue, AR preparation, Dispatch, Adjustments, Sales deductions, Low-stock review (placeholder). Delivery: Receiving queue, Receipt inspection, Supplier discrepancies, Return inspection. |
+| `invmanager@` | Requisition: All requisitions. Inventory: Items, Adjustments, Low-stock review (placeholder). |
+| `purchasing@` | Purchasing: Suppliers (placeholder), Purchase Requisition queue (shown as "PR queue"), Purchase orders, Open PO follow-up. Delivery: Supplier discrepancies. |
 | `accounting@` | Purchasing: Accounting review, Open PO follow-up. |
 | `delivery@` | Delivery: Receiving queue (placeholder), Receipt inspection (placeholder), Internal delivery queue, Acceptance and AR signing, Return inspection. |
 | `admin@` | Every screen above, including every placeholder. |
@@ -653,24 +653,22 @@ Use `custodian@` for the shortage, `purchasing@` for the Purchase Order, and
 
 ---
 
-## 9. Supplier receiving — not built (Phase 6)
+## 9. Supplier receiving — Phase 6 screens built
 
-Do not report the missing screens as new bugs. QA today only confirms they are
-cleanly deferred. The receiving queue, receipt inspection, and Supplier
-Discrepancy Report screens are placeholders.
+The receiving queue, receipt inspection, and Supplier Discrepancy Report
+screens are built. The detailed receiving and SDR scenarios live in
+[qa/03-purchasing.md](qa/03-purchasing.md).
 
-- [ ] **QA-SR-01** — `/delivery/receiving`, `/delivery/receipt-inspection`, and
-      `/delivery/sdr` show "This screen isn't built yet" for the roles that can
-      reach them.
+- [ ] **QA-SR-01** — `/delivery/receiving` shows the receiving queue, and
+      `/delivery/sdr` shows the SDR list, for the roles that can reach them.
 - [ ] **QA-SR-02** — Opening a receiving URL directly never 404s and never writes
       stock.
 - [ ] **QA-SR-03** — Placing a Purchase Order notifies Delivery Operations and
-      leaves the order waiting for a future receiving screen; no stock is posted
-      at placement.
-- [ ] **QA-SR-04** — The existing stock service tests cover `supplier_receipt`
-      posting, but no UI can reach it yet. Confirm the automated test passes.
+      leaves the order in the receiving queue; no stock is posted at placement.
+- [ ] **QA-SR-04** — The receiving screen posts through `supplier_receipt`; confirm
+      the automated test passes.
 
-**Deferred checks for when Phase 6 lands** (do not run yet):
+**Detailed Phase 6 checks** (also in [qa/03-purchasing.md](qa/03-purchasing.md)):
 
 - Goods are received only against a Placed or Partially Received Purchase Order.
 - A receipt records delivery receipt number, invoice number, receiver, and
@@ -779,6 +777,8 @@ built, move its checks into the relevant section and update the baseline.
 
 | Gap | Where documented |
 | --- | --- |
+| Supplier return to the supplier (service only; no screen or action) | CONFLICTS C17; BR-SR-12 |
+| Supplier create/edit and supplier evaluation | PHASE_CHECKLIST phase 5 |
 | Supplier receiving: receiving queue, receipt inspection, Supplier Discrepancy Reports, follow-up deliveries, connector D flag, supplier returns | PLAN phase 6; PHASE_CHECKLIST |
 | Reorder alerts and the low-stock review screen | PLAN phase 7; PHASE_CHECKLIST |
 | Request timeline and dashboard count cards | PLAN phase 7; NAVIGATION |

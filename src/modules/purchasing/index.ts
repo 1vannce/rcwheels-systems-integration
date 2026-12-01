@@ -7,6 +7,7 @@ export {
   getPurchaseOrderFormContextService,
   listOpenPurchaseOrdersService,
   listPendingPurchaseOrdersService,
+  listPurchaseOrdersForDiscrepancyService,
   listPurchaseOrdersForReceivingService,
   listPurchaseOrdersService,
 } from "./services/purchase-order.lists.service";

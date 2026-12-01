@@ -108,6 +108,24 @@ export async function listPurchaseOrdersForReceivingService(
 }
 
 /**
+ * POs the Custodian can report a supplier problem against (BR-SR-07). Goods can
+ * be disputed on a PO that was placed with the supplier, including one that has
+ * already closed: damage can be found after the last delivery.
+ */
+export async function listPurchaseOrdersForDiscrepancyService(
+  actor: AppUser,
+): Promise<PurchaseOrderDto[]> {
+  if (actor.role !== "inventory_custodian" && actor.role !== "system_administrator") {
+    return [];
+  }
+
+  return findPurchaseOrders(db, {
+    statuses: ["placed", "partially_received", "closed"],
+    limit: PURCHASE_ORDER_LIST_LIMIT,
+  });
+}
+
+/**
  * The source PR, remaining PR lines, and supplier choices for preparing a PO.
  * Returns null when the PR is missing, closed, or not available to this role.
  */

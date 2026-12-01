@@ -38,6 +38,7 @@ const builtScreens: readonly AppScreen[] = [
   "purchasing-open-po-follow-up",
   "delivery-receiving-queue",
   "delivery-receipt-inspection",
+  "delivery-sdr",
   "delivery-internal-delivery-queue",
   "delivery-acceptance-and-ar-signing",
   "delivery-rdr",
