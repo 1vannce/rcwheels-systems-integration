@@ -20,6 +20,7 @@ import {
   markRequisitionFulfilledService,
   prepareAcknowledgementReceiptService,
   reserveRequisitionService,
+  setForDeliveryService,
   submitRequisitionService,
 } from "@/modules/requisition";
 import {
@@ -87,13 +88,14 @@ describeWithDatabase("internal delivery", () => {
     return { requisitionId, requisitionLineId };
   }
 
-  /** Prepares and releases one dispatch of `sentQty`; returns its single line. */
+  /** Prepares, passes the Manager delivery gate, and releases one dispatch of `sentQty`; returns its single line. */
   async function dispatch(requisitionId: number, requisitionLineId: number, sentQty: string) {
     const { dispatchId } = await prepareAcknowledgementReceiptService(people.inventory_custodian, {
       requisitionId,
       deliveryPersonnel: "Test Driver",
       lines: [{ requisitionLineId, sentQty }],
     });
+    await setForDeliveryService(people.inventory_manager, { requisitionId });
     await dispatchRequisitionService(people.inventory_custodian, { requisitionId });
     const [delivery] = (await listDeliveriesToAccept(people.requester)).filter(
       (row) => row.dispatchId === dispatchId,

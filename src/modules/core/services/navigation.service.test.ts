@@ -92,4 +92,14 @@ describe("navigation service", () => {
         ?.isBuilt,
     ).toBe(true);
   });
+
+  it("exposes the built Delivery gate page to the Inventory Manager", () => {
+    const managerLinks = getNavigationForRole("inventory_manager").flatMap(
+      (group) => group.items,
+    );
+
+    expect(managerLinks.find((item) => item.href === "/inventory/delivery-gate")?.isBuilt).toBe(
+      true,
+    );
+  });
 });

@@ -12,7 +12,7 @@ import {
 import {
   addCancelledQty,
   countOpenDiscrepancies,
-  findPreparedDispatchByRequisition,
+  findForDeliveryDispatchByRequisition,
   findRequisitionLines,
   insertRequisitionStatusHistory,
   lockRequisition,
@@ -91,7 +91,7 @@ export async function settleRequisitionAfterDelivery(
 
   if ((await countOpenDiscrepancies(tx, input.requisitionId)) > 0) {
     status = "pending_resolution";
-  } else if (await findPreparedDispatchByRequisition(tx, input.requisitionId)) {
+  } else if (await findForDeliveryDispatchByRequisition(tx, input.requisitionId)) {
     status = "for_delivery";
   } else if (lines.some((line) => compareQuantities(inTransitOf(line), "0") > 0)) {
     status = "out_for_delivery";
