@@ -351,7 +351,7 @@ export async function resolveSupplierDiscrepancy(
     if (commitment?.agreedAction !== "credit" && compareQuantities(line.outstandingQty, "0") > 0) {
       throw refuse(
         commitment?.agreedAction === "cancel"
-          ? "Accounting has not cancelled the purchase order balance yet."
+          ? `Accounting has not cancelled purchase order #${purchaseOrder.purchaseOrderId}'s balance yet. Ask the Accounting Associate to cancel it from Accounting review, then resolve this report.`
           : "The replacement is still due. Receive the follow-up delivery, or have the balance cancelled first.",
       );
     }

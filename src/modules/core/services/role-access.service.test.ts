@@ -29,6 +29,11 @@ describe("role access service", () => {
     ).toBe(false);
   });
 
+  it("lets purchasing agree supplier discrepancies but not delivery operations", () => {
+    expect(roleCanAccessScreen("purchasing_staff", "delivery-sdr")).toBe(true);
+    expect(roleCanAccessScreen("delivery_operations", "delivery-sdr")).toBe(false);
+  });
+
   it("gives system administrator all screens", () => {
     const adminScreens = getVisibleScreensForRole("system_administrator");
 

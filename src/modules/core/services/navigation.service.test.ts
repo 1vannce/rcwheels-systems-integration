@@ -63,6 +63,22 @@ describe("navigation service", () => {
     ).toBe(true);
   });
 
+  it("marks the supplier discrepancy screen as available", () => {
+    const purchasingLinks = getNavigationForRole("purchasing_staff").flatMap(
+      (group) => group.items,
+    );
+    const custodianLinks = getNavigationForRole("inventory_custodian").flatMap(
+      (group) => group.items,
+    );
+
+    expect(
+      purchasingLinks.find((item) => item.href === "/delivery/sdr")?.isBuilt,
+    ).toBe(true);
+    expect(
+      custodianLinks.find((item) => item.href === "/delivery/sdr")?.isBuilt,
+    ).toBe(true);
+  });
+
   it("marks the built purchasing screens as available", () => {
     const purchasingLinks = getNavigationForRole("purchasing_staff").flatMap(
       (group) => group.items,

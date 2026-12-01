@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, gt, inArray, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, ne, sql } from "drizzle-orm";
 
 import type { Tx } from "@/db";
 import {
@@ -22,6 +22,24 @@ import type { SupplierCommitment, SupplierDiscrepancy } from "../types/supplier-
 
 // Drizzle queries for supplier discrepancy reports and connector D: no business
 // rules, and every function takes the caller's transaction.
+
+/**
+ * The receiving balance of the report's PO line (BR-SR-08): ordered minus
+ * cancelled minus accepted, clamped at zero. It matches the purchasing module's
+ * definition and is read-only, so an SDR can show whether anything is left.
+ */
+const acceptedQtyForLine = sql<string>`coalesce((
+  select sum(${supplierReceiptLines.acceptedQty})
+  from ${supplierReceiptLines}
+  where ${supplierReceiptLines.purchaseOrderLineId} = ${purchaseOrderLines.purchaseOrderLineId}
+), 0)::numeric(14, 3)`;
+
+const outstandingQtyForLine = sql<string>`greatest(
+  ${purchaseOrderLines.orderedQty}
+  - ${purchaseOrderLines.cancelledQty}
+  - ${acceptedQtyForLine},
+  0
+)::numeric(14, 3)`;
 
 export async function insertSupplierDiscrepancy(
   tx: Tx,
@@ -290,6 +308,7 @@ export async function findSupplierDiscrepancies(
       itemName: items.itemName,
       unit: items.unit,
       affectedQty: supplierDiscrepancies.affectedQty,
+      outstandingQty: outstandingQtyForLine,
       problem: supplierDiscrepancies.problem,
       status: supplierDiscrepancies.status,
       resolutionAction: supplierDiscrepancies.resolutionAction,
