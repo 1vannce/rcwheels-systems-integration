@@ -16,9 +16,12 @@ export default async function OpenPurchaseOrdersPage() {
     <>
       <PageHeader
         title="Open PO follow-up"
-        description="Approved, placed, and partially received purchase orders with their committed and outstanding value. These are PO commitments, not posted accounting entries."
+        description="Approved, placed, and partially received purchase orders with their committed and outstanding value. These are PO commitments, not posted accounting entries. Accounting can open an order to cancel its remaining balance."
       />
-      <OpenPurchaseOrderList orders={orders} />
+      <OpenPurchaseOrderList
+        orders={orders}
+        canOpenAccountingReview={user.role === "accounting_associate"}
+      />
     </>
   );
 }
