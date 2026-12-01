@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, max, sql } from "drizzle-orm";
 
 import type { Tx } from "@/db";
 import {
@@ -564,7 +564,7 @@ export async function findOpenPurchaseRequisitions(
     tx
       .select({
         purchaseRequisitionId: auditLog.entityId,
-        reopenedAt: sql<Date | null>`max(${auditLog.occurredAt})`,
+        reopenedAt: max(auditLog.occurredAt),
       })
       .from(auditLog)
       .where(
