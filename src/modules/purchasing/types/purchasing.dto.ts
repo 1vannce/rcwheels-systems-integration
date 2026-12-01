@@ -208,6 +208,10 @@ export type PurchaseRequisitionLineDto = {
   itemName: string;
   unit: string;
   requestedQty: string;
+  /** Approved, placed, received, or closed PO quantity covering this line. */
+  committedQty: string;
+  /** Quantity still uncovered by committed POs, clamped at zero. */
+  remainingQty: string;
 };
 
 /** A PR header with its lines, as the purchasing queue renders it. */
@@ -218,6 +222,8 @@ export type PurchaseRequisitionDto = {
   requestedAt: Date;
   requestReason: PurchaseRequisitionReason;
   status: PurchaseRequisitionStatus;
+  /** Latest time this PR returned to open after a balance cancellation. */
+  reopenedAt: Date | null;
   lines: PurchaseRequisitionLineDto[];
 };
 

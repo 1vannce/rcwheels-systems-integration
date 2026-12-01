@@ -4,6 +4,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
 import type { Tx } from "@/db";
 import {
+  auditLog,
   items,
   purchaseOrderLines,
   purchaseOrders,
@@ -419,30 +420,63 @@ export async function findOpenPurchaseRequisitions(
   }
 
   const ids = headers.map((header) => header.purchaseRequisitionId);
-  const lines = await tx
-    .select({
-      purchaseRequisitionLineId:
-        purchaseRequisitionLines.purchaseRequisitionLineId,
-      purchaseRequisitionId: purchaseRequisitionLines.purchaseRequisitionId,
-      requisitionLineId: purchaseRequisitionLines.requisitionLineId,
-      requisitionId: requisitionLines.requisitionId,
-      itemId: items.itemId,
-      itemCode: items.itemCode,
-      itemName: items.itemName,
-      unit: items.unit,
-      requestedQty: purchaseRequisitionLines.requestedQty,
-    })
-    .from(purchaseRequisitionLines)
-    .innerJoin(items, eq(items.itemId, purchaseRequisitionLines.itemId))
-    .leftJoin(
-      requisitionLines,
-      eq(
-        requisitionLines.requisitionLineId,
-        purchaseRequisitionLines.requisitionLineId,
-      ),
-    )
-    .where(inArray(purchaseRequisitionLines.purchaseRequisitionId, ids))
-    .orderBy(asc(purchaseRequisitionLines.purchaseRequisitionLineId));
+  const committedQty = sql<string>`coalesce((
+    select sum(greatest(
+      ${purchaseOrderLines.orderedQty} - ${purchaseOrderLines.cancelledQty},
+      0
+    ))
+    from ${purchaseOrderLines}
+    inner join ${purchaseOrders}
+      on ${purchaseOrders.purchaseOrderId} = ${purchaseOrderLines.purchaseOrderId}
+    where ${purchaseOrderLines.purchaseRequisitionLineId} = ${purchaseRequisitionLines.purchaseRequisitionLineId}
+      and ${inArray(purchaseOrders.status, [...COMMITTED_PURCHASE_ORDER_STATUSES])}
+  ), 0)::numeric(14, 3)`;
+
+  const [lines, reopenRows] = await Promise.all([
+    tx
+      .select({
+        purchaseRequisitionLineId:
+          purchaseRequisitionLines.purchaseRequisitionLineId,
+        purchaseRequisitionId: purchaseRequisitionLines.purchaseRequisitionId,
+        requisitionLineId: purchaseRequisitionLines.requisitionLineId,
+        requisitionId: requisitionLines.requisitionId,
+        itemId: items.itemId,
+        itemCode: items.itemCode,
+        itemName: items.itemName,
+        unit: items.unit,
+        requestedQty: purchaseRequisitionLines.requestedQty,
+        committedQty,
+        remainingQty: sql<string>`greatest(
+          ${purchaseRequisitionLines.requestedQty} - ${committedQty},
+          0
+        )::numeric(14, 3)`,
+      })
+      .from(purchaseRequisitionLines)
+      .innerJoin(items, eq(items.itemId, purchaseRequisitionLines.itemId))
+      .leftJoin(
+        requisitionLines,
+        eq(
+          requisitionLines.requisitionLineId,
+          purchaseRequisitionLines.requisitionLineId,
+        ),
+      )
+      .where(inArray(purchaseRequisitionLines.purchaseRequisitionId, ids))
+      .orderBy(asc(purchaseRequisitionLines.purchaseRequisitionLineId)),
+    tx
+      .select({
+        purchaseRequisitionId: auditLog.entityId,
+        reopenedAt: sql<Date | null>`max(${auditLog.occurredAt})`,
+      })
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.entityType, "purchase_requisitions"),
+          eq(auditLog.action, "purchase_requisition.reopen"),
+          inArray(auditLog.entityId, ids),
+        ),
+      )
+      .groupBy(auditLog.entityId),
+  ]);
 
   const linesByPr = new Map<number, PurchaseRequisitionDto["lines"]>();
 
@@ -452,8 +486,13 @@ export async function findOpenPurchaseRequisitions(
     linesByPr.set(line.purchaseRequisitionId, list);
   }
 
+  const reopenedAtByPr = new Map(
+    reopenRows.map((row) => [row.purchaseRequisitionId, row.reopenedAt]),
+  );
+
   return headers.map((header) => ({
     ...header,
+    reopenedAt: reopenedAtByPr.get(header.purchaseRequisitionId) ?? null,
     lines: linesByPr.get(header.purchaseRequisitionId) ?? [],
   }));
 }

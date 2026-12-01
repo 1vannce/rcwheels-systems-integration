@@ -28,8 +28,9 @@ import {
   describeWithDatabase,
   resetDatabase,
 } from "@/test/db";
-import { createItem } from "@/test/stock-fixtures";
+import { createItem, createRequisitionLine } from "@/test/stock-fixtures";
 
+import { cancelPurchaseOrderBalanceService } from "./purchase-order.cancel.service";
 import { createShortagePurchaseRequisitionService } from "./purchase-requisition.create.service";
 import {
   getPurchaseRequestContextService,
@@ -366,5 +367,114 @@ describeWithDatabase("purchase requisition service", () => {
     expect(audits).toContainEqual(
       expect.objectContaining({ action: "blocked:purchase_requisition.create" }),
     );
+  });
+
+  it("shows committed and remaining demand and marks a reopened PR", async () => {
+    const coveredItemId = await createItem("PR-QUEUE-1", "0");
+    const uncoveredItemId = await createItem("PR-QUEUE-2", "0");
+    const coveredRequest = await createRequisitionLine(
+      people.requester.userId,
+      coveredItemId,
+      "2",
+    );
+    const uncoveredRequest = await createRequisitionLine(
+      people.requester.userId,
+      uncoveredItemId,
+      "5",
+    );
+    const [pr] = await db
+      .insert(purchaseRequisitions)
+      .values({
+        requestedBy: people.inventory_custodian.userId,
+        requestReason: "shortage",
+        status: "covered",
+      })
+      .returning();
+    const [coveredLine, uncoveredLine] = await db
+      .insert(purchaseRequisitionLines)
+      .values([
+        {
+          purchaseRequisitionId: pr.purchaseRequisitionId,
+          requisitionLineId: coveredRequest.requisitionLineId,
+          itemId: coveredItemId,
+          requestedQty: "2",
+        },
+        {
+          purchaseRequisitionId: pr.purchaseRequisitionId,
+          requisitionLineId: uncoveredRequest.requisitionLineId,
+          itemId: uncoveredItemId,
+          requestedQty: "5",
+        },
+      ])
+      .returning();
+    const [supplier] = await db
+      .insert(suppliers)
+      .values({ supplierName: "Queue Coverage Supplier" })
+      .returning();
+    const [order] = await db
+      .insert(purchaseOrders)
+      .values({
+        supplierId: supplier.supplierId,
+        preparedBy: people.purchasing_staff.userId,
+        status: "partially_received",
+      })
+      .returning();
+    const [orderLine] = await db
+      .insert(purchaseOrderLines)
+      .values({
+        purchaseOrderId: order.purchaseOrderId,
+        purchaseRequisitionLineId: coveredLine.purchaseRequisitionLineId,
+        orderedQty: "4",
+        unitPrice: "100",
+      })
+      .returning();
+    const [receipt] = await db
+      .insert(supplierReceipts)
+      .values({
+        purchaseOrderId: order.purchaseOrderId,
+        receivedBy: people.inventory_custodian.userId,
+        deliveryReceiptNo: "DR-QUEUE",
+      })
+      .returning();
+    await db.insert(supplierReceiptLines).values({
+      supplierReceiptId: receipt.supplierReceiptId,
+      purchaseOrderLineId: orderLine.purchaseOrderLineId,
+      deliveredQty: "4",
+      acceptedQty: "2",
+      rejectedQty: "2",
+    });
+
+    await cancelPurchaseOrderBalanceService(people.accounting_associate, {
+      purchaseOrderId: order.purchaseOrderId,
+      reason: "Supplier will not deliver the rest.",
+    });
+
+    const queue = await listOpenPurchaseRequisitionsService();
+    const reopened = queue.find(
+      (request) => request.purchaseRequisitionId === pr.purchaseRequisitionId,
+    );
+
+    expect(reopened).toBeDefined();
+    expect(reopened?.reopenedAt).toBeInstanceOf(Date);
+    expect(
+      reopened?.lines.find(
+        (line) =>
+          line.purchaseRequisitionLineId === coveredLine.purchaseRequisitionLineId,
+      ),
+    ).toMatchObject({
+      requestedQty: "2.000",
+      committedQty: "2.000",
+      remainingQty: "0.000",
+    });
+    expect(
+      reopened?.lines.find(
+        (line) =>
+          line.purchaseRequisitionLineId === uncoveredLine.purchaseRequisitionLineId,
+      ),
+    ).toMatchObject({
+      requestedQty: "5.000",
+      committedQty: "0.000",
+      remainingQty: "5.000",
+    });
   });
 });
