@@ -3,10 +3,8 @@ import "server-only";
 import { db } from "@/db";
 import type { AppUser } from "@/modules/core";
 
-import {
-  findOpenSdrCancelRequests,
-  findPurchaseOrderById,
-} from "../repositories/purchase-order.repository";
+import { findPurchaseOrderById } from "../repositories/purchase-order.repository";
+import { findOpenSdrCancelRequests } from "../repositories/purchase-order.sdr.repository";
 import { findPurchaseRequisitionSummary } from "../repositories/purchase-requisition.repository";
 import { findSupplierById } from "../repositories/supplier.repository";
 import type { PurchaseOrderReviewContextDto } from "../types/purchasing.dto";

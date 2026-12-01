@@ -12,14 +12,16 @@ import { compareQuantities, formatQuantity } from "@/modules/inventory";
 import {
   deletePurchaseOrderLines,
   findPurchaseOrderLines,
-  findPurchaseRequisitionLinesForOrder,
   insertPurchaseOrderLines,
   insertPurchaseOrderRevision,
   lockPurchaseOrder,
-  lockPurchaseRequisitionLines,
   resetPurchaseOrderForReview,
 } from "../repositories/purchase-order.repository";
-import { lockPurchaseRequisitionForOrder } from "../repositories/purchase-requisition.repository";
+import {
+  findPurchaseRequisitionLinesForOrder,
+  lockPurchaseRequisitionForOrder,
+  lockPurchaseRequisitionLines,
+} from "../repositories/purchase-requisition.repository";
 import { findSupplierById } from "../repositories/supplier.repository";
 import type { UpdatePurchaseOrderDto } from "../schemas/purchase-order.dto";
 import type { PurchaseOrderSnapshotLine } from "../types/purchasing.dto";
