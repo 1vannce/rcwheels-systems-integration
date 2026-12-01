@@ -270,7 +270,9 @@ flowchart TD
   S([Shortfall on an approved request, or reorder review]) --> C{Uncovered shortfall above zero?}
   C -->|no| NO([No PR])
   C -->|yes| PR[Custodian creates PR: status Open]
-  PR -->|connector B| Q[Purchasing queue]
+  PR --> NEED{Demand still needed?}
+  NEED -->|no| PC[Status: Cancelled]
+  NEED -->|yes| Q[Purchasing queue]
   Q --> PO[Purchasing Staff prepares PO: supplier, lines, quantities, prices, terms]
   PO --> ACC[Status: Pending Approval]
   ACC --> D{Accounting decision}
@@ -287,7 +289,7 @@ flowchart TD
 | ID | Rule | Basis | Status |
 | --- | --- | --- | --- |
 | BR-PU-01 | A PR is created only when the uncovered shortfall is above zero. Uncovered shortfall = approved - accepted - in transit - reserved - allocated outstanding PO quantity. | PLAN section 7 | Built for shortage PRs |
-| BR-PU-02 | A PR is either a shortage PR, linked to a requisition line, or a reorder PR, with no requisition line. A PR links to the PO lines that cover it, so demand is not counted twice. | ERD | Built for shortage PRs; reorder PRs planned |
+| BR-PU-02 | A PR is either a shortage PR, linked to a requisition line, or a reorder PR, with no requisition line. A PR links to the PO lines that cover it, so demand is not counted twice. A PR is Open, Covered, or Cancelled (BR-PU-14). | ERD | Built for shortage PRs; reorder PRs planned |
 | BR-PU-03 | A PR does not authorize a purchase. Only an approved PO does. | Plan rule 1 | Built |
 | BR-PU-04 | Only Purchasing Staff maintain suppliers and prepare POs. A PO needs a supplier and at least one line with a quantity and a unit price above zero. | Proposal | Built |
 | BR-PU-05 | A new PO starts as Pending Approval and goes to Accounting for review. | Proposal | Built |
@@ -296,9 +298,10 @@ flowchart TD
 | BR-PU-08 | A PO cannot be placed until Accounting approves that exact version. A change to supplier, item, quantity, or price after approval needs reapproval. | Plan rule 2 | Built |
 | BR-PU-09 | Every PO version and its review are kept (`purchase_order_revisions`), including the earlier commitments. Nothing is overwritten. | ERD change 5 | Built |
 | BR-PU-10 | Placing a PO sends it to the Supplier Receiving queue with its expected quantities (connector E). | Proposal | Built |
-| BR-PU-11 | A PO balance is cancelled only with Accounting authorization. Cancelling a PO does not cancel a requisition. A cancelled balance creates a demand review in Purchasing (connector G). The requisition stays open until it is covered or separately cancelled. | Plan rules 6; test scenario 7 | Built |
+| BR-PU-11 | A PO balance is cancelled only with Accounting authorization. Cancelling a PO does not cancel a requisition. A cancelled balance reopens the source PR as a demand review in Purchasing (connector G), showing committed and uncovered quantities. The requisition stays open until it is covered or separately cancelled. | Plan rules 6; test scenario 7 | Built |
 | BR-PU-12 | A user cannot approve a PO they prepared. | Plan rule 11 | Built |
 | BR-PU-13 | Purchasing Staff follow up open POs, and the Accounting Associate can see them. | Proposal | Built |
+| BR-PU-14 | Purchasing Staff can cancel an open PR that no longer needs buying. A reason is required. Cancellation is blocked while a linked PO is Pending Approval, For Revision, Approved, Placed, or Partially Received. Closed and cancelled POs do not block. Cancelling a PR changes no PO, requisition, or stock; the requisition remains in its current status until a separate requisition-cancellation feature exists. | Proposed; Connector G | Built |
 
 ---
 
@@ -431,7 +434,8 @@ The client has not confirmed these. They are prototype choices (PLAN section 3).
 | 5 | The requisition approver is a manager, department head, or boss. The October 10 background says Accounting Associates; the proposal and October 14 interview say otherwise, and the team follows the proposal (decision 6). |
 | 6 | Accounting records a yes or no budget decision with a reason, with no budget table (decision 7). |
 | 7 | Excess supplier quantities are held as disputed by the Custodian and resolved by Purchasing Staff (decision 8). |
-| 8 | Rules marked Proposed above (urgency handling, rejection reasons, partial approval, one pending count per balance, no future sale dates, self-approval of requisitions and POs, account administration) were added to complete the process. |
+| 8 | Rules marked Proposed above (urgency handling, rejection reasons, partial approval, one pending count per balance, no future sale dates, self-approval of requisitions and POs, account administration, manual PR cancellation) were added to complete the process. |
+| 9 | Manual PR cancellation closes only the purchasing demand. Requisition header cancellation and release of unused reservations remain out of scope (`C3`/`C9`), so the RF can stay Awaiting Stock after its PR is cancelled. |
 
 ---
 
@@ -447,7 +451,7 @@ Each end-to-end scenario in PLAN section 9 proves these rules.
 | 4. Shortage on an approved request | BR-PU-01, BR-PU-02, BR-SR-10 |
 | 5. PO of 10, 6 accepted | BR-SR-03, BR-SR-04, BR-SR-09 |
 | 6. Accounting returns a PO | BR-PU-07, BR-PU-08, BR-PU-09 |
-| 7. PO balance cancelled | BR-PU-11 |
+| 7. PO balance cancelled | BR-PU-11, BR-PU-14 |
 | 8. Two users reserve the last unit | BR-IN-06, BR-IN-10 |
 | 9. Stock at reorder point, PO already open | BR-IN-43, BR-IN-44 |
 | 10. Duplicate and late sales entry | BR-IN-21, BR-IN-24, BR-IN-11 |

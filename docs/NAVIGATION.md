@@ -34,7 +34,7 @@ Reading order that avoids confusion:
 | Login, roles, screens, audit, notifications, attachments | Done (Phase 1) | `src/modules/core/`, `src/app/login`, `src/app/(app)/layout.tsx` |
 | Inventory: items, stock, adjustments, sales deductions | Done (Phase 2), DB-backed tests exist | `src/modules/inventory/`, `src/app/(app)/inventory/`, `src/db/schema/inventory.ts` |
 | Requisition (RF, approval, reserve, AR, dispatch) | **Phase 3 built** — see [REQUISITION_MODULE.md](REQUISITION_MODULE.md) | `src/modules/requisition/`, screens under `src/app/(app)/requisitions/` and `.../inventory/` |
-| Purchasing | **Phase 5 built** — PR queue, PO editor, Accounting review, open PO follow-up | `src/modules/purchasing/`, screens under `src/app/(app)/purchasing/` |
+| Purchasing | **Phase 5 built plus Connector G follow-up** — PR queue with committed/remaining demand, reopened markers and `Cancel PR`, PO editor, Accounting review with SDR cancellation context, open PO follow-up | `src/modules/purchasing/`, screens under `src/app/(app)/purchasing/` |
 | Delivery: internal delivery (acceptance, AR signing, RDR, returns) | **Phase 4 built** | `src/modules/delivery/`, screens under `src/app/(app)/delivery/` |
 | Delivery: supplier receiving | **Receiving queue, receive screen, and SDR screen built** (Phase 6); connector D built. `/delivery/receiving` (Inventory Custodian and Delivery Operations view), `/delivery/receiving/[purchaseOrderId]` (inspect and record, Inventory Custodian only), `/delivery/sdr` (Custodian records and edits; Purchasing agrees; either role resolves) | `src/modules/delivery/`, screens under `src/app/(app)/delivery/` |
 | Dashboard, timeline, low-stock review | Dashboard exists; each request detail page shows its timeline; the `/timeline` page is a placeholder | `src/app/(app)/dashboard/page.tsx`, `src/app/(app)/[...path]/page.tsx` |
@@ -230,7 +230,7 @@ The requisition module is built and documented in
 [REQUISITION_MODULE.md](REQUISITION_MODULE.md): submit → approve/reject →
 resubmit → reserve → AR preparation → dispatch, with DTOs, DB-backed tests, and
 screens under `src/app/(app)/requisitions/` and `src/app/(app)/inventory/`.
-Phase 4 (internal delivery, acceptance, returns) is built in `src/modules/delivery/`, and Phase 5 (purchasing) is built.
+Phase 4 (internal delivery, acceptance, returns) is built in `src/modules/delivery/`, and Phase 5 (purchasing) is built, including the Connector G demand-review and dead-PR cancellation follow-up.
 In Phase 6 (supplier receiving), the receiving core and screens, the SDR screen, commitments, and connector D are built.
 
 ### C. Finish the visibility work that is cheap now (small, parallel)

@@ -367,7 +367,7 @@ without a database. The DB-backed list-service test is written but skipped while
 - [x] Record an audit entry with action `purchase_order.cancel_balance`.
 - [x] Include the previous status, per-line cancelled quantities, accepted quantities,
       and reason in the audit details.
-- [x] Notify `purchasing_staff` with the PO number and the reopened PR IDs.
+- [x] Notify `purchasing_staff` with `purchase_requisition_reopened` when a PR reopens (PO number and PR IDs), otherwise `purchase_order_balance_cancelled`.
 - [x] Treat the reopened PR in the PR queue as connector G’s demand review.
 - [x] Do not add a separate demand-review table.
 
@@ -415,6 +415,14 @@ computes its remaining orderable quantity, so a shortfall after cancellation can
 ordered twice. The DB-backed cancellation tests are written but skipped while
 `TEST_DATABASE_URL` is empty. The migration that adds the cancellation columns is
 generated but not applied in this environment.
+
+**Implementation note (2026-12-02):** The Connector G follow-up is complete. The PR
+queue shows committed and remaining demand and marks reopened PRs; the cancellation
+notification opens that queue; the Accounting review shows agreed SDR cancel context;
+and Purchasing Staff can cancel a dead open PR with a reason while no draft or active
+PO exists. See `docs/CONNECTOR_G_IMPLEMENTATION_PLAN.md`. The full suite passed 420/420
+against an isolated local PostgreSQL 18 database, and `npm run lint`, `npm run build`
+pass. Deployed QA is still pending.
 
 ---
 
