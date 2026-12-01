@@ -37,7 +37,7 @@ Reading order that avoids confusion:
 | Purchasing | **Phase 5 built** — PR queue, PO editor, Accounting review, open PO follow-up | `src/modules/purchasing/`, screens under `src/app/(app)/purchasing/` |
 | Delivery: internal delivery (acceptance, AR signing, RDR, returns) | **Phase 4 built** | `src/modules/delivery/`, screens under `src/app/(app)/delivery/` |
 | Delivery: supplier receiving | **Receiving queue, receive screen, and SDR screen built** (Phase 6); connector D built. `/delivery/receiving` (Inventory Custodian and Delivery Operations view), `/delivery/receiving/[purchaseOrderId]` (inspect and record, Inventory Custodian only), `/delivery/sdr` (Custodian records and edits; Purchasing agrees; either role resolves) | `src/modules/delivery/`, screens under `src/app/(app)/delivery/` |
-| Dashboard, timeline, low-stock review | Dashboard exists; timeline is a placeholder | `src/app/(app)/dashboard/page.tsx`, `src/app/(app)/[...path]/page.tsx` |
+| Dashboard, timeline, low-stock review | Dashboard exists; each request detail page shows its timeline; the `/timeline` page is a placeholder | `src/app/(app)/dashboard/page.tsx`, `src/app/(app)/[...path]/page.tsx` |
 
 Anything not built yet still has a route: `src/app/(app)/[...path]/page.tsx`
 serves a "later phase" page after the real role check, so navigation never 404s.

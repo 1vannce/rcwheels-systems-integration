@@ -153,7 +153,8 @@ item has 6 available, not 8.
 ### 3.1 Expected menus
 
 Every role also sees the shared **Dashboard**, **Notifications**, and **Request
-timeline** entries. Request timeline is still a placeholder. All other expected
+timeline** entries. The Request timeline menu page is still a placeholder (each
+request shows its own timeline on its detail page). All other expected
 entries are listed below; entries marked "(placeholder)" are visible but open
 the later-phase screen.
 
@@ -742,8 +743,10 @@ to a receipt or report.
       survives a refresh.
 - [ ] **QA-SH-05** — A notification for a requisition opens the correct request
       detail. A notification for a Purchase Order opens the correct order.
-- [ ] **QA-SH-06** — The request timeline route is still a placeholder; no
-      end-to-end timeline is expected yet.
+- [ ] **QA-SH-06** — A request's detail page shows its timeline, oldest first,
+      including the Manager's **Set For Delivery** step and every linked record.
+      A record number is a link only where the viewer can open its page. The
+      `/timeline` menu page is still a placeholder.
 - [ ] **QA-SH-07** — Document attachment upload controls are not exposed in the
       UI yet. The service and its tests exist, but no screen offers an upload.
 - [ ] **QA-SH-08** — The user menu shows the signed-in name and role, and sign out
@@ -815,7 +818,7 @@ built, move its checks into the relevant section and update the baseline.
 | --- | --- |
 | Supplier return to the supplier (service only; no screen or action) | CONFLICTS C17; BR-SR-12 |
 | Low-stock review screen (reorder alerts are built) | PLAN phase 7; PHASE_CHECKLIST |
-| Request timeline and dashboard count cards | PLAN phase 7; NAVIGATION |
+| `/timeline` menu page and dashboard count cards | PLAN phase 7; NAVIGATION |
 | Document attachment upload UI (service and tests only) | Core module |
 | System administrator account and role management screen | BUSINESS_RULES BR-AC-08 |
 | Running scenarios on the deployed site; Phase 5 migrations on hosted Supabase | PHASE_CHECKLIST 2026-11-24 note |
