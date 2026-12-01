@@ -22,6 +22,7 @@ export type TimelineEventKind =
   | "sdr_resolved"
   | "stock_arrived"
   | "ar_prepared"
+  | "for_delivery"
   | "dispatched"
   | "delivery_decided"
   | "rdr_opened"

@@ -27,6 +27,7 @@ import {
   prepareAcknowledgementReceiptService,
   rejectRequisitionService,
   reserveRequisitionService,
+  setForDeliveryService,
   submitRequisitionService,
 } from "@/modules/requisition";
 import {
@@ -75,7 +76,7 @@ describeWithDatabase("requisition timeline", () => {
     return { requisitionId, requisitionLineId: line.requisitionLineId };
   }
 
-  /** Reserves, prepares the AR, and dispatches one quantity. */
+  /** Reserves, prepares the AR, passes the delivery gate, and dispatches. */
   async function issue(
     request: { requisitionId: number; requisitionLineId: number },
     quantity: string,
@@ -91,6 +92,7 @@ describeWithDatabase("requisition timeline", () => {
       deliveryPersonnel: "Test Driver",
       lines: [{ requisitionLineId, sentQty: quantity }],
     });
+    await setForDeliveryService(people.inventory_manager, { requisitionId });
     await dispatchRequisitionService(people.inventory_custodian, { requisitionId });
 
     return prepared;
@@ -270,6 +272,7 @@ describeWithDatabase("requisition timeline", () => {
       "sdr_updated",
       "reserved",
       "ar_prepared",
+      "for_delivery",
       "dispatched",
       "delivery_decided",
       "rdr_opened",
@@ -280,6 +283,7 @@ describeWithDatabase("requisition timeline", () => {
       "po_closed",
       "reserved",
       "ar_prepared",
+      "for_delivery",
       "dispatched",
       "delivery_decided",
       "delivered",
@@ -298,6 +302,11 @@ describeWithDatabase("requisition timeline", () => {
       { number: "SDR-0001", href: null },
       { number: poNumber, href: reviewHref },
     ]);
+    expect(events.find((event) => event.kind === "for_delivery")).toMatchObject({
+      title: "Set For Delivery",
+      actorName: people.inventory_manager.fullName,
+      records: [{ number: arNumber, href: null }],
+    });
     // A covered PR has left the queue, and a signed AR the acceptance page.
     expect(recordsOf(events, "pr_created")).toEqual([{ number: prNumber, href: null }]);
     expect(recordsOf(events, "dispatched")).toEqual([{ number: arNumber, href: null }]);

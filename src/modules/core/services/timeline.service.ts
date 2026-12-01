@@ -63,6 +63,7 @@ const KIND_ORDER: readonly TimelineEventKind[] = [
   "sdr_resolved",
   "stock_arrived",
   "ar_prepared",
+  "for_delivery",
   "dispatched",
   "delivery_decided",
   "rdr_opened",
@@ -130,7 +131,7 @@ function rejectionProblem(lines: unknown, dispatchLineId: number | undefined): s
   return text(line?.problem);
 }
 
-/** A record with no page of its own: SDRs, RDRs, and returns have none yet. */
+/** SDRs, RDRs, and returns have no page of their own, so they are plain text. */
 function unlinked(prefix: string, id: number): TimelineRecord {
   return { number: documentNumber(prefix, id), href: null };
 }
@@ -317,6 +318,15 @@ export async function getRequisitionTimeline(
           receiptRecords(
             (receipt) => receipt.acknowledgementReceiptId === details.acknowledgementReceiptId,
           ),
+        );
+        return;
+      // The manager's gate comes from the audit log, which names its AR.
+      case "requisition.set-for-delivery":
+        add(
+          "for_delivery",
+          "Set For Delivery",
+          source,
+          receiptRecords((receipt) => receipt.dispatchId === details.dispatchId),
         );
         return;
       case "requisition.dispatch":
