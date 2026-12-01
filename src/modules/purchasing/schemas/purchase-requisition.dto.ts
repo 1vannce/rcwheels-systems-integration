@@ -45,3 +45,17 @@ export const CreateShortagePurchaseRequisitionDto = z.object({
 export type CreateShortagePurchaseRequisitionDto = z.infer<
   typeof CreateShortagePurchaseRequisitionDto
 >;
+
+/** Purchasing Staff close an open PR whose demand no longer needs buying. */
+export const CancelPurchaseRequisitionDto = z.object({
+  purchaseRequisitionId: id,
+  reason: z
+    .string()
+    .trim()
+    .min(3, "Give a reason for cancelling the purchase request.")
+    .max(300, "Use at most 300 characters for the reason."),
+});
+
+export type CancelPurchaseRequisitionDto = z.infer<
+  typeof CancelPurchaseRequisitionDto
+>;

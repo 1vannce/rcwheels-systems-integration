@@ -224,6 +224,10 @@ export type PurchaseRequisitionDto = {
   status: PurchaseRequisitionStatus;
   /** Latest time this PR returned to open after a balance cancellation. */
   reopenedAt: Date | null;
+  /** False while a draft or active PO still needs a decision. */
+  canCancel: boolean;
+  /** Why cancellation is blocked, or null when it is allowed. */
+  cancelBlockedReason: string | null;
   lines: PurchaseRequisitionLineDto[];
 };
 

@@ -11,6 +11,7 @@ import type {
   PurchaseRequisitionStatus,
 } from "../types/purchasing.dto";
 import { formatPrNumber } from "../utils/pr-number.util";
+import { CancelPurchaseRequisitionModal } from "./cancel-purchase-requisition-modal";
 
 const dateFormat = new Intl.DateTimeFormat("en-PH", {
   dateStyle: "medium",
@@ -144,17 +145,30 @@ export function PurchaseRequisitionQueue({ requests }: { requests: PurchaseRequi
                   </StatusBadge>
                 </td>
                 <td className="p-3 align-top text-right whitespace-nowrap">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    render={
-                      <Link
-                        href={`/purchasing/orders?purchaseRequisitionId=${request.purchaseRequisitionId}`}
+                  <div className="flex flex-col items-end gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      render={
+                        <Link
+                          href={`/purchasing/orders?purchaseRequisitionId=${request.purchaseRequisitionId}`}
+                        />
+                      }
+                    >
+                      Prepare PO
+                    </Button>
+                    {request.canCancel ? (
+                      <CancelPurchaseRequisitionModal
+                        purchaseRequisitionId={request.purchaseRequisitionId}
                       />
-                    }
-                  >
-                    Prepare PO
-                  </Button>
+                    ) : (
+                      request.cancelBlockedReason && (
+                        <p className="max-w-52 text-left text-xs text-muted-foreground">
+                          {request.cancelBlockedReason}
+                        </p>
+                      )
+                    )}
+                  </div>
                 </td>
               </tr>
             );

@@ -37,6 +37,25 @@ const DRAFT_PURCHASE_ORDER_STATUSES = [
   "for_revision",
 ] as const satisfies readonly PurchaseOrderStatus[];
 
+/** A PR cannot be cancelled while a linked PO still needs a decision. */
+const CANCELLATION_BLOCKING_STATUSES = [
+  "pending_approval",
+  "for_revision",
+  "approved",
+  "placed",
+  "partially_received",
+] as const satisfies readonly PurchaseOrderStatus[];
+
+const purchaseOrderStatusLabels: Record<PurchaseOrderStatus, string> = {
+  pending_approval: "Pending Approval",
+  for_revision: "For Revision",
+  approved: "Approved",
+  placed: "Placed",
+  partially_received: "Partially Received",
+  closed: "Closed",
+  cancelled: "Cancelled",
+};
+
 /**
  * Reads a PR header under a row lock so two PO drafts cannot both pass the
  * open-status check and claim the same demand.
@@ -116,6 +135,86 @@ export async function findPurchaseRequisitionStatuses(
     })
     .from(purchaseRequisitions)
     .where(inArray(purchaseRequisitions.purchaseRequisitionId, ids));
+}
+
+/** Linked POs of several PRs in one read, used to decide which rows can be cancelled. */
+async function findLinkedPurchaseOrderRows(
+  tx: Tx,
+  purchaseRequisitionIds: readonly number[],
+): Promise<
+  {
+    purchaseRequisitionId: number;
+    purchaseOrderId: number;
+    status: PurchaseOrderStatus;
+  }[]
+> {
+  const ids = [...new Set(purchaseRequisitionIds)];
+
+  if (ids.length === 0) {
+    return [];
+  }
+
+  return tx
+    .selectDistinct({
+      purchaseRequisitionId: purchaseRequisitionLines.purchaseRequisitionId,
+      purchaseOrderId: purchaseOrders.purchaseOrderId,
+      status: purchaseOrders.status,
+    })
+    .from(purchaseOrders)
+    .innerJoin(
+      purchaseOrderLines,
+      eq(purchaseOrderLines.purchaseOrderId, purchaseOrders.purchaseOrderId),
+    )
+    .innerJoin(
+      purchaseRequisitionLines,
+      eq(
+        purchaseRequisitionLines.purchaseRequisitionLineId,
+        purchaseOrderLines.purchaseRequisitionLineId,
+      ),
+    )
+    .where(inArray(purchaseRequisitionLines.purchaseRequisitionId, ids))
+    .orderBy(
+      asc(purchaseRequisitionLines.purchaseRequisitionId),
+      asc(purchaseOrders.purchaseOrderId),
+    );
+}
+
+/** Linked POs of one PR, used by the cancellation service's server-side rule. */
+export async function findLinkedPurchaseOrderStatuses(
+  tx: Tx,
+  purchaseRequisitionId: number,
+): Promise<
+  { purchaseOrderId: number; status: PurchaseOrderStatus }[]
+> {
+  const rows = await findLinkedPurchaseOrderRows(tx, [purchaseRequisitionId]);
+
+  return rows.map((row) => ({
+    purchaseOrderId: row.purchaseOrderId,
+    status: row.status,
+  }));
+}
+
+/** Requisitions that a shortage PR was raised for, so cancellation can notify their Custodian. */
+export async function findPurchaseRequisitionRequisitionIds(
+  tx: Tx,
+  purchaseRequisitionId: number,
+): Promise<number[]> {
+  const rows = await tx
+    .selectDistinct({ requisitionId: requisitionLines.requisitionId })
+    .from(purchaseRequisitionLines)
+    .innerJoin(
+      requisitionLines,
+      eq(
+        requisitionLines.requisitionLineId,
+        purchaseRequisitionLines.requisitionLineId,
+      ),
+    )
+    .where(
+      eq(purchaseRequisitionLines.purchaseRequisitionId, purchaseRequisitionId),
+    )
+    .orderBy(asc(requisitionLines.requisitionId));
+
+  return rows.map((row) => row.requisitionId);
 }
 
 /** Inserts a purchase requisition header and returns its new ID. */
@@ -333,11 +432,11 @@ export async function findPurchaseRequisitionCoverage(
   );
 }
 
-/** Moves a PR between open and covered after its coverage is recalculated. */
+/** Moves a PR between open, covered, and cancelled. */
 export async function setPurchaseRequisitionStatus(
   tx: Tx,
   purchaseRequisitionId: number,
-  status: "open" | "covered",
+  status: "open" | "covered" | "cancelled",
 ): Promise<void> {
   await tx
     .update(purchaseRequisitions)
@@ -432,7 +531,7 @@ export async function findOpenPurchaseRequisitions(
       and ${inArray(purchaseOrders.status, [...COMMITTED_PURCHASE_ORDER_STATUSES])}
   ), 0)::numeric(14, 3)`;
 
-  const [lines, reopenRows] = await Promise.all([
+  const [lines, reopenRows, linkedOrderRows] = await Promise.all([
     tx
       .select({
         purchaseRequisitionLineId:
@@ -476,6 +575,7 @@ export async function findOpenPurchaseRequisitions(
         ),
       )
       .groupBy(auditLog.entityId),
+    findLinkedPurchaseOrderRows(tx, ids),
   ]);
 
   const linesByPr = new Map<number, PurchaseRequisitionDto["lines"]>();
@@ -489,10 +589,38 @@ export async function findOpenPurchaseRequisitions(
   const reopenedAtByPr = new Map(
     reopenRows.map((row) => [row.purchaseRequisitionId, row.reopenedAt]),
   );
+  const blockingOrderByPr = new Map<
+    number,
+    { purchaseOrderId: number; status: PurchaseOrderStatus }
+  >();
 
-  return headers.map((header) => ({
-    ...header,
-    reopenedAt: reopenedAtByPr.get(header.purchaseRequisitionId) ?? null,
-    lines: linesByPr.get(header.purchaseRequisitionId) ?? [],
-  }));
+  for (const row of linkedOrderRows) {
+    if (
+      !(CANCELLATION_BLOCKING_STATUSES as readonly PurchaseOrderStatus[]).includes(
+        row.status,
+      ) ||
+      blockingOrderByPr.has(row.purchaseRequisitionId)
+    ) {
+      continue;
+    }
+
+    blockingOrderByPr.set(row.purchaseRequisitionId, row);
+  }
+
+  return headers.map((header) => {
+    const blockingOrder = blockingOrderByPr.get(
+      header.purchaseRequisitionId,
+    );
+
+    return {
+      ...header,
+      reopenedAt: reopenedAtByPr.get(header.purchaseRequisitionId) ?? null,
+      canCancel: blockingOrder === undefined,
+      cancelBlockedReason:
+        blockingOrder === undefined
+          ? null
+          : `Purchase order #${blockingOrder.purchaseOrderId} is ${purchaseOrderStatusLabels[blockingOrder.status]}. Discard or settle it first.`,
+      lines: linesByPr.get(header.purchaseRequisitionId) ?? [],
+    };
+  });
 }
