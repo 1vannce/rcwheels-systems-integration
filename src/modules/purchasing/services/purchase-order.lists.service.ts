@@ -5,13 +5,15 @@ import { type AppUser } from "@/modules/core";
 import { compareQuantities } from "@/modules/inventory";
 
 import {
-  findOpenPurchaseRequisitionLinesForOrder,
   findPurchaseOrderById,
   findPurchaseOrders,
-  findPurchaseRequisitionLinesForOrder,
   isPurchaseOrderCurrentVersionApproved,
 } from "../repositories/purchase-order.repository";
-import { findPurchaseRequisitionSummary } from "../repositories/purchase-requisition.repository";
+import {
+  findOpenPurchaseRequisitionLinesForOrder,
+  findPurchaseRequisitionLinesForOrder,
+  findPurchaseRequisitionSummary,
+} from "../repositories/purchase-requisition.repository";
 import { findSuppliers } from "../repositories/supplier.repository";
 import type {
   PurchaseOrderDto,

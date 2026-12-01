@@ -10,10 +10,6 @@ import {
   purchaseOrderRevisions,
   purchaseOrders,
   purchaseRequisitionLines,
-  purchaseRequisitions,
-  requisitionLines,
-  supplierCommitments,
-  supplierDiscrepancies,
   supplierReceiptLines,
   suppliers,
   users,
@@ -24,24 +20,8 @@ import type {
   PurchaseOrderDto,
   PurchaseOrderLineDto,
   PurchaseOrderRevisionDto,
-  PurchaseOrderSdrCancelRequestDto,
-  PurchaseOrderSourceLineDto,
   PurchaseOrderStatus,
 } from "../types/purchasing.dto";
-
-/**
- * PO states whose ordered quantity counts against a PR line's remaining
- * orderable quantity. Closed POs count their accepted part, so a shortfall
- * created by a cancelled balance is not ordered twice.
- */
-const ORDERED_PURCHASE_ORDER_STATUSES = [
-  "pending_approval",
-  "for_revision",
-  "approved",
-  "placed",
-  "partially_received",
-  "closed",
-] as const satisfies readonly PurchaseOrderStatus[];
 
 const approver = alias(users, "purchase_order_approver");
 const canceller = alias(users, "purchase_order_canceller");
@@ -98,106 +78,6 @@ const purchaseOrderLineColumns = {
   acceptedQty: acceptedQtyForLine,
   outstandingQty: outstandingQtyForLine,
 };
-
-/**
- * PR lines with the quantity already allocated to active PO drafts or POs.
- * This is the source list for preparing a PO; it excludes closed PRs and
- * cancelled POs.
- */
-export async function findPurchaseRequisitionLinesForOrder(
-  tx: Tx,
-  purchaseRequisitionId: number,
-  options: {
-    /** Leave this PO's own active lines out when editing an existing PO. */
-    excludePurchaseOrderId?: number;
-    /** Editing an existing PO may continue after the PR is covered. */
-    requireOpen?: boolean;
-  } = {},
-): Promise<PurchaseOrderSourceLineDto[]> {
-  const excludePo =
-    options.excludePurchaseOrderId === undefined
-      ? sql``
-      : sql`and ${purchaseOrderLines.purchaseOrderId} <> ${options.excludePurchaseOrderId}`;
-
-  const activeCoverage = sql<string>`coalesce((
-    select sum(greatest(
-      ${purchaseOrderLines.orderedQty} - ${purchaseOrderLines.cancelledQty},
-      0
-    ))
-    from ${purchaseOrderLines}
-    inner join ${purchaseOrders}
-      on ${purchaseOrders.purchaseOrderId} = ${purchaseOrderLines.purchaseOrderId}
-    where ${purchaseOrderLines.purchaseRequisitionLineId} = ${purchaseRequisitionLines.purchaseRequisitionLineId}
-      and ${inArray(purchaseOrders.status, ORDERED_PURCHASE_ORDER_STATUSES)}
-      ${excludePo}
-  ), 0)::numeric(14, 3)`;
-
-  const conditions = [
-    eq(purchaseRequisitionLines.purchaseRequisitionId, purchaseRequisitionId),
-    ...(options.requireOpen === false ? [] : [eq(purchaseRequisitions.status, "open")]),
-  ];
-
-  return tx
-    .select({
-      purchaseRequisitionLineId: purchaseRequisitionLines.purchaseRequisitionLineId,
-      purchaseRequisitionId: purchaseRequisitionLines.purchaseRequisitionId,
-      requisitionLineId: purchaseRequisitionLines.requisitionLineId,
-      requisitionId: requisitionLines.requisitionId,
-      itemId: items.itemId,
-      itemCode: items.itemCode,
-      itemName: items.itemName,
-      unit: items.unit,
-      requestedQty: purchaseRequisitionLines.requestedQty,
-      allocatedQty: activeCoverage,
-      remainingQty: sql<string>`greatest(
-        ${purchaseRequisitionLines.requestedQty} - ${activeCoverage},
-        0
-      )::numeric(14, 3)`,
-    })
-    .from(purchaseRequisitionLines)
-    .innerJoin(
-      purchaseRequisitions,
-      eq(purchaseRequisitions.purchaseRequisitionId, purchaseRequisitionLines.purchaseRequisitionId),
-    )
-    .leftJoin(
-      requisitionLines,
-      eq(requisitionLines.requisitionLineId, purchaseRequisitionLines.requisitionLineId),
-    )
-    .innerJoin(items, eq(items.itemId, purchaseRequisitionLines.itemId))
-    .where(and(...conditions))
-    .orderBy(asc(purchaseRequisitionLines.purchaseRequisitionLineId));
-}
-
-/** The create-PO source list; only open PRs are valid. */
-export async function findOpenPurchaseRequisitionLinesForOrder(
-  tx: Tx,
-  purchaseRequisitionId: number,
-): Promise<PurchaseOrderSourceLineDto[]> {
-  return findPurchaseRequisitionLinesForOrder(tx, purchaseRequisitionId, {
-    requireOpen: true,
-  });
-}
-
-/** Locks PR lines in ascending ID order so two PO drafts cannot claim the same demand. */
-export async function lockPurchaseRequisitionLines(
-  tx: Tx,
-  purchaseRequisitionLineIds: readonly number[],
-): Promise<{ purchaseRequisitionLineId: number }[]> {
-  const ids = [...new Set(purchaseRequisitionLineIds)].sort((a, b) => a - b);
-
-  if (ids.length === 0) {
-    return [];
-  }
-
-  return tx
-    .select({
-      purchaseRequisitionLineId: purchaseRequisitionLines.purchaseRequisitionLineId,
-    })
-    .from(purchaseRequisitionLines)
-    .where(inArray(purchaseRequisitionLines.purchaseRequisitionLineId, ids))
-    .orderBy(asc(purchaseRequisitionLines.purchaseRequisitionLineId))
-    .for("update");
-}
 
 /**
  * Reads the PO header under a row lock so Accounting cannot approve and return
@@ -560,66 +440,6 @@ async function findPurchaseOrderLinesFor(
     tx,
     inArray(purchaseOrderLines.purchaseOrderId, [...purchaseOrderIds]),
   );
-}
-
-/**
- * Agreed supplier cancellation requests on one PO's lines.
- *
- * Purchasing Staff agree the SDR action, but only Accounting can cancel the
- * PO balance (BR-SR-08, BR-PU-11). This is a schema-level read of the delivery
- * records so the Accounting review page can show the context without importing
- * another module's repository.
- */
-export async function findOpenSdrCancelRequests(
-  tx: Tx,
-  purchaseOrderId: number,
-): Promise<PurchaseOrderSdrCancelRequestDto[]> {
-  return tx
-    .select({
-      supplierDiscrepancyId: supplierDiscrepancies.supplierDiscrepancyId,
-      purchaseOrderLineId: supplierDiscrepancies.purchaseOrderLineId,
-      itemCode: items.itemCode,
-      itemName: items.itemName,
-      affectedQty: supplierDiscrepancies.affectedQty,
-      committedQty: supplierCommitments.committedQty,
-      problem: supplierDiscrepancies.problem,
-      commitmentStatus: supplierCommitments.status,
-      expectedDeliveryDate: supplierCommitments.expectedDeliveryDate,
-    })
-    .from(supplierDiscrepancies)
-    .innerJoin(
-      purchaseOrderLines,
-      eq(
-        purchaseOrderLines.purchaseOrderLineId,
-        supplierDiscrepancies.purchaseOrderLineId,
-      ),
-    )
-    .innerJoin(
-      purchaseRequisitionLines,
-      eq(
-        purchaseRequisitionLines.purchaseRequisitionLineId,
-        purchaseOrderLines.purchaseRequisitionLineId,
-      ),
-    )
-    .innerJoin(items, eq(items.itemId, purchaseRequisitionLines.itemId))
-    .innerJoin(
-      supplierCommitments,
-      eq(
-        supplierCommitments.supplierDiscrepancyId,
-        supplierDiscrepancies.supplierDiscrepancyId,
-      ),
-    )
-    .where(
-      and(
-        eq(purchaseOrderLines.purchaseOrderId, purchaseOrderId),
-        eq(supplierDiscrepancies.status, "agreed"),
-        eq(supplierCommitments.agreedAction, "cancel"),
-      ),
-    )
-    .orderBy(
-      asc(supplierDiscrepancies.supplierDiscrepancyId),
-      asc(supplierCommitments.commitmentId),
-    );
 }
 
 /** Every stored version of one PO, oldest first. */
