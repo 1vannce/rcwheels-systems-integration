@@ -3,7 +3,10 @@ import "server-only";
 import { db } from "@/db";
 import type { AppUser } from "@/modules/core";
 
-import { findPurchaseOrderById } from "../repositories/purchase-order.repository";
+import {
+  findOpenSdrCancelRequests,
+  findPurchaseOrderById,
+} from "../repositories/purchase-order.repository";
 import { findPurchaseRequisitionSummary } from "../repositories/purchase-requisition.repository";
 import { findSupplierById } from "../repositories/supplier.repository";
 import type { PurchaseOrderReviewContextDto } from "../types/purchasing.dto";
@@ -35,12 +38,14 @@ export async function getPurchaseOrderReviewContextService(
   const purchaseRequisitionId =
     order.lines.find((line) => line.purchaseRequisitionId !== null)
       ?.purchaseRequisitionId ?? null;
-  const [supplier, sourcePurchaseRequisition] = await Promise.all([
-    findSupplierById(db, order.supplierId),
-    purchaseRequisitionId === null
-      ? Promise.resolve(null)
-      : findPurchaseRequisitionSummary(db, purchaseRequisitionId),
-  ]);
+  const [supplier, sourcePurchaseRequisition, cancelRequests] =
+    await Promise.all([
+      findSupplierById(db, order.supplierId),
+      purchaseRequisitionId === null
+        ? Promise.resolve(null)
+        : findPurchaseRequisitionSummary(db, purchaseRequisitionId),
+      findOpenSdrCancelRequests(db, order.purchaseOrderId),
+    ]);
 
   const currentRevision =
     order.revisions.find(
@@ -62,6 +67,7 @@ export async function getPurchaseOrderReviewContextService(
     order,
     supplier,
     sourcePurchaseRequisition,
+    cancelRequests,
     versionDiff:
       currentSnapshot && previousSnapshot
         ? diffPurchaseOrderSnapshots(previousSnapshot, currentSnapshot)

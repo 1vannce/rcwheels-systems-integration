@@ -93,6 +93,7 @@ export function PurchaseOrderReviewDetail({
     order,
     supplier,
     sourcePurchaseRequisition,
+    cancelRequests,
     versionDiff,
     snapshotUnavailable,
   } = context;
@@ -116,6 +117,13 @@ export function PurchaseOrderReviewDetail({
     (order.status === "approved" ||
       order.status === "placed" ||
       order.status === "partially_received");
+  const sdrReferences = cancelRequests
+    .map((request) => `SDR #${request.supplierDiscrepancyId}`)
+    .join(", ");
+  const defaultCancellationReason =
+    cancelRequests.length > 0
+      ? `Supplier will not deliver the remaining balance (${sdrReferences}).`
+      : undefined;
 
   return (
     <div className="flex flex-col gap-6">
@@ -429,10 +437,43 @@ export function PurchaseOrderReviewDetail({
         </section>
       )}
 
+      {cancelRequests.length > 0 && (
+        <section className="rounded-lg border border-amber-600/30 bg-amber-50/60 p-4 sm:p-5 dark:border-amber-400/30 dark:bg-amber-400/10">
+          <h2 className="text-lg font-semibold">Supplier cancellation requested</h2>
+          <p className="mt-1 text-sm text-amber-950 dark:text-amber-100">
+            Purchasing Staff agreed with the supplier to cancel these balances.
+            Review the reports before cancelling the remaining PO balance.
+          </p>
+          <ul className="mt-3 flex flex-col gap-2">
+            {cancelRequests.map((request) => (
+              <li
+                key={`${request.supplierDiscrepancyId}-${request.purchaseOrderLineId}`}
+                className="rounded-md border border-amber-600/20 bg-card/70 p-3 text-sm dark:border-amber-400/20"
+              >
+                <p className="font-medium">
+                  SDR #{request.supplierDiscrepancyId} ·{" "}
+                  {request.itemCode} {request.itemName}
+                </p>
+                <p className="mt-1 text-muted-foreground">
+                  Affected quantity {formatQuantity(request.affectedQty)} ·
+                  supplier committed {formatQuantity(request.committedQty)} ·
+                  expected {formatDate(request.expectedDeliveryDate)}
+                </p>
+                <p className="mt-1 text-muted-foreground">
+                  Problem: {request.problem} · commitment status:{" "}
+                  {request.commitmentStatus}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {canCancelBalance && (
         <CancelPurchaseOrderBalanceForm
           purchaseOrderId={order.purchaseOrderId}
           lines={cancellableLines}
+          defaultReason={defaultCancellationReason}
         />
       )}
 

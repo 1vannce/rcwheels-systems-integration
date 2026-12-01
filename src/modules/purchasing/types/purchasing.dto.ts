@@ -236,11 +236,26 @@ export type PurchaseRequisitionSummaryDto = {
   status: PurchaseRequisitionStatus;
 };
 
+/** An agreed supplier cancellation request that Accounting must act on. */
+export type PurchaseOrderSdrCancelRequestDto = {
+  supplierDiscrepancyId: number;
+  purchaseOrderLineId: number;
+  itemCode: string;
+  itemName: string;
+  affectedQty: string;
+  committedQty: string;
+  problem: string;
+  commitmentStatus: string;
+  expectedDeliveryDate: Date;
+};
+
 /** Everything the Accounting review detail needs for one PO. */
 export type PurchaseOrderReviewContextDto = {
   order: PurchaseOrderDetailDto;
   supplier: SupplierDto | null;
   sourcePurchaseRequisition: PurchaseRequisitionSummaryDto | null;
+  /** Agreed SDR cancel commitments covering this PO's lines. */
+  cancelRequests: PurchaseOrderSdrCancelRequestDto[];
   /** Null for version 1, or when a snapshot cannot be read. */
   versionDiff: PurchaseOrderSnapshotDiff | null;
   /** True when the current version snapshot is missing or malformed. */

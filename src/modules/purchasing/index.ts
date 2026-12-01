@@ -49,6 +49,7 @@ export type {
   PurchaseOrderLineDto,
   PurchaseOrderReviewContextDto,
   PurchaseOrderRevisionDto,
+  PurchaseOrderSdrCancelRequestDto,
   PurchaseOrderSnapshot,
   PurchaseOrderSnapshotDiff,
   PurchaseOrderSnapshotLine,
