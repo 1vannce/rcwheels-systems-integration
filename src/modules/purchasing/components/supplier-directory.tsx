@@ -5,11 +5,12 @@ import { Search } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FormMessage } from "@/components/ui/form-message";
 import { Input } from "@/components/ui/input";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
 
 import type { SupplierEvaluationDto } from "../types/purchasing.dto";
-import { SupplierForm } from "./supplier-form";
+import { EditSupplierModal } from "./edit-supplier-modal";
 
 const dateFormat = new Intl.DateTimeFormat("en-PH", {
   dateStyle: "medium",
@@ -45,7 +46,7 @@ function acceptanceBadge(rate: number | null): { tone: StatusTone; label: string
 
 /**
  * Supplier list paired with order, receiving, acceptance-rate, and SDR
- * evaluation metrics. Purchasing Staff can edit any supplier inline.
+ * evaluation metrics. Purchasing Staff can edit any supplier in a popup dialog.
  */
 export function SupplierDirectory({
   suppliers,
@@ -56,7 +57,7 @@ export function SupplierDirectory({
 }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "deliveries" | "discrepancies">("all");
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [savedMessage, setSavedMessage] = useState<string | null>(null);
 
   if (suppliers.length === 0) {
     return (
@@ -98,11 +99,6 @@ export function SupplierDirectory({
     );
   });
 
-  const editingSupplier =
-    editingId === null
-      ? undefined
-      : suppliers.find((supplier) => supplier.supplierId === editingId);
-
   return (
     <div className="flex flex-col gap-4">
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -124,13 +120,7 @@ export function SupplierDirectory({
         </div>
       </section>
 
-      {canManage && editingSupplier && (
-        <SupplierForm
-          key={editingSupplier.supplierId}
-          supplier={editingSupplier}
-          onCancel={() => setEditingId(null)}
-        />
-      )}
+      {savedMessage && <FormMessage result={{ ok: true, message: savedMessage }} />}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="relative w-full max-w-sm">
@@ -280,17 +270,10 @@ export function SupplierDirectory({
                     </td>
                     {canManage && (
                       <td className="p-3 text-right">
-                        <Button
-                          size="sm"
-                          variant={editingId === supplier.supplierId ? "default" : "outline"}
-                          onClick={() =>
-                            setEditingId((current) =>
-                              current === supplier.supplierId ? null : supplier.supplierId,
-                            )
-                          }
-                        >
-                          {editingId === supplier.supplierId ? "Editing" : "Edit"}
-                        </Button>
+                        <EditSupplierModal
+                          supplier={supplier}
+                          onSaved={(message) => setSavedMessage(message)}
+                        />
                       </td>
                     )}
                   </tr>
