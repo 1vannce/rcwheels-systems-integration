@@ -7,8 +7,8 @@ with [PLAN.md](PLAN.md) section 9 (end-to-end scenarios), [BUSINESS_RULES.md](BU
 The prototype uses **fictional data only**. Never put real client records,
 supplier documents, or personal information into the database.
 
-**Baseline:** `main` at `7da4ded` (2026-11-27). Update this line when the
-checklist is revised for a later commit.
+**Baseline:** `main` at `63e46b0` (2026-12-01) plus the Phase 6 follow-ups. Update
+this line when the checklist is revised for a later commit.
 
 ## How to use this checklist
 
@@ -161,9 +161,9 @@ the later-phase screen.
 | --- | --- |
 | `requester@` | Requisition: New requisition, My requests. Delivery: Acceptance and AR signing, Requester discrepancies. |
 | `approver@`, `depthead@` | Requisition: Approval queue, Rejected reviews, All requisitions, Completed request. Delivery: Requester discrepancies. |
-| `custodian@` | Requisition: All requisitions. Inventory: Items, Issue queue, AR preparation, Dispatch, Adjustments, Sales deductions, Low-stock review (placeholder). Delivery: Receiving queue, Supplier discrepancies (placeholder), Return inspection. |
-| `invmanager@` | Requisition: All requisitions. Inventory: Items, Adjustments, Low-stock review (placeholder). |
-| `purchasing@` | Purchasing: Suppliers (placeholder), Purchase Requisition queue (shown as "PR queue"), Purchase orders, Open PO follow-up. |
+| `custodian@` | Requisition: All requisitions. Inventory: Items, Issue queue, AR preparation, Dispatch, Adjustments, Sales deductions, Low-stock review (placeholder). Delivery: Receiving queue, Supplier discrepancies, Return inspection. |
+| `invmanager@` | Requisition: All requisitions. Inventory: Items, Delivery gate, Adjustments, Low-stock review (placeholder). |
+| `purchasing@` | Purchasing: Suppliers, Purchase Requisition queue (shown as "PR queue"), Purchase orders, Open PO follow-up. Delivery: Supplier discrepancies. |
 | `accounting@` | Purchasing: Accounting review, Open PO follow-up. |
 | `delivery@` | Delivery: Receiving queue, Internal delivery queue, Acceptance and AR signing, Return inspection. |
 | `admin@` | Every screen above, including every placeholder. |
@@ -406,9 +406,29 @@ reorder points.
 - [ ] **QA-INV-15** — AR preparation lists only requests with reserved
       quantities. The Custodian can name the delivery person and choose sent
       quantities up to each line's reservation.
-- [ ] **QA-INV-16** — Preparing an AR does **not** deduct stock and does **not**
-      put the quantity in transit yet. The request becomes **For Delivery** and
-      moves to the dispatch queue.
+- [ ] **QA-INV-16** — Preparing an AR does **not** deduct stock, does **not**
+      put the quantity in transit yet, and does **not** set the request **For
+      Delivery**. The request keeps its current status while the prepared AR
+      waits at the Inventory Manager's delivery gate (BR-RQ-10).
+- [ ] **QA-INV-16a** — After AR preparation, the request leaves `/inventory/ar-preparation`,
+      appears in `/inventory/delivery-gate` for `invmanager@`, and refuses a
+      second AR preparation while the prepared AR is still open.
+- [ ] **QA-INV-16b** — Preparing an AR sends an in-system notification to
+      `invmanager@` (`requisition.ar_prepared`); the request detail shows the
+      prepared AR summary and the **Set For Delivery** button for `invmanager@`
+      (and an **Awaiting delivery gate** notice for `custodian@`).
+- [ ] **QA-INV-16c** — Setting **For Delivery** is allowed only for
+      `invmanager@`. Calling or replaying `setForDeliveryAction` as
+      `custodian@`, `admin@`, or any other role is refused on the server and
+      writes a `blocked:requisition.set-for-delivery` audit row.
+- [ ] **QA-INV-16d** — When `invmanager@` sets **For Delivery**, the dispatch
+      and request move to **For Delivery**, an append-only status-history row
+      and audit entry are written, stock remains untouched, the item moves from
+      `/inventory/delivery-gate` to `/inventory/dispatch`, and `custodian@` and
+      `delivery@` are notified.
+- [ ] **QA-INV-16e** — The Custodian cannot dispatch a request until
+      `invmanager@` has set it **For Delivery**; calling dispatch beforehand is
+      refused on the server.
 - [ ] **QA-INV-17** — Sending more than the reserved quantity or more than usable
       stock is refused.
 - [ ] **QA-INV-18** — Dispatch deducts usable stock once, consumes the
@@ -613,13 +633,32 @@ Use `custodian@` for the shortage, `purchasing@` for the Purchase Order, and
 - [ ] **QA-PU-26** — Purchasing Staff cannot cancel a Purchase Order balance
       without Accounting authorization.
 
+### 8.5 Suppliers and evaluation
+
+- [ ] **QA-PU-27** — `/purchasing/suppliers` loads for `purchasing@` (with add and
+      edit forms) and read-only for `admin@`. Other roles cannot open it.
+- [ ] **QA-PU-28** — `purchasing@` can add a new supplier with a name and
+      optional contact person, contact details, and address. The new supplier
+      appears in the Purchase Order form dropdown immediately.
+- [ ] **QA-PU-29** — `purchasing@` can edit an existing supplier's name and
+      contact fields. Earlier Purchase Order version snapshots keep their
+      recorded supplier details.
+- [ ] **QA-PU-30** — Adding or renaming a supplier to a duplicate name
+      (case-insensitive) or submitting a blank name is refused on the server.
+      Non-`purchasing@` roles (including `admin@`) calling create/update actions
+      are refused and audited (`blocked:supplier.create` /
+      `blocked:supplier.update`).
+- [ ] **QA-PU-31** — Supplier evaluation metrics on `/purchasing/suppliers`
+      accurately show each supplier's order counts, committed spend, receipt
+      acceptance rate, and open/total Supplier Discrepancy Reports.
+
 ---
 
 ## 9. Supplier receiving
 
 Use a **Placed** Purchase Order from section 8. Receiving and inspection belong to
-the Inventory Custodian. The Supplier Discrepancy Report (SDR) screen is not
-built yet.
+the Inventory Custodian. Supplier Discrepancy Reports (SDRs) are at
+`/delivery/sdr`.
 
 ### 9.1 Receiving queue
 
@@ -659,12 +698,10 @@ built yet.
 
 ### 9.3 Supplier Discrepancy Report flow
 
-No screen exists, so only the effects of receiving can be checked by hand. Use
-`supplier-discrepancy.service.test.ts` (with `TEST_DATABASE_URL`) for agreeing,
-resolving, and recording a report by hand.
-
-- [ ] **QA-SR-13** — `/delivery/sdr` shows "This screen isn't built yet" to the
-      Custodian.
+- [ ] **QA-SR-13** — `/delivery/sdr` lists the reports for `custodian@` and
+      `purchasing@`. Only the Custodian can record a report by hand and correct
+      it while Open, only Purchasing Staff can agree the supplier action, and
+      either can resolve an agreed report. `admin@` ends at `/forbidden`.
 - [ ] **QA-SR-14** — A delivery with rejected or short quantity opens a report for
       each affected line and notifies Purchasing Staff. A line that already has
       an unresolved report gets no second shortage report.
@@ -737,8 +774,8 @@ is listed for information; it does not replace a manual run.
 Checks:
 
 - [ ] **QA-E2E-01** — Scenario 1 passes end to end: submit → approve → reserve →
-      AR preparation → dispatch (stock deducted once) → requester accepts and
-      signs → Delivered → approver marks Fulfilled.
+      AR preparation → Manager sets For Delivery → dispatch (stock deducted
+      once) → requester accepts and signs → Delivered → approver marks Fulfilled.
 - [ ] **QA-E2E-02** — Scenario 2 passes: partial reserve → partial dispatch →
       partial acceptance → remainder returns to the Inventory queue and can be
       issued later.
@@ -776,13 +813,11 @@ built, move its checks into the relevant section and update the baseline.
 
 | Gap | Where documented |
 | --- | --- |
-| Supplier Discrepancy Report screen (services and tests only) and supplier returns screen | PLAN phase 6; PHASE_CHECKLIST |
-| Supplier create/edit and supplier evaluation | PHASE_CHECKLIST phase 5 |
+| Supplier return to the supplier (service only; no screen or action) | CONFLICTS C17; BR-SR-12 |
 | Low-stock review screen (reorder alerts are built) | PLAN phase 7; PHASE_CHECKLIST |
 | Request timeline and dashboard count cards | PLAN phase 7; NAVIGATION |
 | Document attachment upload UI (service and tests only) | Core module |
 | System administrator account and role management screen | BUSINESS_RULES BR-AC-08 |
-| Separate Inventory Manager "For Delivery" gate; the Custodian currently prepares the AR and sets For Delivery | REQUISITION_MODULE, known deviations |
 | Running scenarios on the deployed site; Phase 5 migrations on hosted Supabase | PHASE_CHECKLIST 2026-11-24 note |
 
 ---

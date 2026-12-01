@@ -46,6 +46,7 @@ const roleScreenMap: Record<AppRole, readonly AppScreen[]> = {
     "requisition-all",
     "inventory-item-list",
     "inventory-stock-detail-and-movements",
+    "inventory-delivery-gate",
     "inventory-adjustments",
     "inventory-low-stock-review",
   ],
@@ -55,6 +56,8 @@ const roleScreenMap: Record<AppRole, readonly AppScreen[]> = {
     "purchasing-pr-queue",
     "purchasing-po-editor",
     "purchasing-open-po-follow-up",
+    // Agrees the supplier action on an SDR (BR-SR-08).
+    "delivery-sdr",
   ],
   accounting_associate: [
     ...sharedScreens,

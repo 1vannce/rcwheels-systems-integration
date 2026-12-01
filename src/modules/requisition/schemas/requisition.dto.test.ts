@@ -7,6 +7,7 @@ import {
   RejectRequisitionDto,
   ReserveRequisitionDto,
   ResubmitRequisitionDto,
+  SetForDeliveryDto,
 } from "./requisition.dto";
 
 const delivery = { deliveryDate: "2099-04-15", deliveryLocation: "Workshop bay 2" };
@@ -273,5 +274,13 @@ describe("PrepareAcknowledgementReceiptDto", () => {
     expect(result.success ? null : result.error.issues[0].message).toBe(
       "Enter the delivery person's name.",
     );
+  });
+});
+
+describe("SetForDeliveryDto", () => {
+  it("coerces positive requisitionId strings and rejects zero or non-numeric values", () => {
+    expect(SetForDeliveryDto.parse({ requisitionId: "12" })).toEqual({ requisitionId: 12 });
+    expect(SetForDeliveryDto.safeParse({ requisitionId: "0" }).success).toBe(false);
+    expect(SetForDeliveryDto.safeParse({ requisitionId: "abc" }).success).toBe(false);
   });
 });

@@ -7,6 +7,7 @@ type NotificationKind =
   | "count"
   | "purchase_requisition"
   | "purchase_order"
+  | "supplier_discrepancy"
   | "requisition"
   | "low_stock"
   | "other";
@@ -33,6 +34,7 @@ function classifyNotification(notification: NotificationLike): NotificationKind 
   if (type.startsWith("inventory.adjustment") || type.startsWith("adjustment")) return "count";
   if (type.startsWith("purchase_requisition")) return "purchase_requisition";
   if (type.startsWith("purchase_order")) return "purchase_order";
+  if (type.startsWith("supplier_discrepancy")) return "supplier_discrepancy";
 
   if (notification.requisitionId) return "requisition";
   if (type.startsWith("requisition")) return "requisition";
@@ -85,6 +87,10 @@ export function getNotificationActionLabel(notification: NotificationLike): stri
       return "View PR";
     case "purchase_order":
       return "View PO";
+    case "supplier_discrepancy":
+      return notification.notificationType === "supplier_discrepancy_cancel_requested"
+        ? "Cancel PO Balance"
+        : "View SDR";
     case "requisition":
       return "View Request";
     default:
@@ -113,6 +119,16 @@ export function getNotificationHref(notification: NotificationLike): string | nu
         return poMatch ? `/delivery/receiving/${poMatch[1]}` : "/delivery/receiving";
       }
       return poMatch ? `/purchasing/orders/${poMatch[1]}` : "/purchasing/orders";
+    }
+
+    case "supplier_discrepancy": {
+      if (type !== "supplier_discrepancy_cancel_requested") {
+        return "/delivery/sdr";
+      }
+
+      // Accounting must cancel the balance on the PO, so open it where that form lives.
+      const poMatch = msg.match(/Purchase order\s*#(\d+)/i);
+      return poMatch ? `/purchasing/accounting-review/${poMatch[1]}` : "/purchasing/open-orders";
     }
 
     case "count":

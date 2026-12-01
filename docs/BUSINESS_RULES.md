@@ -76,7 +76,7 @@ flowchart TD
 | Approve or reject stock counts, maintain reorder points, set For Delivery, review exceptions | Inventory Control or Monitoring Manager |
 | Maintain and evaluate suppliers, prepare and place POs, follow up deliveries, record SDR resolutions | Purchasing Staff |
 | Approve or return POs with a budget yes or no, authorize PO balance cancellation, approve inventory value changes | Accounting Associate |
-| View the receiving queue, deliver items, return rejected items | Delivery or Operations personnel |
+| View the receiving queue, deliver items, return rejected items, read a request in a delivery state (read-only) | Delivery or Operations personnel |
 | Manage accounts and roles | System administrator |
 
 ---
@@ -121,7 +121,7 @@ flowchart TD
 | BR-RQ-07 | An approved RF appears in the Inventory queue (connector A). Nothing is reserved until the Custodian verifies the stock. | Proposal | Planned |
 | BR-RQ-08 | The RF status only summarizes the line quantities. Each line tracks requested, approved, reserved, dispatched, accepted, returned, cancelled, and outstanding quantities. The line quantities are what the system relies on. | PLAN section 7 | Planned |
 | BR-RQ-09 | Unissued need = approved - accepted - in transit. Approved here excludes any separately cancelled quantity. | PLAN section 7 | Planned |
-| BR-RQ-10 | Inventory Control or Monitoring Manager sets For Delivery. The requisition approver marks Fulfilled, from the proposed Delivered status that means every approved quantity is accepted or cancelled. | Decision 5 | Built (Fulfilled); Planned (For Delivery by the manager) |
+| BR-RQ-10 | Inventory Control or Monitoring Manager sets For Delivery. The requisition approver marks Fulfilled, from the proposed Delivered status that means every approved quantity is accepted or cancelled. | Decision 5 | Built |
 | BR-RQ-11 | A requisition becomes Fulfilled only when every required quantity is accepted, or the remaining balance is separately cancelled. | Plan rule 5 | Built |
 | BR-RQ-12 | A supplier receipt alone never fulfills a requisition. | Plan rule 4 | Planned |
 | BR-RQ-13 | The requisition approver can cancel a remaining request balance. Cancelling a requisition does not cancel a PO. | Plan rule 6 | Planned |
@@ -289,7 +289,7 @@ flowchart TD
 | BR-PU-01 | A PR is created only when the uncovered shortfall is above zero. Uncovered shortfall = approved - accepted - in transit - reserved - allocated outstanding PO quantity. | PLAN section 7 | Built for shortage PRs |
 | BR-PU-02 | A PR is either a shortage PR, linked to a requisition line, or a reorder PR, with no requisition line. A PR links to the PO lines that cover it, so demand is not counted twice. | ERD | Built for shortage PRs; reorder PRs planned |
 | BR-PU-03 | A PR does not authorize a purchase. Only an approved PO does. | Plan rule 1 | Built |
-| BR-PU-04 | Only Purchasing Staff maintain suppliers and prepare POs. A PO needs a supplier and at least one line with a quantity and a unit price above zero. | Proposal | Built for PO preparation; supplier maintenance planned |
+| BR-PU-04 | Only Purchasing Staff maintain suppliers and prepare POs. A PO needs a supplier and at least one line with a quantity and a unit price above zero. | Proposal | Built |
 | BR-PU-05 | A new PO starts as Pending Approval and goes to Accounting for review. | Proposal | Built |
 | BR-PU-06 | Accounting decides yes or no on the budget and records a reason. There is no budget table. | Decision 7 | Built; approval reason enforced |
 | BR-PU-07 | When Accounting returns a PO, it becomes For Revision. Purchasing Staff revise it and send it back to Accounting. | Test scenario 6 | Built |
@@ -334,9 +334,9 @@ flowchart TD
 | BR-SR-03 | Only the Inventory Custodian inspects. The Custodian checks each line and records accepted quantity, rejected quantity, and notes. Accepted plus rejected must equal the delivered quantity, and rejected items need a note. Partial acceptance is allowed. | Proposal | Built |
 | BR-SR-04 | Each delivery is checked against the PO line's outstanding balance (ordered minus cancelled minus accepted), not the original ordered quantity. A PO of 10 with 6 accepted has 4 outstanding. Rejected quantity stays outstanding. | Test scenario 5 | Built |
 | BR-SR-05 | Accepted quantity posts to stock once per receipt line, at the PO line price. Rejected quantity never enters stock. | Plan rule 3 | Built |
-| BR-SR-06 | A quantity above the PO balance is held as disputed by the Custodian. A receipt never records more than the balance; the Custodian records the excess in an SDR, and Purchasing Staff record the resolution. | Decision 8 | Built (service); no SDR screen yet |
-| BR-SR-07 | A shortage, damage, wrong item, or excess is reported in a Supplier Discrepancy Report (SDR) with the problem, the affected quantity, and a resolution. A receipt opens one SDR for each line with rejected quantity, and one for each PO line that arrives short or not at all unless that line already has an unresolved SDR. Credited quantity is not reported short again. The Custodian records other problems by hand and can change an SDR while it is Open. Status moves only from Open to Agreed (Purchasing Staff) to Resolved (the Custodian or Purchasing Staff). | Proposal | Built (service); no SDR screen yet |
-| BR-SR-08 | The agreed action (replace with a follow-up delivery, credit, or cancel the balance) is stored as a commitment with a quantity, at most the affected quantity, and an expected date. Later deliveries are checked against the PO balance. A replacement resolves itself once enough is accepted after the agreement (oldest commitment first) or nothing is left on the line. A line with nothing outstanding takes a replacement only if goods arrived after the SDR was opened. A cancel commitment asks Accounting to cancel the whole remaining PO balance through connector G (BR-PU-11). A replacement or cancel SDR is resolved by hand only once nothing is left on the line. A credit changes no PO quantity and is resolved with a note. | Proposal | Built (service); no SDR screen yet |
+| BR-SR-06 | A quantity above the PO balance is held as disputed by the Custodian. A receipt never records more than the balance; the Custodian records the excess in an SDR, and Purchasing Staff record the resolution. | Decision 8 | Built |
+| BR-SR-07 | A shortage, damage, wrong item, or excess is reported in a Supplier Discrepancy Report (SDR) with the problem, the affected quantity, and a resolution. A receipt opens one SDR for each line with rejected quantity, and one for each PO line that arrives short or not at all unless that line already has an unresolved SDR. Credited quantity is not reported short again. The Custodian records other problems by hand and can change an SDR while it is Open. Status moves only from Open to Agreed (Purchasing Staff) to Resolved (the Custodian or Purchasing Staff). | Proposal | Built |
+| BR-SR-08 | The agreed action (replace with a follow-up delivery, credit, or cancel the balance) is stored as a commitment with a quantity, at most the affected quantity, and an expected date. Later deliveries are checked against the PO balance. A replacement resolves itself once enough is accepted after the agreement (oldest commitment first) or nothing is left on the line. A line with nothing outstanding takes a replacement only if goods arrived after the SDR was opened. A cancel commitment asks Accounting to cancel the whole remaining PO balance through connector G (BR-PU-11). A replacement or cancel SDR is resolved by hand only once nothing is left on the line. A credit changes no PO quantity and is resolved with a note. | Proposal | Built |
 | BR-SR-09 | A PO is Partially Received until every line is fully received or cancelled, then Closed. A delivery with nothing accepted leaves the status unchanged. | PLAN section 7 | Built |
 | BR-SR-10 | An accepted receipt notifies the Custodian of each request in Awaiting Stock that can still reserve a received item (connector D). It changes no request and never posts stock a second time. | PLAN section 5 | Built |
 | BR-SR-11 | Supporting documents (delivery receipt, invoice, photos) are attached to the receipt or SDR. | Proposal | Planned |
@@ -387,6 +387,7 @@ flowchart TD
 | BR-DL-10 | The requisition approver resolves an RDR by approving a replacement or cancelling the quantity. | Proposal | Built |
 | BR-DL-11 | An approved replacement, and any remaining quantity after partial issue or partial acceptance, goes back to the Inventory queue (connector F). | PLAN section 5 | Built |
 | BR-DL-12 | The request is Fulfilled only when every required quantity is accepted or the balance is separately cancelled. | Plan rule 5 | Built |
+| BR-DL-13 | Delivery or Operations personnel may open a request read-only only while it is For Delivery, Out for Delivery, Delivered, or Pending Resolution, the states where they deliver or return items. Earlier and closed requests stay hidden. | BR-AC-02; BR-DL-03 | Built |
 
 ---
 

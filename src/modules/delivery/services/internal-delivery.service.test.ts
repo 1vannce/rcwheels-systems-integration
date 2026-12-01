@@ -4,6 +4,7 @@ import { afterAll, beforeEach, expect, it } from "vitest";
 import { db } from "@/db";
 import {
   acknowledgementReceipts,
+  auditLog,
   dispatches,
   internalDiscrepancies,
   returnLines,
@@ -19,6 +20,7 @@ import {
   markRequisitionFulfilledService,
   prepareAcknowledgementReceiptService,
   reserveRequisitionService,
+  setForDeliveryService,
   submitRequisitionService,
 } from "@/modules/requisition";
 import {
@@ -86,13 +88,14 @@ describeWithDatabase("internal delivery", () => {
     return { requisitionId, requisitionLineId };
   }
 
-  /** Prepares and releases one dispatch of `sentQty`; returns its single line. */
+  /** Prepares, passes the Manager delivery gate, and releases one dispatch of `sentQty`; returns its single line. */
   async function dispatch(requisitionId: number, requisitionLineId: number, sentQty: string) {
     const { dispatchId } = await prepareAcknowledgementReceiptService(people.inventory_custodian, {
       requisitionId,
       deliveryPersonnel: "Test Driver",
       lines: [{ requisitionLineId, sentQty }],
     });
+    await setForDeliveryService(people.inventory_manager, { requisitionId });
     await dispatchRequisitionService(people.inventory_custodian, { requisitionId });
     const [delivery] = (await listDeliveriesToAccept(people.requester)).filter(
       (row) => row.dispatchId === dispatchId,
@@ -105,6 +108,37 @@ describeWithDatabase("internal delivery", () => {
     return (await getRequisitionDetailService(people.requisition_approver, requisitionId))!
       .requisition.status;
   }
+
+  /** Blocked requisition.view audit rows written for the delivery role. */
+  async function deliveryViewBlocks() {
+    return db
+      .select()
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.actorUserId, people.delivery_operations.userId),
+          eq(auditLog.action, "blocked:requisition.view"),
+        ),
+      );
+  }
+
+  it("lets delivery personnel read a request only in a delivery status", async () => {
+    const { requisitionId, requisitionLineId } = await reservedRequest("10");
+
+    // Approved stockroom work: not the delivery role's record, so it stays hidden.
+    expect(
+      await getRequisitionDetailService(people.delivery_operations, requisitionId),
+    ).toBeNull();
+    expect(await deliveryViewBlocks()).toHaveLength(1);
+
+    await dispatch(requisitionId, requisitionLineId, "10");
+
+    // Out for Delivery: the role that delivers it may read it, without an audit block.
+    const detail = await getRequisitionDetailService(people.delivery_operations, requisitionId);
+    expect(detail?.requisition.status).toBe("out_for_delivery");
+    expect(detail?.lines[0].requisitionLineId).toBe(requisitionLineId);
+    expect(await deliveryViewBlocks()).toHaveLength(1);
+  });
 
   it("scenario 1: full acceptance signs the AR, deducts nothing more, and the approver marks it Fulfilled", async () => {
     const { requisitionId, requisitionLineId } = await reservedRequest("10");

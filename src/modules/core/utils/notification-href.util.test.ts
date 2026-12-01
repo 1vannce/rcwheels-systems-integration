@@ -71,6 +71,36 @@ describe("getNotificationHref", () => {
     ).toBe("/delivery/receiving/9");
   });
 
+  it("routes supplier discrepancy notifications to the SDR list", () => {
+    expect(
+      getNotificationHref({
+        requisitionId: null,
+        notificationType: "supplier_discrepancy_opened",
+        message:
+          "Supplier discrepancy report #4 was opened on purchase order #12. Agree an action with the supplier.",
+      }),
+    ).toBe("/delivery/sdr");
+  });
+
+  it("routes a supplier cancellation request to the purchase order's Accounting review page", () => {
+    expect(
+      getNotificationHref({
+        requisitionId: null,
+        notificationType: "supplier_discrepancy_cancel_requested",
+        message:
+          "The supplier will not deliver the balance of purchase order #12 (report #4). Cancel the remaining balance.",
+      }),
+    ).toBe("/purchasing/accounting-review/12");
+
+    expect(
+      getNotificationHref({
+        requisitionId: null,
+        notificationType: "supplier_discrepancy_cancel_requested",
+        message: "Cancel the remaining balance of the purchase order.",
+      }),
+    ).toBe("/purchasing/open-orders");
+  });
+
   it("routes purchase requisition notifications to purchasing PRs and does not misroute as a requisition", () => {
     expect(
       getNotificationHref({
@@ -179,6 +209,26 @@ describe("getNotificationActionLabel", () => {
         message: "Liza Cabrera recorded a stock count that needs your approval.",
       }),
     ).toBe("Review Count");
+  });
+
+  it("labels supplier discrepancy notifications by the action they ask for", () => {
+    expect(
+      getNotificationActionLabel({
+        requisitionId: null,
+        notificationType: "supplier_discrepancy_cancel_requested",
+        message:
+          "The supplier will not deliver the balance of purchase order #12 (report #4). Cancel the remaining balance.",
+      }),
+    ).toBe("Cancel PO Balance");
+
+    expect(
+      getNotificationActionLabel({
+        requisitionId: null,
+        notificationType: "supplier_discrepancy_opened",
+        message:
+          "Supplier discrepancy report #4 was opened on purchase order #12. Agree an action with the supplier.",
+      }),
+    ).toBe("View SDR");
   });
 
   it("returns View Request for other requisitions", () => {

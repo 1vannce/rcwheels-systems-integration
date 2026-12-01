@@ -19,6 +19,13 @@ import { MarkAwaitingStockButton } from "@/modules/requisition/components/mark-a
 import { RequisitionDetails } from "@/modules/requisition/components/requisition-details";
 import { RequisitionForm } from "@/modules/requisition/components/requisition-form";
 import { ReserveForm } from "@/modules/requisition/components/reserve-form";
+import { SetForDeliveryButton } from "@/modules/requisition/components/set-for-delivery-button";
+
+const gateDateFormat = new Intl.DateTimeFormat("en-PH", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Asia/Manila",
+});
 
 export const metadata: Metadata = { title: "Request" };
 
@@ -60,27 +67,35 @@ export default async function RequisitionDetailPage({
   const backHref =
     fromSource === "notifications"
       ? "/notifications"
-      : isApprover
-        ? "/requisitions/approvals"
-        : isCustodian
-          ? detail.requisition.status === "for_delivery"
-            ? "/inventory/dispatch"
-            : "/inventory/issue-queue"
-          : user.role === "inventory_manager" || user.role === "system_administrator"
-            ? "/requisitions"
-            : "/requisitions/my-requests";
+      : fromSource === "delivery-gate"
+        ? "/inventory/delivery-gate"
+        : user.role === "delivery_operations"
+          ? "/delivery/internal"
+          : isApprover
+            ? "/requisitions/approvals"
+            : isCustodian
+              ? detail.requisition.status === "for_delivery"
+                ? "/inventory/dispatch"
+                : "/inventory/issue-queue"
+              : user.role === "inventory_manager" || user.role === "system_administrator"
+                ? "/requisitions"
+                : "/requisitions/my-requests";
   const backLabel =
     fromSource === "notifications"
       ? "Back to notifications"
-      : isApprover
-        ? "Back to approval queue"
-        : isCustodian
-          ? detail.requisition.status === "for_delivery"
-            ? "Back to dispatch"
-            : "Back to issue queue"
-          : user.role === "inventory_manager" || user.role === "system_administrator"
-            ? "Back to all requisitions"
-            : "Back to my requests";
+      : fromSource === "delivery-gate"
+        ? "Back to delivery gate"
+        : user.role === "delivery_operations"
+          ? "Back to internal delivery queue"
+          : isApprover
+            ? "Back to approval queue"
+            : isCustodian
+              ? detail.requisition.status === "for_delivery"
+                ? "Back to dispatch"
+                : "Back to issue queue"
+              : user.role === "inventory_manager" || user.role === "system_administrator"
+                ? "Back to all requisitions"
+                : "Back to my requests";
 
   const reserveLines = detail.lines.map((line) => {
     const available =
@@ -111,11 +126,16 @@ export default async function RequisitionDetailPage({
       ? await getPurchaseRequestContextService(user, requisitionId)
       : null;
 
+  const pendingGate = detail.pendingDeliveryGate ?? null;
   const canPrepareAr =
     isCustodian &&
+    pendingGate === null &&
     (AR_PREPARABLE_STATUSES as readonly string[]).includes(detail.requisition.status) &&
     detail.lines.some((line) => compareQuantities(line.reservedQty, "0") > 0);
 
+  const canSetForDelivery = user.role === "inventory_manager" && pendingGate !== null;
+  const showPendingGateNotice =
+    pendingGate !== null && !canSetForDelivery && (isCustodian || user.role === "system_administrator");
   const canDispatch = isCustodian && detail.requisition.status === "for_delivery";
   const canFulfil = isApprover && detail.requisition.status === "delivered";
 
@@ -166,6 +186,25 @@ export default async function RequisitionDetailPage({
       )}
       {canPrepareAr && (
         <ArPreparationForm requisitionId={detail.requisition.requisitionId} lines={arLines} />
+      )}
+      {canSetForDelivery && pendingGate && (
+        <SetForDeliveryButton
+          requisitionId={detail.requisition.requisitionId}
+          gate={pendingGate}
+        />
+      )}
+      {showPendingGateNotice && pendingGate && (
+        <section className="flex flex-col gap-2 rounded-lg border bg-card p-4 sm:p-5">
+          <h2 className="text-lg font-semibold">Awaiting delivery gate</h2>
+          <p className="text-sm text-muted-foreground">
+            Acknowledgement receipt prepared by{" "}
+            <span className="font-medium text-foreground">{pendingGate.preparedByName}</span> on{" "}
+            {gateDateFormat.format(pendingGate.preparedAt)} for delivery personnel{" "}
+            <span className="font-medium text-foreground">{pendingGate.deliveryPersonnel}</span>.
+            Waiting for the Inventory Control Manager to set this request For Delivery before items
+            can be dispatched.
+          </p>
+        </section>
       )}
       {canDispatch && (
         <DispatchButton requisitionId={detail.requisition.requisitionId} />

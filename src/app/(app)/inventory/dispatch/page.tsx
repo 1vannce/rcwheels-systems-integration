@@ -15,7 +15,7 @@ export default async function DispatchPage() {
     <>
       <PageHeader
         title="Dispatch"
-        description="Requests with a prepared acknowledgement receipt. Dispatch them to deduct the stock and send them out."
+        description="Requests approved For Delivery by the Inventory Control Manager. Dispatch them to deduct the stock and send them out."
       />
       <DispatchQueue requisitions={requisitions} />
     </>

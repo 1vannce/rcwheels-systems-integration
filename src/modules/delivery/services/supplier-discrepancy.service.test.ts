@@ -473,6 +473,11 @@ describeWithDatabase("supplier discrepancy reports and connector D", () => {
 
     await agree(supplierDiscrepancyId, "cancel", "4");
 
+    expect(
+      (await getSupplierDiscrepancy(people.inventory_custodian, supplierDiscrepancyId))
+        ?.outstandingQty,
+    ).toBe("4.000");
+
     expect(await db.select().from(notifications)).toContainEqual(
       expect.objectContaining({
         recipientUserId: people.accounting_associate.userId,
@@ -488,6 +493,11 @@ describeWithDatabase("supplier discrepancy reports and connector D", () => {
       reason: "Supplier cannot deliver the rest.",
     });
     await resolve(supplierDiscrepancyId);
+
+    expect(
+      (await getSupplierDiscrepancy(people.inventory_custodian, supplierDiscrepancyId))
+        ?.outstandingQty,
+    ).toBe("0.000");
 
     const [po] = await db
       .select()

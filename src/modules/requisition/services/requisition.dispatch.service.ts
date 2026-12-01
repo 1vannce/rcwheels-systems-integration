@@ -3,9 +3,9 @@ import "server-only";
 import { AppUser, recordAudit, runBusinessEvent } from "@/modules/core";
 import { DispatchRequisitionDto } from "../schemas/requisition.dto";
 import { RequisitionQueueItemDto } from "../types/requisition.dto";
-import { 
-    lockRequisition, 
-    findPreparedDispatchByRequisition, 
+import {
+    lockRequisition,
+    findForDeliveryDispatchByRequisition,
     findDispatchLines, 
     updateDispatchStatus, 
     updateRequisitionStatus, 
@@ -49,11 +49,11 @@ export async function dispatchRequisitionService(
       );
     }
 
-    const dispatch = await findPreparedDispatchByRequisition(tx, dto.requisitionId);
+    const dispatch = await findForDeliveryDispatchByRequisition(tx, dto.requisitionId);
 
     if (!dispatch) {
       throw blocked(
-        "This request has no prepared acknowledgement receipt waiting for dispatch.",
+        "This request has no acknowledgement receipt approved For Delivery yet.",
         "requisition.dispatch",
         dto,
       );

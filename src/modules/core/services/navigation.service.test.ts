@@ -63,6 +63,22 @@ describe("navigation service", () => {
     ).toBe(true);
   });
 
+  it("marks the supplier discrepancy screen as available", () => {
+    const purchasingLinks = getNavigationForRole("purchasing_staff").flatMap(
+      (group) => group.items,
+    );
+    const custodianLinks = getNavigationForRole("inventory_custodian").flatMap(
+      (group) => group.items,
+    );
+
+    expect(
+      purchasingLinks.find((item) => item.href === "/delivery/sdr")?.isBuilt,
+    ).toBe(true);
+    expect(
+      custodianLinks.find((item) => item.href === "/delivery/sdr")?.isBuilt,
+    ).toBe(true);
+  });
+
   it("marks the built purchasing screens as available", () => {
     const purchasingLinks = getNavigationForRole("purchasing_staff").flatMap(
       (group) => group.items,
@@ -81,7 +97,7 @@ describe("navigation service", () => {
     expect(
       purchasingLinks.find((item) => item.href === "/purchasing/suppliers")
         ?.isBuilt,
-    ).toBe(false);
+    ).toBe(true);
     expect(
       accountingLinks.find(
         (item) => item.href === "/purchasing/accounting-review",
@@ -91,5 +107,15 @@ describe("navigation service", () => {
       accountingLinks.find((item) => item.href === "/purchasing/open-orders")
         ?.isBuilt,
     ).toBe(true);
+  });
+
+  it("exposes the built Delivery gate page to the Inventory Manager", () => {
+    const managerLinks = getNavigationForRole("inventory_manager").flatMap(
+      (group) => group.items,
+    );
+
+    expect(managerLinks.find((item) => item.href === "/inventory/delivery-gate")?.isBuilt).toBe(
+      true,
+    );
   });
 });

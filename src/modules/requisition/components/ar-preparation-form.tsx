@@ -138,7 +138,7 @@ export function ArPreparationForm({
 
       <FormMessage result={result} />
       <div>
-        <SubmitButton disabled={nothingToSend}>Prepare AR and set For Delivery</SubmitButton>
+        <SubmitButton disabled={nothingToSend}>Prepare acknowledgement receipt</SubmitButton>
       </div>
     </form>
   );

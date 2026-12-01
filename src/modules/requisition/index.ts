@@ -16,6 +16,7 @@ export { prepareAcknowledgementReceiptAction } from "./actions/action.prep-requi
 export { rejectRequisitionAction } from "./actions/action.reject-requisition";
 export { reserveRequisitionAction } from "./actions/action.reserve-requisition";
 export { resubmitRequisitionAction } from "./actions/action.resubmit-requisition";
+export { setForDeliveryAction } from "./actions/action.set-for-delivery";
 export { submitRequisitionAction } from "./actions/action.submit-requisition";
 
 /**
@@ -36,6 +37,10 @@ export {
   dispatchRequisitionService, 
   listReadyForDispatchService 
 } from "./services/requisition.dispatch.service";
+export {
+  listWaitingForDeliveryGateService,
+  setForDeliveryService,
+} from "./services/requisition.for-delivery.service";
 export {
   cancelRequisitionLineBalance,
   markRequisitionFulfilledService,
@@ -67,6 +72,7 @@ export { formatRfNumber } from "./utils/rf-number.util";
 export { requisitionStatuses } from "./types/requisition.dto";
 export type {
   PendingApprovalItemDto,
+  PendingDeliveryGateDto,
   RequisitionDetailDto,
   RequisitionDto,
   RequisitionLineDto,
