@@ -26,6 +26,7 @@ export const appScreens = [
   "inventory-stock-detail-and-movements",
   "inventory-issue-queue",
   "inventory-ar-preparation",
+  "inventory-delivery-gate",
   "inventory-dispatch",
   "inventory-adjustments",
   "inventory-sales-deductions",

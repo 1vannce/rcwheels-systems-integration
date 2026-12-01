@@ -29,6 +29,8 @@ export type SupplierDiscrepancy = {
   itemName: string;
   unit: string;
   affectedQty: string;
+  /** Ordered minus cancelled minus accepted on the PO line, clamped at zero. */
+  outstandingQty: string;
   problem: string;
   status: SupplierDiscrepancyStatus;
   resolutionAction: string | null;

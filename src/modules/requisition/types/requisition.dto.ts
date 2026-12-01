@@ -38,6 +38,19 @@ export const AR_PREPARABLE_STATUSES = [
   "out_for_delivery",
 ] as const satisfies readonly RequisitionStatus[];
 
+/**
+ * Statuses in which Delivery or Operations personnel have work on the request,
+ * so they may open its record read-only (BR-DL-03, BR-DL-08). The stockroom
+ * sets For Delivery and dispatches; a rejection sets Pending Resolution, and a
+ * signed receipt leaves Delivered until the approver marks it Fulfilled.
+ */
+export const DELIVERY_VISIBLE_STATUSES = [
+  "for_delivery",
+  "out_for_delivery",
+  "delivered",
+  "pending_resolution",
+] as const satisfies readonly RequisitionStatus[];
+
 /** A requisition header with the requester's display name resolved. */
 export type RequisitionDto = {
   requisitionId: number;
@@ -126,9 +139,18 @@ export type RequisitionStatusEntryDto = {
   changedAt: Date;
 };
 
+/** Prepared acknowledgement receipt awaiting the Inventory Manager's For Delivery gate (BR-RQ-10). */
+export type PendingDeliveryGateDto = {
+  dispatchId: number;
+  deliveryPersonnel: string;
+  preparedByName: string;
+  preparedAt: Date;
+};
+
 /** Everything a requisition detail screen renders in one value. */
 export type RequisitionDetailDto = {
   requisition: RequisitionDto;
   lines: RequisitionLineDto[];
   history: RequisitionStatusEntryDto[];
+  pendingDeliveryGate?: PendingDeliveryGateDto | null;
 };

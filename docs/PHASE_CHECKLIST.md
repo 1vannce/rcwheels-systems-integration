@@ -55,7 +55,7 @@ Issues:
 
 - [x] Implement Connector B and uncovered-shortfall calculation
 - [x] Implement shortage PR creation
-- [ ] Implement supplier create/edit and evaluation
+- [x] Implement supplier create/edit and evaluation
 - [x] Implement PO creation and Accounting review
 - [x] Implement the PO revision loop and placement
 - [x] Implement Connector E
@@ -64,9 +64,9 @@ Issues:
 - [x] Implement Accounting open PO follow-up
 - [x] Implement Accounting-authorized PO balance cancellation and connector G
 
-Open in Phase 5: supplier create/edit and evaluation are not built; the PO
-screens use the seeded suppliers. DB-backed verification of the accounting flow
-waits for a configured `TEST_DATABASE_URL`.
+Phase 5 implementation is complete: supplier create/edit and computed evaluation
+metrics live at `/purchasing/suppliers`. DB-backed verification of the accounting
+flow waits for a configured `TEST_DATABASE_URL`.
 
 ## Phase 6 - Supplier receiving
 
@@ -106,6 +106,7 @@ waits for a configured `TEST_DATABASE_URL`.
 - Progress updated 2026-11-24 (Phase 3 close-out, branch `docs/phase-3-close-out`): #30 and #31 are both closed on GitHub (2026-11-14), so their boxes are now ticked. On `main` at PR #71, `npm run lint` is clean, `npm run test:run` passes 302 tests in 41 files with none skipped against a throwaway local PostgreSQL 18 database (`TEST_DATABASE_URL` set for the run only), and `npm run build` succeeds. This is the first run of the DB-backed tests, including the Phase 5 accounting ones that were written but not run on 2026-11-19. The header status while a partial remainder waits for its next AR is proposed as Out for Delivery (`docs/PLAN.md` section 3, decision 11). Still not run on the deployed site, and the Phase 5 migrations are still not applied on the hosted Supabase project.
 - Progress updated 2026-11-27 (Phase 6 receiving core, branch `feat/supplier-receiving-core`): `receiveSupplierDelivery` in the delivery module records a supplier delivery against a Placed or Partially Received PO in one transaction. Each line is checked against the PO line's outstanding balance (ordered minus cancelled minus accepted), a delivery above it is blocked, accepted and rejected must add up to delivered, accepted quantity posts through `acceptSupplierReceipt` once per receipt line, and the PO moves to Partially Received or Closed with an audit entry. The server action allows the Inventory Custodian and Delivery Operations only. Scenario 5 (PO of 10, 6 accepted, 4 outstanding, next delivery checked against the 4) passes in `supplier-receiving.service.test.ts` (19 tests; full suite 327 tests in 43 files, main 308 in 42) against a local PostgreSQL 18 test database. No receiving screen yet (PR B); SDR, commitments, follow-up delivery against commitments and connector D are PR C. No migration.
 - Progress updated 2026-11-27 (Phase 6 SDR and connector D, branch `feat/supplier-discrepancy-connector-d`): a supplier receipt opens SDRs for rejected and short quantities, resolves the agreed replacements it delivers, and notifies the Custodian of requests awaiting the received items (connector D, no second stock posting). SDRs move Open, Agreed, Resolved with a replace, credit, or cancel commitment; a cancel commitment uses the existing connector G cancellation by Accounting. Services and server actions only: there is no SDR screen yet. Vitest tests cover scenarios 4 to 7; none of them was run on the deployed site. No migration.
+- Progress updated 2026-12-01 (Phase 6 SDR screen, working tree on `main`): `/delivery/sdr` now lists SDRs. The Custodian records a report by hand against a placed, partially received, or closed PO and corrects it while Open; Purchasing Staff agree a replace, credit, or cancel commitment; either role resolves an agreed report. The screen is wired to the existing server actions, so it adds no business rule and no migration. Purchasing Staff now see the screen in their menu, and the navigation marks it built. `npm run lint`, `npm run test:run` (144 unit tests passed; 230 DB-backed tests skipped because `TEST_DATABASE_URL` was unset), and `npm run build` pass. Not run on the deployed site.
 - Keep this checklist synchronized with issue and pull request status.
 - Do not mark a phase complete until its PLAN.md exit criterion is verified.
 - Closed issues are intentionally omitted from the unfinished-work lists.
