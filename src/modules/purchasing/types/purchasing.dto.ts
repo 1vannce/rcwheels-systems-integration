@@ -10,6 +10,30 @@ export type SupplierDto = {
   address: string | null;
 };
 
+/**
+ * Supplier profile paired with order, receiving, and discrepancy metrics
+ * computed from existing POs, supplier receipts, and SDRs.
+ */
+export type SupplierEvaluationDto = SupplierDto & {
+  totalOrderCount: number;
+  openOrderCount: number;
+  placedOrCompletedOrderCount: number;
+  closedOrderCount: number;
+  cancelledOrderCount: number;
+  /** Committed spend across approved, placed, partially received, and closed POs. */
+  totalCommittedValue: string;
+  receiptCount: number;
+  deliveredQty: string;
+  acceptedQty: string;
+  rejectedQty: string;
+  /** Acceptance percentage (accepted / delivered * 100), or null when no deliveries exist. */
+  acceptanceRatePercent: number | null;
+  discrepancyCount: number;
+  openDiscrepancyCount: number;
+  lastOrderedAt: Date | null;
+  lastReceivedAt: Date | null;
+};
+
 export const purchaseOrderStatuses = [
   "pending_approval",
   "for_revision",

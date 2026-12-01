@@ -28,7 +28,12 @@ export {
   listOpenPurchaseRequisitionsService,
 } from "./services/purchase-requisition.lists.service";
 export { formatPoNumber } from "./utils/po-number.util";
-export { listSuppliersService } from "./services/supplier.service";
+export {
+  createSupplierService,
+  listSupplierEvaluationsService,
+  listSuppliersService,
+  updateSupplierService,
+} from "./services/supplier.service";
 export {
   purchaseOrderStatuses,
   purchaseRequisitionReasons,
@@ -57,4 +62,5 @@ export type {
   PurchaseRequestContextDto,
   PurchaseRequestLineContextDto,
   SupplierDto,
+  SupplierEvaluationDto,
 } from "./types/purchasing.dto";
