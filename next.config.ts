@@ -17,6 +17,14 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    instantInsights: {
+      // Every screen waits for the signed-in user before it renders, so
+      // navigations block on request-time data by design. Validate a route only
+      // when it opts in with `export const instant = true`.
+      validationLevel: "manual-warning",
+    },
+  },
   turbopack: {
     root: resolveWorkspaceRoot(),
   },
