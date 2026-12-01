@@ -23,9 +23,12 @@ type CancellableLine = {
 export function CancelPurchaseOrderBalanceForm({
   purchaseOrderId,
   lines,
+  defaultReason,
 }: {
   purchaseOrderId: number;
   lines: CancellableLine[];
+  /** Prefilled from an agreed SDR cancellation request, still editable. */
+  defaultReason?: string;
 }) {
   const [result, formAction] = useActionState(
     cancelPurchaseOrderBalanceAction,
@@ -83,6 +86,7 @@ export function CancelPurchaseOrderBalanceForm({
           minLength={3}
           maxLength={300}
           rows={2}
+          defaultValue={defaultReason}
           className="field-control min-h-16 py-2"
           placeholder="Explain why the remaining balance is being cancelled"
         />

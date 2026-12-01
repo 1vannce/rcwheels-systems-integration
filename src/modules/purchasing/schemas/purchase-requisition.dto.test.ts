@@ -1,6 +1,9 @@
 import { expect, it } from "vitest";
 
-import { CreateShortagePurchaseRequisitionDto } from "./purchase-requisition.dto";
+import {
+  CancelPurchaseRequisitionDto,
+  CreateShortagePurchaseRequisitionDto,
+} from "./purchase-requisition.dto";
 
 it("accepts a requisition with unique positive lines", () => {
   const result = CreateShortagePurchaseRequisitionDto.safeParse({
@@ -41,6 +44,24 @@ it("refuses an empty line list", () => {
   const result = CreateShortagePurchaseRequisitionDto.safeParse({
     requisitionId: "4",
     lines: [],
+  });
+
+  expect(result.success).toBe(false);
+});
+
+it("accepts a PR cancellation with a reason", () => {
+  const result = CancelPurchaseRequisitionDto.safeParse({
+    purchaseRequisitionId: "4",
+    reason: "The demand is no longer needed.",
+  });
+
+  expect(result.success).toBe(true);
+});
+
+it("refuses a PR cancellation with a short reason", () => {
+  const result = CancelPurchaseRequisitionDto.safeParse({
+    purchaseRequisitionId: "4",
+    reason: "no",
   });
 
   expect(result.success).toBe(false);

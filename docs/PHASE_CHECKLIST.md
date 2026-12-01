@@ -65,8 +65,8 @@ Issues:
 - [x] Implement Accounting-authorized PO balance cancellation and connector G
 
 Phase 5 implementation is complete: supplier create/edit and computed evaluation
-metrics live at `/purchasing/suppliers`. DB-backed verification of the accounting
-flow waits for a configured `TEST_DATABASE_URL`.
+metrics live at `/purchasing/suppliers`. The accounting and Connector G DB-backed
+tests pass against local PostgreSQL 18; deployed QA is still pending.
 
 ## Phase 6 - Supplier receiving
 
@@ -75,8 +75,9 @@ flow waits for a configured `TEST_DATABASE_URL`.
 - [x] Build the Supplier Receiving queue and receive screen (inspection is Inventory Custodian only; Delivery Operations views the queue)
 - [x] Implement Connector D and SDR
 - [x] Implement follow-up deliveries and cancellation
-- [x] Implement Connector G
+- [x] Implement Connector G (2026-12-02: demand-review quantities, notification routing, SDR cancellation context, and manual PR cancellation are built and tested locally; deployed QA pending)
 - [x] Verify scenarios 4-7 pass (2026-11-27: `supplier-discrepancy.service.test.ts` and `supplier-receiving.service.test.ts` pass against local PostgreSQL 18; not yet run on the deployed site)
+- [ ] Verify the Connector G follow-up on the deployed site: QA-PU-06, QA-PU-11, QA-SR-07, and scenario 7
 
 ## Phase 7 - Visibility
 
@@ -107,6 +108,7 @@ flow waits for a configured `TEST_DATABASE_URL`.
 - Progress updated 2026-11-27 (Phase 6 receiving core, branch `feat/supplier-receiving-core`): `receiveSupplierDelivery` in the delivery module records a supplier delivery against a Placed or Partially Received PO in one transaction. Each line is checked against the PO line's outstanding balance (ordered minus cancelled minus accepted), a delivery above it is blocked, accepted and rejected must add up to delivered, accepted quantity posts through `acceptSupplierReceipt` once per receipt line, and the PO moves to Partially Received or Closed with an audit entry. The server action allowed the Inventory Custodian and Delivery Operations at that point; since the receiving screen (#97) only the Inventory Custodian may record a delivery, and Delivery Operations views the queue. Scenario 5 (PO of 10, 6 accepted, 4 outstanding, next delivery checked against the 4) passes in `supplier-receiving.service.test.ts` (19 tests; full suite 327 tests in 43 files, main 308 in 42) against a local PostgreSQL 18 test database. No receiving screen yet (PR B); SDR, commitments, follow-up delivery against commitments and connector D are PR C. No migration.
 - Progress updated 2026-11-27 (Phase 6 SDR and connector D, branch `feat/supplier-discrepancy-connector-d`): a supplier receipt opens SDRs for rejected and short quantities, resolves the agreed replacements it delivers, and notifies the Custodian of requests awaiting the received items (connector D, no second stock posting). SDRs move Open, Agreed, Resolved with a replace, credit, or cancel commitment; a cancel commitment uses the existing connector G cancellation by Accounting. Services and server actions only: there is no SDR screen yet. Vitest tests cover scenarios 4 to 7; none of them was run on the deployed site. No migration.
 - Progress updated 2026-12-01 (Phase 6 SDR screen, working tree on `main`): `/delivery/sdr` now lists SDRs. The Custodian records a report by hand against a placed, partially received, or closed PO and corrects it while Open; Purchasing Staff agree a replace, credit, or cancel commitment; either role resolves an agreed report. The screen is wired to the existing server actions, so it adds no business rule and no migration. Purchasing Staff now see the screen in their menu, and the navigation marks it built. `npm run lint`, `npm run test:run` (144 unit tests passed; 230 DB-backed tests skipped because `TEST_DATABASE_URL` was unset), and `npm run build` pass. Not run on the deployed site.
+- Progress updated 2026-12-02 (Connector G follow-up, branch `feat/connector-g-demand-review`): the Purchasing PR queue now shows committed and remaining quantity per line, highlights uncovered demand, and marks a PR reopened after a balance cancellation. The Purchasing notification uses `purchase_requisition_reopened` and opens the PR queue with `Review demand`; the Accounting review shows agreed SDR cancel context and prefills an editable reason. Purchasing Staff can cancel a dead open PR with a reason when no linked PO is pending, for revision, approved, placed, or partially received; cancellation writes an audit row, notifies the Custodian, and changes no PO, requisition, or stock. C21 is resolved. C3/C9 remain accepted prototype limits for requisition-header cancellation. `npm run lint`, `npm run test:run` (420/420 against an isolated local PostgreSQL 18 database), and `npm run build` pass. The local browser walkthrough and deployed QA remain pending.
 - Keep this checklist synchronized with issue and pull request status.
 - Do not mark a phase complete until its PLAN.md exit criterion is verified.
 - Closed issues are intentionally omitted from the unfinished-work lists.

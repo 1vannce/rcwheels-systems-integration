@@ -7,8 +7,8 @@ with [PLAN.md](PLAN.md) section 9 (end-to-end scenarios), [BUSINESS_RULES.md](BU
 The prototype uses **fictional data only**. Never put real client records,
 supplier documents, or personal information into the database.
 
-**Baseline:** `main` at `63e46b0` (2026-12-01) plus the Phase 6 follow-ups. Update
-this line when the checklist is revised for a later commit.
+**Baseline:** `main` at `b18e8e2` (2026-12-01) plus the Connector G follow-ups on
+2026-12-02. Update this line when the checklist is revised for a later commit.
 
 ## How to use this checklist
 
@@ -627,10 +627,13 @@ Use `custodian@` for the shortage, `purchasing@` for the Purchase Order, and
       received Purchase Order exists from a manual fixture, cancelling it makes
       it **Closed** (receive part of it first, section 9.2).
 - [ ] **QA-PU-24** — Cancelling a balance creates connector G demand review in
-      Purchasing and does not cancel the RF.
-- [ ] **QA-PU-25** — The RF stays **Awaiting Stock** until it is covered or
-      separately cancelled. A closed Purchase Order still counts accepted
-      quantity in coverage; no duplicate demand appears.
+      Purchasing and does not cancel the RF. The Purchasing notification uses
+      `Review demand` and opens `/purchasing/requisitions`, not the cancelled PO.
+- [ ] **QA-PU-25** — The reopened PR shows committed and remaining quantity per
+      line and a **Reopened after cancellation** marker. The RF stays **Awaiting
+      Stock** until it is covered or separately cancelled. A closed Purchase
+      Order still counts accepted quantity in coverage; no duplicate demand
+      appears.
 - [ ] **QA-PU-26** — Purchasing Staff cannot cancel a Purchase Order balance
       without Accounting authorization.
 
@@ -652,6 +655,21 @@ Use `custodian@` for the shortage, `purchasing@` for the Purchase Order, and
 - [ ] **QA-PU-31** — Supplier evaluation metrics on `/purchasing/suppliers`
       accurately show each supplier's order counts, committed spend, receipt
       acceptance rate, and open/total Supplier Discrepancy Reports.
+
+### 8.6 Dead Purchase Requisition closure
+
+- [ ] **QA-PU-32** — The PR queue shows committed and remaining quantity per
+      line, highlights uncovered demand, and marks a PR reopened after a balance
+      cancellation.
+- [ ] **QA-PU-33** — `purchasing@` can cancel an open PR with a reason only when
+      it has no linked draft or active PO. The PR leaves the queue, the reason
+      and remaining quantity are audited, and the Custodian is notified with
+      `purchase_requisition_cancelled`. No Purchase Order, RF, or stock changes.
+- [ ] **QA-PU-34** — PR cancellation is blocked for a covered or already
+      cancelled PR, for a short reason, and while a linked PO is Pending
+      Approval, For Revision, Approved, Placed, or Partially Received. Closed
+      and cancelled POs do not block. The message names the blocking PO; wrong
+      roles are refused and audited.
 
 ---
 
@@ -710,7 +728,9 @@ the Inventory Custodian. Supplier Discrepancy Reports (SDRs) are at
       (Purchasing Staff) → Resolved, and wrong roles are blocked.
 - [ ] **QA-SR-16** — The automated tests pass: a follow-up delivery resolves an
       agreed replacement, and a cancel commitment asks Accounting to cancel the
-      remaining balance (connector G). Agreeing alone changes no PO quantity.
+      remaining balance (connector G). The Accounting review shows the SDR
+      number, affected/committed quantity, problem, and commitment, and prefills
+      an editable reason. Agreeing alone changes no PO quantity.
 
 ### 9.4 Reorder alert
 
@@ -767,7 +787,7 @@ is listed for information; it does not replace a manual run.
 | 4 | Shortage on an approved RF | Supplier discrepancy DB test (shortage to reservation) | Ready |
 | 5 | Purchase Order of 10, 6 accepted | Supplier receiving and discrepancy DB tests | Ready |
 | 6 | Accounting returns a Purchase Order; revision reapproved | Purchase Order lifecycle tests | Ready |
-| 7 | Purchase Order balance cancelled while RF still needs items | Cancellation and discrepancy DB tests | Ready |
+| 7 | Purchase Order balance cancelled while RF still needs items | Cancellation, demand-review, PR-cancellation, and discrepancy DB tests | Ready |
 | 8 | Two users reserve the last unit at the same time | Stock-concurrency DB test | Ready |
 | 9 | Stock at reorder point with a Purchase Order open | Reorder DB test; the low-stock review screen is not built | Ready (alert only) |
 | 10 | Same sales source line posted twice; late entry | Inventory DB tests | Ready |
@@ -794,8 +814,10 @@ Checks:
       Purchasing revises → Accounting approves the new version → placement is
       allowed only then.
 - [ ] **QA-E2E-07** — Scenario 7 passes: partial receipt → Accounting cancels
-      the balance → Purchase Order **Closed**, RF still open, demand review in
-      Purchasing, no duplicate demand.
+      the balance → Purchase Order **Closed**, RF still open, PR reopened with
+      committed/remaining demand and a reopened marker, notification opens the
+      PR queue, no duplicate demand. A dead PR can then be cancelled without
+      changing the RF, a PO, or stock.
 - [ ] **QA-E2E-08** — Scenario 8 passes with two sessions; one reservation wins
       and the other is refused cleanly.
 - [ ] **QA-E2E-09** — Scenario 9 passes: the alert names the open Purchase

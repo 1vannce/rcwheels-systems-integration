@@ -7,6 +7,8 @@ import {
   purchaseOrders,
   purchaseRequisitionLines,
   purchaseRequisitions,
+  supplierCommitments,
+  supplierDiscrepancies,
   suppliers,
 } from "@/db/schema";
 import type { AppRole, AppUser } from "@/modules/core";
@@ -80,13 +82,17 @@ describeWithDatabase("purchase order review context service", () => {
       preparedBy: people.purchasing_staff.userId,
       deliveryTerms: "Deliver to Bay 2",
     });
-    await insertPurchaseOrderLines(db, purchaseOrderId, [
-      {
-        purchaseRequisitionLineId: prLine.purchaseRequisitionLineId,
-        orderedQty: "6",
-        unitPrice: "1500",
-      },
-    ]);
+    const [purchaseOrderLine] = await insertPurchaseOrderLines(
+      db,
+      purchaseOrderId,
+      [
+        {
+          purchaseRequisitionLineId: prLine.purchaseRequisitionLineId,
+          orderedQty: "6",
+          unitPrice: "1500",
+        },
+      ],
+    );
 
     const snapshotLine = {
       purchaseRequisitionLineId: prLine.purchaseRequisitionLineId,
@@ -157,8 +163,39 @@ describeWithDatabase("purchase order review context service", () => {
       purchaseOrderId,
       purchaseRequisitionId: pr.purchaseRequisitionId,
       purchaseRequisitionLineId: prLine.purchaseRequisitionLineId,
+      purchaseOrderLineId: purchaseOrderLine.purchaseOrderLineId,
       revisedSupplier,
     };
+  }
+
+  async function addSdr(
+    purchaseOrderLineId: number,
+    options: {
+      agreedAction?: string;
+      status?: "open" | "agreed" | "resolved";
+      affectedQty?: string;
+      committedQty?: string;
+    } = {},
+  ) {
+    const [report] = await db
+      .insert(supplierDiscrepancies)
+      .values({
+        purchaseOrderLineId,
+        reportedBy: people.inventory_custodian.userId,
+        problem: "Supplier cannot deliver the balance.",
+        affectedQty: options.affectedQty ?? "2",
+        status: options.status ?? "agreed",
+      })
+      .returning();
+
+    await db.insert(supplierCommitments).values({
+      supplierDiscrepancyId: report.supplierDiscrepancyId,
+      agreedAction: options.agreedAction ?? "cancel",
+      committedQty: options.committedQty ?? "2",
+      expectedDeliveryDate: new Date("2026-12-15"),
+    });
+
+    return report;
   }
 
   it("returns the PO, supplier, source PR, and version diff for Accounting", async () => {
@@ -255,5 +292,61 @@ describeWithDatabase("purchase order review context service", () => {
     await expect(
       getPurchaseOrderReviewContextService(people.accounting_associate, 999999),
     ).resolves.toBeNull();
+  });
+
+  it("returns an agreed cancel report for the Accounting review", async () => {
+    const source = await setupPo();
+    const report = await addSdr(source.purchaseOrderLineId);
+
+    const context = await getPurchaseOrderReviewContextService(
+      people.accounting_associate,
+      source.purchaseOrderId,
+    );
+
+    expect(context?.cancelRequests).toEqual([
+      expect.objectContaining({
+        supplierDiscrepancyId: report.supplierDiscrepancyId,
+        purchaseOrderLineId: source.purchaseOrderLineId,
+        affectedQty: "2.000",
+        committedQty: "2.000",
+        problem: "Supplier cannot deliver the balance.",
+        commitmentStatus: "open",
+      }),
+    ]);
+  });
+
+  it("does not leak replace or credit commitments into cancellation requests", async () => {
+    const source = await setupPo();
+    await addSdr(source.purchaseOrderLineId, { agreedAction: "replace" });
+    await addSdr(source.purchaseOrderLineId, { agreedAction: "credit" });
+
+    const context = await getPurchaseOrderReviewContextService(
+      people.accounting_associate,
+      source.purchaseOrderId,
+    );
+
+    expect(context?.cancelRequests).toEqual([]);
+  });
+
+  it("does not leak another purchase order's cancellation request", async () => {
+    const source = await setupPo();
+    const other = await setupPo();
+    const otherReport = await addSdr(other.purchaseOrderLineId);
+
+    const context = await getPurchaseOrderReviewContextService(
+      people.accounting_associate,
+      source.purchaseOrderId,
+    );
+    const otherContext = await getPurchaseOrderReviewContextService(
+      people.accounting_associate,
+      other.purchaseOrderId,
+    );
+
+    expect(context?.cancelRequests).toEqual([]);
+    expect(otherContext?.cancelRequests).toEqual([
+      expect.objectContaining({
+        supplierDiscrepancyId: otherReport.supplierDiscrepancyId,
+      }),
+    ]);
   });
 });
