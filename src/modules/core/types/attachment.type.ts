@@ -13,6 +13,7 @@ export type AttachmentTarget = { kind: AttachmentTargetKind; id: number };
 export type Attachment = {
   attachmentId: number;
   uploadedBy: number;
+  uploadedByName: string;
   fileUri: string;
   documentType: string;
   uploadedAt: Date;

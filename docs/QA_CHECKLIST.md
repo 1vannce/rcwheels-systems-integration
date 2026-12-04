@@ -7,8 +7,7 @@ with [PLAN.md](PLAN.md) section 9 (end-to-end scenarios), [BUSINESS_RULES.md](BU
 The prototype uses **fictional data only**. Never put real client records,
 supplier documents, or personal information into the database.
 
-**Baseline:** `main` at `b18e8e2` (2026-12-01) plus the Connector G follow-ups on
-2026-12-02. Update this line when the checklist is revised for a later commit.
+**Baseline:** `feat/document-attachment-ui` (branched from `main` at `63e46b0`, merged with `origin/main` at `b2eff82`, 2026-12-04). Update this line when the checklist is revised for a later commit.
 
 ## How to use this checklist
 
@@ -767,8 +766,14 @@ to a receipt or report.
       including the Manager's **Set For Delivery** step and every linked record.
       A record number is a link only where the viewer can open its page. The
       `/timeline` menu page is still a placeholder.
-- [ ] **QA-SH-07** — Document attachment upload controls are not exposed in the
-      UI yet. The service and its tests exist, but no screen offers an upload.
+- [ ] **QA-SH-07** — Document attachment upload and download work on Purchase
+      Orders (`/purchasing/orders/[id]` and `/purchasing/accounting-review/[id]`),
+      Supplier Receipts (`/delivery/receiving/[id]`), Supplier Discrepancy
+      Reports (`/delivery/sdr`), Requester Discrepancy Reports (`/delivery/rdr`),
+      and Acknowledgement Receipts (`/requisitions/[id]`). Allowed roles can
+      upload PDF, JPEG, PNG, or WebP files up to 10 MB, disallowed roles cannot
+      upload, and opening an attachment redirects through
+      `/api/attachments/[attachmentId]` to a short-lived signed URL.
 - [ ] **QA-SH-08** — The user menu shows the signed-in name and role, and sign out
       works from every page.
 
@@ -841,7 +846,6 @@ built, move its checks into the relevant section and update the baseline.
 | Supplier return to the supplier (service only; no screen or action) | CONFLICTS C17; BR-SR-12 |
 | Low-stock review screen (reorder alerts are built) | PLAN phase 7; PHASE_CHECKLIST |
 | `/timeline` menu page and dashboard count cards | PLAN phase 7; NAVIGATION |
-| Document attachment upload UI (service and tests only) | Core module |
 | System administrator account and role management screen | BUSINESS_RULES BR-AC-08 |
 | Running scenarios on the deployed site; Phase 5 migrations on hosted Supabase | PHASE_CHECKLIST 2026-11-24 note |
 

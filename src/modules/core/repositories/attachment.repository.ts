@@ -3,7 +3,7 @@ import "server-only";
 import { asc, eq } from "drizzle-orm";
 
 import type { Tx } from "@/db";
-import { documentAttachments } from "@/db/schema";
+import { documentAttachments, users } from "@/db/schema";
 
 import type {
   Attachment,
@@ -30,6 +30,7 @@ const targetFields = {
 const attachmentColumns = {
   attachmentId: documentAttachments.attachmentId,
   uploadedBy: documentAttachments.uploadedBy,
+  uploadedByName: users.fullName,
   fileUri: documentAttachments.fileUri,
   documentType: documentAttachments.documentType,
   uploadedAt: documentAttachments.uploadedAt,
@@ -64,6 +65,7 @@ export async function findAttachmentsByTarget(
   return tx
     .select(attachmentColumns)
     .from(documentAttachments)
+    .innerJoin(users, eq(users.userId, documentAttachments.uploadedBy))
     .where(eq(targetColumns[target.kind], target.id))
     .orderBy(asc(documentAttachments.uploadedAt));
 }
@@ -75,6 +77,7 @@ export async function findAttachmentById(
   const [row] = await tx
     .select(attachmentColumns)
     .from(documentAttachments)
+    .innerJoin(users, eq(users.userId, documentAttachments.uploadedBy))
     .where(eq(documentAttachments.attachmentId, attachmentId));
 
   return row ?? null;

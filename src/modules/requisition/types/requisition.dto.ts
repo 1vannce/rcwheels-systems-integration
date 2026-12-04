@@ -147,10 +147,21 @@ export type PendingDeliveryGateDto = {
   preparedAt: Date;
 };
 
+/** One acknowledgement receipt prepared for a requisition dispatch. */
+export type RequisitionAcknowledgementReceiptDto = {
+  acknowledgementReceiptId: number;
+  dispatchId: number;
+  deliveryPersonnel: string;
+  dispatchStatus: string;
+  preparedByName: string;
+  preparedAt: Date;
+};
+
 /** Everything a requisition detail screen renders in one value. */
 export type RequisitionDetailDto = {
   requisition: RequisitionDto;
   lines: RequisitionLineDto[];
   history: RequisitionStatusEntryDto[];
   pendingDeliveryGate?: PendingDeliveryGateDto | null;
+  acknowledgementReceipts?: RequisitionAcknowledgementReceiptDto[];
 };

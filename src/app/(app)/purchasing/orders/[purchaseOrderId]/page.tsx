@@ -1,9 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { DocumentAttachments } from "@/components/document-attachments";
 import PageHeader from "@/components/page-header";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
-import { requireScreen, requireUser } from "@/modules/core";
+import {
+  canUploadAttachment,
+  listAttachments,
+  requireScreen,
+  requireUser,
+} from "@/modules/core";
 import {
   formatPoNumber,
   getPurchaseOrderEditContextService,
@@ -52,7 +58,10 @@ export default async function PurchaseOrderDetailPage({
     notFound();
   }
 
-  const context = await getPurchaseOrderEditContextService(user, purchaseOrderId);
+  const [context, attachments] = await Promise.all([
+    getPurchaseOrderEditContextService(user, purchaseOrderId),
+    listAttachments({ kind: "purchase_order", id: purchaseOrderId }),
+  ]);
 
   if (!context) {
     notFound();
@@ -152,6 +161,15 @@ export default async function PurchaseOrderDetailPage({
           </table>
         </div>
       </section>
+
+      <DocumentAttachments
+        attachments={attachments}
+        targetKind="purchase_order"
+        targetId={order.purchaseOrderId}
+        returnPath={`/purchasing/orders/${order.purchaseOrderId}`}
+        canUpload={canUploadAttachment(user.role, "purchase_order")}
+        documentTypeOptions={["Purchase order", "Supplier quote", "Supporting document"]}
+      />
     </>
   );
 }

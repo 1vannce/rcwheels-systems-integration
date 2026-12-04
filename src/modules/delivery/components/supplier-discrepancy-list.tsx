@@ -1,5 +1,7 @@
+import { DocumentAttachments } from "@/components/document-attachments";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
+import type { Attachment } from "@/modules/core";
 import { formatPoNumber } from "@/modules/purchasing";
 
 import type {
@@ -48,11 +50,15 @@ export function SupplierDiscrepancyList({
   canEdit,
   canAgree,
   canResolve,
+  attachmentsBySdrId = {},
+  canUploadAttachments = false,
 }: {
   reports: SupplierDiscrepancy[];
   canEdit: boolean;
   canAgree: boolean;
   canResolve: boolean;
+  attachmentsBySdrId?: Record<number, Attachment[]>;
+  canUploadAttachments?: boolean;
 }) {
   if (reports.length === 0) {
     return (
@@ -152,6 +158,20 @@ export function SupplierDiscrepancyList({
                 <ResolveSupplierDiscrepancyForm report={report} />
               </>
             )}
+
+            <DocumentAttachments
+              attachments={attachmentsBySdrId[report.supplierDiscrepancyId] ?? []}
+              targetKind="supplier_discrepancy"
+              targetId={report.supplierDiscrepancyId}
+              returnPath="/delivery/sdr"
+              canUpload={canUploadAttachments}
+              documentTypeOptions={[
+                "Damage photo",
+                "Delivery receipt",
+                "Supplier invoice",
+                "Supporting document",
+              ]}
+            />
           </li>
         );
       })}

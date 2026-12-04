@@ -98,3 +98,13 @@ export type SupplierReceiptResult = {
   /** Requests awaiting a received item, flagged for recheck (connector D). */
   flaggedRequisitionIds: number[];
 };
+
+/** Header summary of a recorded supplier receipt for a purchase order. */
+export type SupplierReceiptSummary = {
+  supplierReceiptId: number;
+  purchaseOrderId: number;
+  deliveryReceiptNo: string;
+  invoiceNo: string | null;
+  receivedByName: string;
+  receivedAt: Date;
+};

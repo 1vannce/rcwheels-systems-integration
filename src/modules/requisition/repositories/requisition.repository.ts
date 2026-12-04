@@ -20,6 +20,7 @@ import {
 
 import type {
   PendingDeliveryGateDto,
+  RequisitionAcknowledgementReceiptDto,
   RequisitionDto,
   RequisitionLineDto,
   RequisitionListItemDto,
@@ -563,6 +564,30 @@ export async function findPendingDeliveryGateDetails(
     .limit(1);
 
   return row ?? null;
+}
+
+/** Lists acknowledgement receipts prepared for one requisition, newest first. */
+export async function findAcknowledgementReceiptsByRequisition(
+  tx: Tx,
+  requisitionId: number,
+): Promise<RequisitionAcknowledgementReceiptDto[]> {
+  return tx
+    .select({
+      acknowledgementReceiptId: acknowledgementReceipts.acknowledgementReceiptId,
+      dispatchId: dispatches.dispatchId,
+      deliveryPersonnel: dispatches.deliveryPersonnel,
+      dispatchStatus: dispatches.status,
+      preparedByName: users.fullName,
+      preparedAt: acknowledgementReceipts.preparedAt,
+    })
+    .from(acknowledgementReceipts)
+    .innerJoin(dispatches, eq(acknowledgementReceipts.dispatchId, dispatches.dispatchId))
+    .innerJoin(users, eq(users.userId, acknowledgementReceipts.preparedBy))
+    .where(eq(dispatches.requisitionId, requisitionId))
+    .orderBy(
+      desc(acknowledgementReceipts.preparedAt),
+      desc(acknowledgementReceipts.acknowledgementReceiptId),
+    );
 }
 
 /** The lines of one dispatch, in creation order. */

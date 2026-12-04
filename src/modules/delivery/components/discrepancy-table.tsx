@@ -1,7 +1,9 @@
 import Link from "next/link";
 
+import { DocumentAttachments } from "@/components/document-attachments";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
+import type { Attachment } from "@/modules/core";
 
 import type { InternalDiscrepancy, InternalDiscrepancyStatus } from "../types/delivery.type";
 import { formatDateTime } from "../utils/date.util";
@@ -27,9 +29,13 @@ const statusTones: Record<InternalDiscrepancyStatus, StatusTone> = {
 export function DiscrepancyTable({
   discrepancies,
   canResolve,
+  attachmentsByRdrId = {},
+  canUploadAttachments = false,
 }: {
   discrepancies: InternalDiscrepancy[];
   canResolve: boolean;
+  attachmentsByRdrId?: Record<number, Attachment[]>;
+  canUploadAttachments?: boolean;
 }) {
   if (discrepancies.length === 0) {
     return (
@@ -103,6 +109,19 @@ export function DiscrepancyTable({
                 quantityLabel={`${formatQuantity(rdr.affectedQty)} ${rdr.unit}`}
               />
             )}
+
+            <DocumentAttachments
+              attachments={attachmentsByRdrId[rdr.internalDiscrepancyId] ?? []}
+              targetKind="internal_discrepancy"
+              targetId={rdr.internalDiscrepancyId}
+              returnPath="/delivery/rdr"
+              canUpload={canUploadAttachments}
+              documentTypeOptions={[
+                "Damage photo",
+                "Acknowledgement receipt",
+                "Supporting document",
+              ]}
+            />
           </li>
         );
       })}
