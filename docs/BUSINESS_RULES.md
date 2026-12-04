@@ -17,7 +17,7 @@ The business rules of the RCWheels Business Management System, with a flowchart 
 | Plan rule N | One of the "Rules to enforce in code" in PLAN section 7 |
 | Proposed | Added by the team to make the process complete; not stated by the client |
 
-**Status column.** `Built` means the rule is enforced in code today (phases 1 and 2). `Planned` means the rule is in the build plan for a later phase.
+**Status column.** `Built` means the rule is enforced in code today and covered by passing local tests. `Planned` means the rule is in the build plan for a later phase. Deployed-site verification is tracked separately in [PHASE_CHECKLIST.md](PHASE_CHECKLIST.md).
 
 **Areas.** AC access, RQ requisition, IN inventory, PU purchasing, SR supplier receiving, DL internal delivery, GN general and audit.
 
@@ -61,9 +61,9 @@ flowchart TD
 | BR-AC-03 | The server checks the role on every action. The browser's claim about who the user is, their role, or a stock figure is never trusted. | Proposal | Built |
 | BR-AC-04 | An action or screen refused for role reasons is blocked and written to the audit log. | Plan rule 12 | Built |
 | BR-AC-05 | Mechanics have their own accounts and sign their own Acknowledgement Receipts. | Decision 2 | Built |
-| BR-AC-06 | A user cannot approve their own requisition, PO, or stock count. | Plan rule 11 | Built for stock counts and POs; Planned for requisitions |
-| BR-AC-07 | Each requester has an assigned approver, and requests route to that person. The approver is a manager, department head, or boss. | Decision 6 | Planned |
-| BR-AC-08 | Only the system administrator creates accounts, assigns roles, and deactivates users. A deactivated user cannot sign in, and their history stays. | Proposed | Planned |
+| BR-AC-06 | A user cannot approve their own requisition, PO, or stock count. | Plan rule 11 | Built |
+| BR-AC-07 | Each requester has an assigned approver, and requests route to that person. The approver is a manager, department head, or boss. | Decision 6 | Built for routing; assignment waits on account administration (BR-AC-08) |
+| BR-AC-08 | Only the system administrator creates accounts, assigns roles, and deactivates users. A deactivated user cannot sign in, and their history stays. | Proposed | Planned for account administration; a deactivated user already cannot sign in |
 | BR-AC-09 | Credentials are owned by Supabase Auth. The system stores no passwords. | Technical approach | Built |
 
 ### Who may do what
@@ -118,16 +118,16 @@ flowchart TD
 | BR-RQ-04 | A submitted RF starts as Pending Approval and goes to the requester's approver. | Decision 6 | Built |
 | BR-RQ-05 | The approver approves or rejects. A rejection needs a reason. The approver may approve less than the requested quantity; the approved quantity is stored separately from the requested quantity. | Proposal; reason and partial approval proposed | Built |
 | BR-RQ-06 | A rejected RF can be corrected and resubmitted. The earlier decision stays in the status history and approval runs again. | Test scenario 11 | Built |
-| BR-RQ-07 | An approved RF appears in the Inventory queue (connector A). Nothing is reserved until the Custodian verifies the stock. | Proposal | Planned |
-| BR-RQ-08 | The RF status only summarizes the line quantities. Each line tracks requested, approved, reserved, dispatched, accepted, returned, cancelled, and outstanding quantities. The line quantities are what the system relies on. | PLAN section 7 | Planned |
-| BR-RQ-09 | Unissued need = approved - accepted - in transit. Approved here excludes any separately cancelled quantity. | PLAN section 7 | Planned |
+| BR-RQ-07 | An approved RF appears in the Inventory queue (connector A). Nothing is reserved until the Custodian verifies the stock. | Proposal | Built |
+| BR-RQ-08 | The RF status only summarizes the line quantities. Each line tracks requested, approved, reserved, dispatched, accepted, returned, cancelled, and outstanding quantities. The line quantities are what the system relies on. | PLAN section 7 | Built (quantities are derived, not stored) |
+| BR-RQ-09 | Unissued need = approved - accepted - in transit. Approved here excludes any separately cancelled quantity. | PLAN section 7 | Built |
 | BR-RQ-10 | Inventory Control or Monitoring Manager sets For Delivery. The requisition approver marks Fulfilled, from the proposed Delivered status that means every approved quantity is accepted or cancelled. | Decision 5 | Built |
 | BR-RQ-11 | A requisition becomes Fulfilled only when every required quantity is accepted, or the remaining balance is separately cancelled. | Plan rule 5 | Built |
-| BR-RQ-12 | A supplier receipt alone never fulfills a requisition. | Plan rule 4 | Planned |
-| BR-RQ-13 | The requisition approver can cancel a remaining request balance. Cancelling a requisition does not cancel a PO. | Plan rule 6 | Planned |
+| BR-RQ-12 | A supplier receipt alone never fulfills a requisition. | Plan rule 4 | Built |
+| BR-RQ-13 | The requisition approver can cancel a remaining request balance. Cancelling a requisition does not cancel a PO. | Plan rule 6 | Built for rejected quantities through an RDR; standalone balance cancellation planned |
 | BR-RQ-14 | A delivery rejection puts the request in Pending Resolution. It never changes an approved request to Rejected. | Plan rule 7 | Built |
 | BR-RQ-15 | Every status change writes a status history row with who, when, from, to, and reason. | ERD | Built |
-| BR-RQ-16 | Approving a requisition does not approve a purchase. | Plan rule 1 | Planned |
+| BR-RQ-16 | Approving a requisition does not approve a purchase. | Plan rule 1 | Built |
 
 ---
 
@@ -342,7 +342,7 @@ flowchart TD
 | BR-SR-08 | The agreed action (replace with a follow-up delivery, credit, or cancel the balance) is stored as a commitment with a quantity, at most the affected quantity, and an expected date. Later deliveries are checked against the PO balance. A replacement resolves itself once enough is accepted after the agreement (oldest commitment first) or nothing is left on the line. A line with nothing outstanding takes a replacement only if goods arrived after the SDR was opened. A cancel commitment asks Accounting to cancel the whole remaining PO balance through connector G (BR-PU-11). A replacement or cancel SDR is resolved by hand only once nothing is left on the line. A credit changes no PO quantity and is resolved with a note. | Proposal | Built |
 | BR-SR-09 | A PO is Partially Received until every line is fully received or cancelled, then Closed. A delivery with nothing accepted leaves the status unchanged. | PLAN section 7 | Built |
 | BR-SR-10 | An accepted receipt notifies the Custodian of each request in Awaiting Stock that can still reserve a received item (connector D). It changes no request and never posts stock a second time. | PLAN section 5 | Built |
-| BR-SR-11 | Supporting documents (delivery receipt, invoice, photos) are attached to the receipt or SDR. | Proposal | Planned |
+| BR-SR-11 | Supporting documents (delivery receipt, invoice, photos) are attached to the receipt or SDR. | Proposal | Planned for the screen; the upload service and per-record role checks are built |
 | BR-SR-12 | Stock already posted can go back to the supplier only through a return that reverses the stock and the value. | PLAN section 7 | Built |
 
 ---
@@ -404,7 +404,7 @@ flowchart TD
 | BR-GN-04 | When the server blocks an action, the audit entry is written outside the cancelled transaction, so the rollback does not erase it. | Plan rule 12 | Built |
 | BR-GN-05 | Notifications are in-system only. There are no automated emails. A notification goes to specific users or to every user with a role. | Scope | Built |
 | BR-GN-06 | A document attachment belongs to exactly one record: a PO, supplier receipt, SDR, AR, or RDR. | ERD | Built |
-| BR-GN-07 | Any request can be traced end to end on a timeline that links its reservations, dispatches, ARs, discrepancies, returns, PRs, POs, and receipts. | Plan section 8, phase 7 | Planned |
+| BR-GN-07 | Any request can be traced end to end on a timeline that links its reservations, dispatches, ARs, discrepancies, returns, PRs, POs, and receipts. | Plan section 8, phase 7 | Built |
 | BR-GN-08 | The prototype uses fictional data only. | Decision 9 | Built |
 
 ---
