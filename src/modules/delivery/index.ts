@@ -14,7 +14,10 @@ export {
   receiveReturn,
 } from "./services/return.service";
 // Supplier receiving (Phase 6): inspect a delivery against the PO balance.
-export { receiveSupplierDelivery } from "./services/supplier-receiving.service";
+export {
+  listSupplierReceiptsForOrder,
+  receiveSupplierDelivery,
+} from "./services/supplier-receiving.service";
 // Supplier Discrepancy Reports: what was wrong and what the supplier agreed to.
 export {
   agreeSupplierDiscrepancy,
@@ -38,4 +41,5 @@ export type {
   ReturnInspectionResult,
   ReturnLineToInspect,
   SupplierReceiptResult,
+  SupplierReceiptSummary,
 } from "./types/delivery.type";

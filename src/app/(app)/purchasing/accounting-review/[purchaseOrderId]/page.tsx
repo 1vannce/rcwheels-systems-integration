@@ -2,8 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { DocumentAttachments } from "@/components/document-attachments";
 import PageHeader from "@/components/page-header";
-import { requireScreen, requireUser } from "@/modules/core";
+import {
+  canUploadAttachment,
+  listAttachments,
+  requireScreen,
+  requireUser,
+} from "@/modules/core";
 import { getPurchaseOrderReviewContextService } from "@/modules/purchasing";
 import { PurchaseOrderReviewDetail } from "@/modules/purchasing/components/purchase-order-review-detail";
 import { formatPoNumber } from "@/modules/purchasing/utils/po-number.util";
@@ -23,10 +29,10 @@ export default async function AccountingReviewDetailPage({
     notFound();
   }
 
-  const context = await getPurchaseOrderReviewContextService(
-    user,
-    purchaseOrderId,
-  );
+  const [context, attachments] = await Promise.all([
+    getPurchaseOrderReviewContextService(user, purchaseOrderId),
+    listAttachments({ kind: "purchase_order", id: purchaseOrderId }),
+  ]);
 
   if (!context) {
     notFound();
@@ -48,6 +54,14 @@ export default async function AccountingReviewDetailPage({
         context={context}
         canReview={user.role === "accounting_associate"}
         canCancel={user.role === "accounting_associate"}
+      />
+      <DocumentAttachments
+        attachments={attachments}
+        targetKind="purchase_order"
+        targetId={context.order.purchaseOrderId}
+        returnPath={`/purchasing/accounting-review/${context.order.purchaseOrderId}`}
+        canUpload={canUploadAttachment(user.role, "purchase_order")}
+        documentTypeOptions={["Purchase order", "Supplier quote", "Supporting document"]}
       />
     </>
   );

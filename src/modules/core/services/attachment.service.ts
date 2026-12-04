@@ -39,6 +39,11 @@ export const attachmentUploadRoles: Record<AttachmentTargetKind, readonly AppRol
   internal_discrepancy: ["requester", "inventory_custodian", "requisition_approver"],
 };
 
+/** Whether a role is allowed to attach documents to the given record kind. */
+export function canUploadAttachment(role: AppRole, kind: AttachmentTargetKind): boolean {
+  return attachmentUploadRoles[kind].includes(role);
+}
+
 function safeFileName(name: string): string {
   return name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100) || "file";
 }

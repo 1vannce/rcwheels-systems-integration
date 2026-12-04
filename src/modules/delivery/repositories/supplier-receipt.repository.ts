@@ -1,7 +1,11 @@
 import "server-only";
 
+import { desc, eq } from "drizzle-orm";
+
 import type { Tx } from "@/db";
-import { supplierReceiptLines, supplierReceipts } from "@/db/schema";
+import { supplierReceiptLines, supplierReceipts, users } from "@/db/schema";
+
+import type { SupplierReceiptSummary } from "../types/delivery.type";
 
 // Drizzle queries for supplier receipts only: no business rules, and every
 // function takes the caller's transaction.
@@ -48,5 +52,25 @@ export async function insertSupplierReceiptLines(
       purchaseOrderLineId: supplierReceiptLines.purchaseOrderLineId,
       acceptedQty: supplierReceiptLines.acceptedQty,
     });
+}
+
+/** Lists recorded supplier receipts for one purchase order, newest first. */
+export async function findSupplierReceiptsByPurchaseOrder(
+  tx: Tx,
+  purchaseOrderId: number,
+): Promise<SupplierReceiptSummary[]> {
+  return tx
+    .select({
+      supplierReceiptId: supplierReceipts.supplierReceiptId,
+      purchaseOrderId: supplierReceipts.purchaseOrderId,
+      deliveryReceiptNo: supplierReceipts.deliveryReceiptNo,
+      invoiceNo: supplierReceipts.invoiceNo,
+      receivedByName: users.fullName,
+      receivedAt: supplierReceipts.receivedAt,
+    })
+    .from(supplierReceipts)
+    .innerJoin(users, eq(supplierReceipts.receivedBy, users.userId))
+    .where(eq(supplierReceipts.purchaseOrderId, purchaseOrderId))
+    .orderBy(desc(supplierReceipts.receivedAt), desc(supplierReceipts.supplierReceiptId));
 }
 

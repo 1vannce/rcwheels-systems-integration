@@ -3,6 +3,7 @@ import "server-only";
 import { db, type Tx } from "@/db";
 import { recordBlockedAction, type AppUser } from "@/modules/core";
 import {
+    findAcknowledgementReceiptsByRequisition,
     findPendingDeliveryGateDetails,
     findRequisitionById,
     findRequisitionHistory,
@@ -40,13 +41,14 @@ export async function getRequisitionDetailService(
     return null;
   }
 
-  const [lines, history, pendingDeliveryGate] = await Promise.all([
+  const [lines, history, pendingDeliveryGate, acknowledgementReceipts] = await Promise.all([
     findRequisitionLines(db, requisitionId),
     findRequisitionHistory(db, requisitionId),
     findPendingDeliveryGateDetails(db, requisitionId),
+    findAcknowledgementReceiptsByRequisition(db, requisitionId),
   ]);
 
-  return { requisition, lines, history, pendingDeliveryGate };
+  return { requisition, lines, history, pendingDeliveryGate, acknowledgementReceipts };
 }
 
 /**

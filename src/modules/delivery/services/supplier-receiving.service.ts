@@ -1,5 +1,6 @@
 import "server-only";
 
+import { db } from "@/db";
 import {
   BlockedActionError,
   recordAudit,
@@ -20,11 +21,12 @@ import {
 } from "@/modules/purchasing";
 
 import {
+  findSupplierReceiptsByPurchaseOrder,
   insertSupplierReceipt,
   insertSupplierReceiptLines,
 } from "../repositories/supplier-receipt.repository";
 import type { ReceiveSupplierDeliveryInput } from "../schemas/delivery.schema";
-import type { SupplierReceiptResult } from "../types/delivery.type";
+import type { SupplierReceiptResult, SupplierReceiptSummary } from "../types/delivery.type";
 import { followUpSupplierReceipt } from "./supplier-receipt-follow-up.service";
 
 const ACTION = "supplier_receipt.receive";
@@ -224,4 +226,11 @@ export async function receiveSupplierDelivery(
       ...followUp,
     };
   });
+}
+
+/** Lists supplier receipts already recorded for a purchase order, newest first. */
+export async function listSupplierReceiptsForOrder(
+  purchaseOrderId: number,
+): Promise<SupplierReceiptSummary[]> {
+  return db.transaction(async (tx) => findSupplierReceiptsByPurchaseOrder(tx, purchaseOrderId));
 }

@@ -1,5 +1,7 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+
 import { uploadAttachmentSchema } from "../schemas/attachment.schema";
 import { actionFailure } from "../services/action-result.service";
 import { uploadAttachment } from "../services/attachment.service";
@@ -32,6 +34,11 @@ export async function uploadAttachmentAction(
     });
   } catch (error) {
     return actionFailure(error);
+  }
+
+  const returnPath = formData.get("returnPath");
+  if (typeof returnPath === "string" && returnPath.startsWith("/")) {
+    revalidatePath(returnPath);
   }
 
   return { ok: true, message: "Document attached." };

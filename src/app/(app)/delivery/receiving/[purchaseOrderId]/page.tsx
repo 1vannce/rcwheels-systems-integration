@@ -2,13 +2,27 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { DocumentAttachments } from "@/components/document-attachments";
 import PageHeader from "@/components/page-header";
-import { ForbiddenError, requireRole, requireScreen } from "@/modules/core";
+import {
+  canUploadAttachment,
+  ForbiddenError,
+  listAttachments,
+  requireRole,
+  requireScreen,
+} from "@/modules/core";
+import { listSupplierReceiptsForOrder } from "@/modules/delivery";
 import { ReceiveDeliveryForm } from "@/modules/delivery/components/receive-delivery-form";
 import { compareQuantities } from "@/modules/inventory";
 import { formatPoNumber, listPurchaseOrdersForReceivingService } from "@/modules/purchasing";
 
 export const metadata: Metadata = { title: "Receive delivery" };
+
+const dateFormat = new Intl.DateTimeFormat("en-PH", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Asia/Manila",
+});
 
 export default async function ReceiveDeliveryPage({
   params,
@@ -35,11 +49,23 @@ export default async function ReceiveDeliveryPage({
 
   // A PO leaves the queue when it closes. No 404 then, because this page
   // re-renders right after the delivery that closed it.
-  const order = (await listPurchaseOrdersForReceivingService(user)).find(
-    (candidate) => candidate.purchaseOrderId === purchaseOrderId,
-  );
+  const [orders, receipts] = await Promise.all([
+    listPurchaseOrdersForReceivingService(user),
+    listSupplierReceiptsForOrder(purchaseOrderId),
+  ]);
+  const order = orders.find((candidate) => candidate.purchaseOrderId === purchaseOrderId);
   const lines =
     order?.lines.filter((line) => compareQuantities(line.outstandingQty, "0") > 0) ?? [];
+  const canUpload = canUploadAttachment(user.role, "supplier_receipt");
+  const receiptsWithAttachments = await Promise.all(
+    receipts.map(async (receipt) => ({
+      receipt,
+      attachments: await listAttachments({
+        kind: "supplier_receipt",
+        id: receipt.supplierReceiptId,
+      }),
+    })),
+  );
 
   return (
     <>
@@ -53,6 +79,40 @@ export default async function ReceiveDeliveryPage({
         </Link>
       </p>
       <ReceiveDeliveryForm purchaseOrderId={purchaseOrderId} lines={lines} />
+
+      {receiptsWithAttachments.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">Recorded deliveries</h2>
+          <div className="space-y-4">
+            {receiptsWithAttachments.map(({ receipt, attachments }) => (
+              <div key={receipt.supplierReceiptId} className="space-y-3 rounded-lg border bg-card p-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div>
+                    <p className="font-medium">DR {receipt.deliveryReceiptNo}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {receipt.invoiceNo ? `Invoice ${receipt.invoiceNo} · ` : ""}
+                      Received by {receipt.receivedByName} on {dateFormat.format(receipt.receivedAt)}
+                    </p>
+                  </div>
+                </div>
+                <DocumentAttachments
+                  attachments={attachments}
+                  targetKind="supplier_receipt"
+                  targetId={receipt.supplierReceiptId}
+                  returnPath={`/delivery/receiving/${purchaseOrderId}`}
+                  canUpload={canUpload}
+                  documentTypeOptions={[
+                    "Delivery receipt",
+                    "Supplier invoice",
+                    "Damage photo",
+                    "Supporting document",
+                  ]}
+                />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </>
   );
 }

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { requireUser } from "@/modules/core";
+import { DocumentAttachments } from "@/components/document-attachments";
+import { canUploadAttachment, listAttachments, requireUser } from "@/modules/core";
 import { compareQuantities, listItemsWithStock, todayInManila } from "@/modules/inventory";
 import { getPurchaseRequestContextService } from "@/modules/purchasing";
 import { PurchaseRequestPanel } from "@/modules/purchasing/components/purchase-request-panel";
@@ -56,9 +57,21 @@ export default async function RequisitionDetailPage({
   const canDecide = isApprover && detail.requisition.status === "pending_approval";
   const isSubmitter = detail.requisition.submittedBy === user.userId;
   const canResubmit = isSubmitter && detail.requisition.status === "rejected";
-  const [items, mechanics] = canResubmit
-    ? await Promise.all([listItemsWithStock(), listActiveMechanicsService()])
-    : [null, null];
+  const canUploadAr = canUploadAttachment(user.role, "acknowledgement_receipt");
+  const acknowledgementReceipts = detail.acknowledgementReceipts ?? [];
+  const [items, mechanics, arAttachments] = await Promise.all([
+    canResubmit ? listItemsWithStock() : Promise.resolve(null),
+    canResubmit ? listActiveMechanicsService() : Promise.resolve(null),
+    Promise.all(
+      acknowledgementReceipts.map(async (ar) => ({
+        ar,
+        attachments: await listAttachments({
+          kind: "acknowledgement_receipt",
+          id: ar.acknowledgementReceiptId,
+        }),
+      })),
+    ),
+  ]);
   const isCustodian = user.role === "inventory_custodian";
   const canReserve =
     isCustodian &&
@@ -239,6 +252,43 @@ export default async function RequisitionDetailPage({
             })),
           }}
         />
+      )}
+      {arAttachments.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">Acknowledgement receipts</h2>
+          <div className="space-y-4">
+            {arAttachments.map(({ ar, attachments }) => (
+              <div
+                key={ar.acknowledgementReceiptId}
+                className="space-y-3 rounded-lg border bg-card p-4"
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div>
+                    <p className="font-medium">
+                      AR #{ar.acknowledgementReceiptId} · {ar.deliveryPersonnel}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Prepared by {ar.preparedByName} on {gateDateFormat.format(ar.preparedAt)} ·{" "}
+                      {ar.dispatchStatus}
+                    </p>
+                  </div>
+                </div>
+                <DocumentAttachments
+                  attachments={attachments}
+                  targetKind="acknowledgement_receipt"
+                  targetId={ar.acknowledgementReceiptId}
+                  returnPath={`/requisitions/${detail.requisition.requisitionId}`}
+                  canUpload={canUploadAr}
+                  documentTypeOptions={[
+                    "Acknowledgement receipt",
+                    "Signed AR",
+                    "Supporting document",
+                  ]}
+                />
+              </div>
+            ))}
+          </div>
+        </section>
       )}
     </>
   );

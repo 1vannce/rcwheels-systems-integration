@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import PageHeader from "@/components/page-header";
-import { requireScreen } from "@/modules/core";
+import { canUploadAttachment, listAttachments, requireScreen } from "@/modules/core";
 import { listSupplierDiscrepancies } from "@/modules/delivery";
 import {
   CreateSupplierDiscrepancyForm,
@@ -28,6 +28,17 @@ export default async function SupplierDiscrepancyReportsPage() {
 
   const reports = await listSupplierDiscrepancies(user);
   const canResolve = canEdit || canAgree;
+  const canUpload = canUploadAttachment(user.role, "supplier_discrepancy");
+  const attachmentEntries = await Promise.all(
+    reports.map(async (report) => [
+      report.supplierDiscrepancyId,
+      await listAttachments({
+        kind: "supplier_discrepancy",
+        id: report.supplierDiscrepancyId,
+      }),
+    ] as const),
+  );
+  const attachmentsBySdrId = Object.fromEntries(attachmentEntries);
 
   const orders: DiscrepancyOrderOption[] = canEdit
     ? (await listPurchaseOrdersForDiscrepancyService(user)).map((order) => ({
@@ -60,6 +71,8 @@ export default async function SupplierDiscrepancyReportsPage() {
         canEdit={canEdit}
         canAgree={canAgree}
         canResolve={canResolve}
+        attachmentsBySdrId={attachmentsBySdrId}
+        canUploadAttachments={canUpload}
       />
     </>
   );

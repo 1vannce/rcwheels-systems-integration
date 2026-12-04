@@ -1,6 +1,7 @@
 // Public API of the core module: export services and types only.
 export { actionFailure } from "./services/action-result.service";
 export {
+  canUploadAttachment,
   getAttachmentDownloadUrl,
   listAttachments,
   uploadAttachment,
@@ -32,7 +33,11 @@ export {
   requireUser,
 } from "./services/session.service";
 export type { ActionResult } from "./types/action-result.type";
-export type { Attachment, AttachmentTarget } from "./types/attachment.type";
+export type {
+  Attachment,
+  AttachmentTarget,
+  AttachmentTargetKind,
+} from "./types/attachment.type";
 export type { AuditEntry } from "./types/audit.type";
 export { BlockedActionError, ForbiddenError, InvalidInputError } from "./types/error.type";
 export type { NavigationGroup, NavigationItem } from "./types/navigation.type";
