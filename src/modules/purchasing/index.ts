@@ -23,6 +23,7 @@ export {
   returnPurchaseOrderService,
 } from "./services/purchase-order.review.service";
 export { updatePurchaseOrderService } from "./services/purchase-order.update.service";
+export { cancelPurchaseRequisitionService } from "./services/purchase-requisition.cancel.service";
 export { createShortagePurchaseRequisitionService } from "./services/purchase-requisition.create.service";
 export {
   getPurchaseRequestContextService,
@@ -49,6 +50,7 @@ export type {
   PurchaseOrderLineDto,
   PurchaseOrderReviewContextDto,
   PurchaseOrderRevisionDto,
+  PurchaseOrderSdrCancelRequestDto,
   PurchaseOrderSnapshot,
   PurchaseOrderSnapshotDiff,
   PurchaseOrderSnapshotLine,

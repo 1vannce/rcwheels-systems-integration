@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import type { Tx } from "@/db";
@@ -10,8 +10,6 @@ import {
   purchaseOrderRevisions,
   purchaseOrders,
   purchaseRequisitionLines,
-  purchaseRequisitions,
-  requisitionLines,
   supplierReceiptLines,
   suppliers,
   users,
@@ -22,24 +20,8 @@ import type {
   PurchaseOrderDto,
   PurchaseOrderLineDto,
   PurchaseOrderRevisionDto,
-  PurchaseOrderSnapshot,
-  PurchaseOrderSourceLineDto,
   PurchaseOrderStatus,
 } from "../types/purchasing.dto";
-
-/**
- * PO states whose ordered quantity counts against a PR line's remaining
- * orderable quantity. Closed POs count their accepted part, so a shortfall
- * created by a cancelled balance is not ordered twice.
- */
-const ORDERED_PURCHASE_ORDER_STATUSES = [
-  "pending_approval",
-  "for_revision",
-  "approved",
-  "placed",
-  "partially_received",
-  "closed",
-] as const satisfies readonly PurchaseOrderStatus[];
 
 const approver = alias(users, "purchase_order_approver");
 const canceller = alias(users, "purchase_order_canceller");
@@ -79,105 +61,23 @@ const outstandingQtyForLine = sql<string>`greatest(
   0
 )::numeric(14, 3)`;
 
-/**
- * PR lines with the quantity already allocated to active PO drafts or POs.
- * This is the source list for preparing a PO; it excludes closed PRs and
- * cancelled POs.
- */
-export async function findPurchaseRequisitionLinesForOrder(
-  tx: Tx,
-  purchaseRequisitionId: number,
-  options: {
-    /** Leave this PO's own active lines out when editing an existing PO. */
-    excludePurchaseOrderId?: number;
-    /** Editing an existing PO may continue after the PR is covered. */
-    requireOpen?: boolean;
-  } = {},
-): Promise<PurchaseOrderSourceLineDto[]> {
-  const excludePo =
-    options.excludePurchaseOrderId === undefined
-      ? sql``
-      : sql`and ${purchaseOrderLines.purchaseOrderId} <> ${options.excludePurchaseOrderId}`;
-
-  const activeCoverage = sql<string>`coalesce((
-    select sum(greatest(
-      ${purchaseOrderLines.orderedQty} - ${purchaseOrderLines.cancelledQty},
-      0
-    ))
-    from ${purchaseOrderLines}
-    inner join ${purchaseOrders}
-      on ${purchaseOrders.purchaseOrderId} = ${purchaseOrderLines.purchaseOrderId}
-    where ${purchaseOrderLines.purchaseRequisitionLineId} = ${purchaseRequisitionLines.purchaseRequisitionLineId}
-      and ${inArray(purchaseOrders.status, ORDERED_PURCHASE_ORDER_STATUSES)}
-      ${excludePo}
-  ), 0)::numeric(14, 3)`;
-
-  const conditions = [
-    eq(purchaseRequisitionLines.purchaseRequisitionId, purchaseRequisitionId),
-    ...(options.requireOpen === false ? [] : [eq(purchaseRequisitions.status, "open")]),
-  ];
-
-  return tx
-    .select({
-      purchaseRequisitionLineId: purchaseRequisitionLines.purchaseRequisitionLineId,
-      purchaseRequisitionId: purchaseRequisitionLines.purchaseRequisitionId,
-      requisitionLineId: purchaseRequisitionLines.requisitionLineId,
-      requisitionId: requisitionLines.requisitionId,
-      itemId: items.itemId,
-      itemCode: items.itemCode,
-      itemName: items.itemName,
-      unit: items.unit,
-      requestedQty: purchaseRequisitionLines.requestedQty,
-      allocatedQty: activeCoverage,
-      remainingQty: sql<string>`greatest(
-        ${purchaseRequisitionLines.requestedQty} - ${activeCoverage},
-        0
-      )::numeric(14, 3)`,
-    })
-    .from(purchaseRequisitionLines)
-    .innerJoin(
-      purchaseRequisitions,
-      eq(purchaseRequisitions.purchaseRequisitionId, purchaseRequisitionLines.purchaseRequisitionId),
-    )
-    .leftJoin(
-      requisitionLines,
-      eq(requisitionLines.requisitionLineId, purchaseRequisitionLines.requisitionLineId),
-    )
-    .innerJoin(items, eq(items.itemId, purchaseRequisitionLines.itemId))
-    .where(and(...conditions))
-    .orderBy(asc(purchaseRequisitionLines.purchaseRequisitionLineId));
-}
-
-/** The create-PO source list; only open PRs are valid. */
-export async function findOpenPurchaseRequisitionLinesForOrder(
-  tx: Tx,
-  purchaseRequisitionId: number,
-): Promise<PurchaseOrderSourceLineDto[]> {
-  return findPurchaseRequisitionLinesForOrder(tx, purchaseRequisitionId, {
-    requireOpen: true,
-  });
-}
-
-/** Locks PR lines in ascending ID order so two PO drafts cannot claim the same demand. */
-export async function lockPurchaseRequisitionLines(
-  tx: Tx,
-  purchaseRequisitionLineIds: readonly number[],
-): Promise<{ purchaseRequisitionLineId: number }[]> {
-  const ids = [...new Set(purchaseRequisitionLineIds)].sort((a, b) => a - b);
-
-  if (ids.length === 0) {
-    return [];
-  }
-
-  return tx
-    .select({
-      purchaseRequisitionLineId: purchaseRequisitionLines.purchaseRequisitionLineId,
-    })
-    .from(purchaseRequisitionLines)
-    .where(inArray(purchaseRequisitionLines.purchaseRequisitionLineId, ids))
-    .orderBy(asc(purchaseRequisitionLines.purchaseRequisitionLineId))
-    .for("update");
-}
+/** Line projection shared by the single-PO and multi-PO readers. */
+const purchaseOrderLineColumns = {
+  purchaseOrderLineId: purchaseOrderLines.purchaseOrderLineId,
+  purchaseOrderId: purchaseOrderLines.purchaseOrderId,
+  purchaseRequisitionId: purchaseRequisitionLines.purchaseRequisitionId,
+  purchaseRequisitionLineId: purchaseOrderLines.purchaseRequisitionLineId,
+  requisitionLineId: purchaseRequisitionLines.requisitionLineId,
+  itemId: items.itemId,
+  itemCode: items.itemCode,
+  itemName: items.itemName,
+  unit: items.unit,
+  orderedQty: purchaseOrderLines.orderedQty,
+  unitPrice: purchaseOrderLines.unitPrice,
+  cancelledQty: purchaseOrderLines.cancelledQty,
+  acceptedQty: acceptedQtyForLine,
+  outstandingQty: outstandingQtyForLine,
+};
 
 /**
  * Reads the PO header under a row lock so Accounting cannot approve and return
@@ -493,28 +393,16 @@ export async function isPurchaseOrderCurrentVersionApproved(
   );
 }
 
-/** Every line of one PO, in creation order. */
-export async function findPurchaseOrderLines(
+/**
+ * Shared line query: PO lines with their PR line, requisition line, and item.
+ * Callers choose the filter; ordering stays stable for display and tests.
+ */
+async function selectPurchaseOrderLines(
   tx: Tx,
-  purchaseOrderId: number,
+  condition: SQL,
 ): Promise<PurchaseOrderLineDto[]> {
-  const rows = await tx
-    .select({
-      purchaseOrderLineId: purchaseOrderLines.purchaseOrderLineId,
-      purchaseOrderId: purchaseOrderLines.purchaseOrderId,
-      purchaseRequisitionId: purchaseRequisitionLines.purchaseRequisitionId,
-      purchaseRequisitionLineId: purchaseOrderLines.purchaseRequisitionLineId,
-      requisitionLineId: purchaseRequisitionLines.requisitionLineId,
-      itemId: items.itemId,
-      itemCode: items.itemCode,
-      itemName: items.itemName,
-      unit: items.unit,
-      orderedQty: purchaseOrderLines.orderedQty,
-      unitPrice: purchaseOrderLines.unitPrice,
-      cancelledQty: purchaseOrderLines.cancelledQty,
-      acceptedQty: acceptedQtyForLine,
-      outstandingQty: outstandingQtyForLine,
-    })
+  return tx
+    .select(purchaseOrderLineColumns)
     .from(purchaseOrderLines)
     .innerJoin(
       purchaseRequisitionLines,
@@ -524,14 +412,23 @@ export async function findPurchaseOrderLines(
       ),
     )
     .innerJoin(items, eq(items.itemId, purchaseRequisitionLines.itemId))
-    .where(eq(purchaseOrderLines.purchaseOrderId, purchaseOrderId))
+    .where(condition)
     .orderBy(asc(purchaseOrderLines.purchaseOrderLineId));
+}
 
-  return rows;
+/** Every line of one PO, in creation order. */
+export async function findPurchaseOrderLines(
+  tx: Tx,
+  purchaseOrderId: number,
+): Promise<PurchaseOrderLineDto[]> {
+  return selectPurchaseOrderLines(
+    tx,
+    eq(purchaseOrderLines.purchaseOrderId, purchaseOrderId),
+  );
 }
 
 /** Lines for several POs in one query, so a list screen does not run one read per PO. */
-export async function findPurchaseOrderLinesFor(
+async function findPurchaseOrderLinesFor(
   tx: Tx,
   purchaseOrderIds: readonly number[],
 ): Promise<PurchaseOrderLineDto[]> {
@@ -539,38 +436,14 @@ export async function findPurchaseOrderLinesFor(
     return [];
   }
 
-  return tx
-    .select({
-      purchaseOrderLineId: purchaseOrderLines.purchaseOrderLineId,
-      purchaseOrderId: purchaseOrderLines.purchaseOrderId,
-      purchaseRequisitionId: purchaseRequisitionLines.purchaseRequisitionId,
-      purchaseRequisitionLineId: purchaseOrderLines.purchaseRequisitionLineId,
-      requisitionLineId: purchaseRequisitionLines.requisitionLineId,
-      itemId: items.itemId,
-      itemCode: items.itemCode,
-      itemName: items.itemName,
-      unit: items.unit,
-      orderedQty: purchaseOrderLines.orderedQty,
-      unitPrice: purchaseOrderLines.unitPrice,
-      cancelledQty: purchaseOrderLines.cancelledQty,
-      acceptedQty: acceptedQtyForLine,
-      outstandingQty: outstandingQtyForLine,
-    })
-    .from(purchaseOrderLines)
-    .innerJoin(
-      purchaseRequisitionLines,
-      eq(
-        purchaseRequisitionLines.purchaseRequisitionLineId,
-        purchaseOrderLines.purchaseRequisitionLineId,
-      ),
-    )
-    .innerJoin(items, eq(items.itemId, purchaseRequisitionLines.itemId))
-    .where(inArray(purchaseOrderLines.purchaseOrderId, [...purchaseOrderIds]))
-    .orderBy(asc(purchaseOrderLines.purchaseOrderLineId));
+  return selectPurchaseOrderLines(
+    tx,
+    inArray(purchaseOrderLines.purchaseOrderId, [...purchaseOrderIds]),
+  );
 }
 
 /** Every stored version of one PO, oldest first. */
-export async function findPurchaseOrderRevisions(
+async function findPurchaseOrderRevisions(
   tx: Tx,
   purchaseOrderId: number,
 ): Promise<PurchaseOrderRevisionDto[]> {
@@ -596,18 +469,26 @@ export async function findPurchaseOrderRevisions(
     .orderBy(asc(purchaseOrderRevisions.versionNo));
 }
 
-/** One PO with its lines and revision history, or null when missing. */
-export async function findPurchaseOrderById(
-  tx: Tx,
-  purchaseOrderId: number,
-): Promise<PurchaseOrderDetailDto | null> {
-  const [header] = await tx
+/**
+ * Base header read with supplier and user names resolved. Shared by the detail
+ * and list readers so their joins cannot drift apart.
+ */
+function selectPurchaseOrderHeaders(tx: Tx) {
+  return tx
     .select(purchaseOrderColumns)
     .from(purchaseOrders)
     .innerJoin(suppliers, eq(suppliers.supplierId, purchaseOrders.supplierId))
     .innerJoin(users, eq(users.userId, purchaseOrders.preparedBy))
     .leftJoin(approver, eq(approver.userId, purchaseOrders.approvedBy))
-    .leftJoin(canceller, eq(canceller.userId, purchaseOrders.cancelledBy))
+    .leftJoin(canceller, eq(canceller.userId, purchaseOrders.cancelledBy));
+}
+
+/** One PO with its lines and revision history, or null when missing. */
+export async function findPurchaseOrderById(
+  tx: Tx,
+  purchaseOrderId: number,
+): Promise<PurchaseOrderDetailDto | null> {
+  const [header] = await selectPurchaseOrderHeaders(tx)
     .where(eq(purchaseOrders.purchaseOrderId, purchaseOrderId))
     .limit(1);
 
@@ -634,13 +515,7 @@ export async function findPurchaseOrders(
       ? [inArray(purchaseOrders.status, [...options.statuses])]
       : [];
 
-  const headers = await tx
-    .select(purchaseOrderColumns)
-    .from(purchaseOrders)
-    .innerJoin(suppliers, eq(suppliers.supplierId, purchaseOrders.supplierId))
-    .innerJoin(users, eq(users.userId, purchaseOrders.preparedBy))
-    .leftJoin(approver, eq(approver.userId, purchaseOrders.approvedBy))
-    .leftJoin(canceller, eq(canceller.userId, purchaseOrders.cancelledBy))
+  const headers = await selectPurchaseOrderHeaders(tx)
     .where(conditions.length > 0 ? and(...conditions) : undefined)
     .orderBy(desc(purchaseOrders.purchaseOrderId))
     .limit(options.limit);
@@ -665,9 +540,4 @@ export async function findPurchaseOrders(
     ...header,
     lines: linesByPo.get(header.purchaseOrderId) ?? [],
   }));
-}
-
-/** Parses a stored snapshot when a caller needs its structured content. */
-export function parsePurchaseOrderSnapshot(snapshot: string): PurchaseOrderSnapshot {
-  return JSON.parse(snapshot) as PurchaseOrderSnapshot;
 }

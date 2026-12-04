@@ -196,24 +196,32 @@ export async function cancelPurchaseOrderBalanceService(
       },
     });
 
-    const purchaseRequestList = openPurchaseRequisitionIds
-      .map((id) => `#${id}`)
-      .join(", ");
-    const demandReview =
-      openPurchaseRequisitionIds.length === 0
-        ? ""
-        : ` Review purchase request${
-            openPurchaseRequisitionIds.length === 1 ? "" : "s"
-          } ${purchaseRequestList} in the PR queue for uncovered demand.`;
+    if (openPurchaseRequisitionIds.length > 0) {
+      const purchaseRequestList = openPurchaseRequisitionIds
+        .map((id) => `#${id}`)
+        .join(", ");
 
-    await notifyRoles(
-      tx,
-      ["purchasing_staff"],
-      {
-        type: "purchase_order_balance_cancelled",
-        message: `The remaining balance of purchase order #${dto.purchaseOrderId} was cancelled.${demandReview}`,
-      },
-      actor.userId,
-    );
+      await notifyRoles(
+        tx,
+        ["purchasing_staff"],
+        {
+          type: "purchase_requisition_reopened",
+          message: `The remaining balance of purchase order #${dto.purchaseOrderId} was cancelled. Purchase request${
+            openPurchaseRequisitionIds.length === 1 ? "" : "s"
+          } ${purchaseRequestList} reopened with uncovered demand; review it in the PR queue.`,
+        },
+        actor.userId,
+      );
+    } else {
+      await notifyRoles(
+        tx,
+        ["purchasing_staff"],
+        {
+          type: "purchase_order_balance_cancelled",
+          message: `The remaining balance of purchase order #${dto.purchaseOrderId} was cancelled. No purchase request needs a demand review.`,
+        },
+        actor.userId,
+      );
+    }
   });
 }

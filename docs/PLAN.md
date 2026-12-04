@@ -180,7 +180,7 @@ flowchart LR
 | D | Waiting requests are flagged for recheck. **It must not post stock again** |
 | E | A placed PO appears in the Supplier Receiving queue with expected quantities |
 | F | A remaining or replacement need returns to the Inventory queue |
-| G | A cancelled balance creates a demand review in Purchasing |
+| G | A cancelled balance reopens the source PR in the Purchasing queue with committed and remaining quantities. Purchasing Staff can separately cancel a dead PR, but that never cancels the requisition or a PO |
 
 ## 6. Roles
 
@@ -312,7 +312,7 @@ The order delivers the in-stock path first, then the shortage path. Inventory co
 | 4 | Stock shortage on an approved request | Awaiting Stock; one PR for the uncovered quantity only; request resumes after receipt through D |
 | 5 | PO of 10 units; 6 accepted | 6 received and 4 outstanding; the next delivery is checked against the 4 |
 | 6 | Accounting returns a PO; changed PO after approval | For Revision, then back to Accounting; no placement until reapproved |
-| 7 | PO balance cancelled while the requisition still needs items | G triggers a demand review; requisition stays open until covered or separately cancelled |
+| 7 | PO balance cancelled while the requisition still needs items | G reopens the PR in the Purchasing queue with committed and remaining quantities; requisition stays open until covered or separately cancelled; a dead PR can be cancelled without changing the RF, a PO, or stock |
 | 8 | Two users reserve the last unit at the same time | Only one succeeds; the other sees the remaining availability |
 | 9 | Stock falls to the reorder point with a PO already open | Alert sent; Custodian sees existing coverage; no duplicate demand |
 | 10 | Same sales source line posted twice; late sales entry | Second post is refused; late entry flags the balance incomplete until verified |

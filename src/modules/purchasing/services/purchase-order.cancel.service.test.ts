@@ -221,8 +221,13 @@ describeWithDatabase("purchase order cancellation service", () => {
     expect(alerts).toContainEqual(
       expect.objectContaining({
         recipientUserId: people.purchasing_staff.userId,
-        notificationType: "purchase_order_balance_cancelled",
+        notificationType: "purchase_requisition_reopened",
         message: expect.stringContaining(`#${source.purchaseRequisitionId}`),
+      }),
+    );
+    expect(alerts).not.toContainEqual(
+      expect.objectContaining({
+        notificationType: "purchase_order_balance_cancelled",
       }),
     );
 
@@ -299,6 +304,19 @@ describeWithDatabase("purchase order cancellation service", () => {
 
     expect((await header(source.purchaseOrderId)).status).toBe("closed");
     expect(await prStatus(source.purchaseRequisitionId)).toBe("covered");
+
+    const alerts = await db.select().from(notifications);
+    expect(alerts).toContainEqual(
+      expect.objectContaining({
+        recipientUserId: people.purchasing_staff.userId,
+        notificationType: "purchase_order_balance_cancelled",
+      }),
+    );
+    expect(alerts).not.toContainEqual(
+      expect.objectContaining({
+        notificationType: "purchase_requisition_reopened",
+      }),
+    );
   });
 
   it("blocks a second cancellation", async () => {

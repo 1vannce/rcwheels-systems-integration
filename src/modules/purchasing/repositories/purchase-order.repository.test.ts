@@ -21,14 +21,16 @@ import { createItem, createRequisitionLine } from "@/test/stock-fixtures";
 
 import { serializePurchaseOrderSnapshot } from "../utils/purchase-order-snapshot.util";
 import {
-  findOpenPurchaseRequisitionLinesForOrder,
   findPurchaseOrderById,
   findPurchaseOrders,
   insertPurchaseOrder,
   insertPurchaseOrderLines,
   insertPurchaseOrderRevision,
-  lockPurchaseRequisitionLines,
 } from "./purchase-order.repository";
+import {
+  findOpenPurchaseRequisitionLinesForOrder,
+  lockPurchaseRequisitionLines,
+} from "./purchase-requisition.repository";
 
 describeWithDatabase("purchase order repository", () => {
   let people: Record<AppRole, AppUser>;

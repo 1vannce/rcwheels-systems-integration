@@ -61,6 +61,14 @@ describe("getNotificationHref", () => {
         message: "Purchase order #8 was approved.",
       }),
     ).toBe("/purchasing/orders/8");
+
+    expect(
+      getNotificationHref({
+        requisitionId: null,
+        notificationType: "purchase_order_ready_to_receive",
+        message: "Purchase order #9 was placed. Inspect and record the delivery when it arrives.",
+      }),
+    ).toBe("/delivery/receiving/9");
   });
 
   it("routes supplier discrepancy notifications to the SDR list", () => {
@@ -107,6 +115,35 @@ describe("getNotificationHref", () => {
         requisitionId: null,
         notificationType: "purchase_requisition_created",
         message: "PR #3 created for shortage.",
+      }),
+    ).toBe("/purchasing/requisitions");
+  });
+
+  it("routes a reopened purchase request to the demand-review queue", () => {
+    expect(
+      getNotificationHref({
+        requisitionId: null,
+        notificationType: "purchase_requisition_reopened",
+        message:
+          "The remaining balance of purchase order #12 was cancelled. Purchase request #5 reopened with uncovered demand; review it in the PR queue.",
+      }),
+    ).toBe("/purchasing/requisitions");
+  });
+
+  it("routes a cancelled purchase request to its source request when known", () => {
+    expect(
+      getNotificationHref({
+        requisitionId: 40,
+        notificationType: "purchase_requisition_cancelled",
+        message: "Purchase request #5 was cancelled.",
+      }),
+    ).toBe("/requisitions/40?from=notifications");
+
+    expect(
+      getNotificationHref({
+        requisitionId: null,
+        notificationType: "purchase_requisition_cancelled",
+        message: "Purchase request #5 was cancelled.",
       }),
     ).toBe("/purchasing/requisitions");
   });
@@ -231,6 +268,26 @@ describe("getNotificationActionLabel", () => {
         message: "Request #34 is fully reserved.",
       }),
     ).toBe("View Request");
+  });
+
+  it("labels a reopened purchase request as a demand review", () => {
+    expect(
+      getNotificationActionLabel({
+        requisitionId: null,
+        notificationType: "purchase_requisition_reopened",
+        message: "Purchase request #5 reopened with uncovered demand.",
+      }),
+    ).toBe("Review demand");
+  });
+
+  it("labels a cancelled purchase request as a request to view", () => {
+    expect(
+      getNotificationActionLabel({
+        requisitionId: 40,
+        notificationType: "purchase_requisition_cancelled",
+        message: "Purchase request #5 was cancelled.",
+      }),
+    ).toBe("View request");
   });
 });
 

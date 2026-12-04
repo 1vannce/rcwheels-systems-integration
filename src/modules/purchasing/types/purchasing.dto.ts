@@ -208,6 +208,10 @@ export type PurchaseRequisitionLineDto = {
   itemName: string;
   unit: string;
   requestedQty: string;
+  /** Approved, placed, received, or closed PO quantity covering this line. */
+  committedQty: string;
+  /** Quantity still uncovered by committed POs, clamped at zero. */
+  remainingQty: string;
 };
 
 /** A PR header with its lines, as the purchasing queue renders it. */
@@ -218,6 +222,12 @@ export type PurchaseRequisitionDto = {
   requestedAt: Date;
   requestReason: PurchaseRequisitionReason;
   status: PurchaseRequisitionStatus;
+  /** Latest time this PR returned to open after a balance cancellation. */
+  reopenedAt: Date | null;
+  /** False while a draft or active PO still needs a decision. */
+  canCancel: boolean;
+  /** Why cancellation is blocked, or null when it is allowed. */
+  cancelBlockedReason: string | null;
   lines: PurchaseRequisitionLineDto[];
 };
 
@@ -230,11 +240,26 @@ export type PurchaseRequisitionSummaryDto = {
   status: PurchaseRequisitionStatus;
 };
 
+/** An agreed supplier cancellation request that Accounting must act on. */
+export type PurchaseOrderSdrCancelRequestDto = {
+  supplierDiscrepancyId: number;
+  purchaseOrderLineId: number;
+  itemCode: string;
+  itemName: string;
+  affectedQty: string;
+  committedQty: string;
+  problem: string;
+  commitmentStatus: string;
+  expectedDeliveryDate: Date;
+};
+
 /** Everything the Accounting review detail needs for one PO. */
 export type PurchaseOrderReviewContextDto = {
   order: PurchaseOrderDetailDto;
   supplier: SupplierDto | null;
   sourcePurchaseRequisition: PurchaseRequisitionSummaryDto | null;
+  /** Agreed SDR cancel commitments covering this PO's lines. */
+  cancelRequests: PurchaseOrderSdrCancelRequestDto[];
   /** Null for version 1, or when a snapshot cannot be read. */
   versionDiff: PurchaseOrderSnapshotDiff | null;
   /** True when the current version snapshot is missing or malformed. */
