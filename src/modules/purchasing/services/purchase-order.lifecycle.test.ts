@@ -38,6 +38,7 @@ import {
 } from "./purchase-order.review.service";
 import { updatePurchaseOrderService } from "./purchase-order.update.service";
 import { listOpenPurchaseRequisitionsService } from "./purchase-requisition.lists.service";
+import { createSupplierQuoteService } from "./supplier-quote.service";
 
 describeWithDatabase("purchase order lifecycle", () => {
   let people: Record<AppRole, AppUser>;
@@ -251,6 +252,145 @@ describeWithDatabase("purchase order lifecycle", () => {
         expect.objectContaining({ action, entityType: expect.any(String) }),
       );
     }
+  });
+
+  it("runs a quote through PO creation, return, a second quote, approval, and placement", async () => {
+    const source = await setupShortagePr();
+    const [secondSupplier] = await db
+      .insert(suppliers)
+      .values({ supplierName: "Cebu Parts Depot" })
+      .returning();
+
+    const quoteA = await createSupplierQuoteService(
+      people.purchasing_staff,
+      {
+        purchaseRequisitionId: source.purchaseRequisitionId,
+        supplierId: source.supplierId,
+        deliveryTerms: "Quote A terms",
+        deliveryFee: "100.00",
+        leadTimeDays: 4,
+        expectedDeliveryDate: new Date("2026-12-20"),
+        availabilityNote: null,
+        lines: [
+          {
+            purchaseRequisitionLineId: source.purchaseRequisitionLineId,
+            quotedQty: "6",
+            unitPrice: "1500",
+          },
+        ],
+      },
+    );
+    const quoteB = await createSupplierQuoteService(
+      people.purchasing_staff,
+      {
+        purchaseRequisitionId: source.purchaseRequisitionId,
+        supplierId: secondSupplier.supplierId,
+        deliveryTerms: "Quote B terms",
+        deliveryFee: "150.00",
+        leadTimeDays: 2,
+        expectedDeliveryDate: new Date("2026-12-18"),
+        availabilityNote: null,
+        lines: [
+          {
+            purchaseRequisitionLineId: source.purchaseRequisitionLineId,
+            quotedQty: "10",
+            unitPrice: "1600",
+          },
+        ],
+      },
+    );
+
+    const { purchaseOrderId } = await createPurchaseOrderService(
+      people.purchasing_staff,
+      {
+        purchaseRequisitionId: source.purchaseRequisitionId,
+        supplierId: source.supplierId,
+        sourceQuoteId: quoteA.quoteId,
+        deliveryTerms: "PO A terms",
+        deliveryFee: "100.00",
+        lines: [
+          {
+            purchaseRequisitionLineId: source.purchaseRequisitionLineId,
+            orderedQty: "6",
+            unitPrice: "1500",
+          },
+        ],
+      },
+    );
+
+    await returnPurchaseOrderService(people.accounting_associate, {
+      purchaseOrderId,
+      reason: "Use the other supplier.",
+    });
+
+    const revision = await updatePurchaseOrderService(
+      people.purchasing_staff,
+      {
+        purchaseOrderId,
+        supplierId: secondSupplier.supplierId,
+        sourceQuoteId: quoteB.quoteId,
+        deliveryTerms: "PO B terms",
+        deliveryFee: "150.00",
+        lines: [
+          {
+            purchaseRequisitionLineId: source.purchaseRequisitionLineId,
+            orderedQty: "10",
+            unitPrice: "1600",
+          },
+        ],
+      },
+    );
+    expect(revision.versionNo).toBe(2);
+
+    await approvePurchaseOrderService(people.accounting_associate, {
+      purchaseOrderId,
+      reason: "Budget approved for the second quote.",
+    });
+    const placed = await placePurchaseOrderService(
+      people.purchasing_staff,
+      { purchaseOrderId },
+    );
+    expect(placed).toEqual({ purchaseOrderId, status: "placed" });
+
+    const revisions = await db
+      .select()
+      .from(purchaseOrderRevisions)
+      .where(eq(purchaseOrderRevisions.purchaseOrderId, purchaseOrderId))
+      .orderBy(asc(purchaseOrderRevisions.versionNo));
+
+    expect(revisions[0].sourceQuoteId).toBe(quoteA.quoteId);
+    expect(JSON.parse(revisions[0].snapshot).sourceQuote).toMatchObject({
+      quoteId: quoteA.quoteId,
+      versionNo: 1,
+      deliveryTerms: "Quote A terms",
+    });
+    expect(revisions[1].sourceQuoteId).toBe(quoteB.quoteId);
+    expect(JSON.parse(revisions[1].snapshot).sourceQuote).toMatchObject({
+      quoteId: quoteB.quoteId,
+      versionNo: 1,
+      deliveryTerms: "Quote B terms",
+    });
+
+    const [finalOrder] = await db
+      .select()
+      .from(purchaseOrders)
+      .where(eq(purchaseOrders.purchaseOrderId, purchaseOrderId));
+    expect(finalOrder).toMatchObject({
+      status: "placed",
+      supplierId: secondSupplier.supplierId,
+      deliveryFee: "150.00",
+    });
+
+    const [covered] = await db
+      .select({ status: purchaseRequisitions.status })
+      .from(purchaseRequisitions)
+      .where(
+        eq(
+          purchaseRequisitions.purchaseRequisitionId,
+          source.purchaseRequisitionId,
+        ),
+      );
+    expect(covered.status).toBe("covered");
   });
 
   it("cancels a partially received PO balance and reopens the source PR (scenario 7)", async () => {

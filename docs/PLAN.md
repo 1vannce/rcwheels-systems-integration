@@ -39,7 +39,7 @@ The client's main problems are incorrect data entry, lost requests and documents
 - Stock balances, reservations, movements, approved adjustments, and item costs and values
 - Manual stock deductions supported by sales records
 - Item reorder points and in-system low-stock alerts
-- Purchase Requisitions (PRs), Purchase Orders (POs), revisions, and supplier records
+- Purchase Requisitions (PRs), Purchase Orders (POs), revisions, supplier records, and supplier quotes
 - Supplier receiving, including partial acceptance, Supplier Discrepancy Reports (SDRs), follow-up deliveries, and cancellations
 - Internal dispatch, Acknowledgement Receipts (ARs), Requester Discrepancy Reports (RDRs), returns, and replacements
 - In-system notifications, document attachments, audit history, and individual role-based accounts
@@ -71,6 +71,8 @@ These choices are final for the prototype. They are based on the project documen
 | 9 | Prototype data | Fictional seed data only | The client approved the case study and testing "with limits", and those limits are not defined |
 | 10 | Integration scope | Four internal modules only, with no third-party integration | The proposal's scope |
 | 11 | Header status while a partial remainder waits for its next AR | Out for Delivery while any quantity is in transit; Approved once nothing is in transit and the remainder waits for the next AR (proposed, for team review) | A partly dispatched request stays Out for Delivery so the Custodian can prepare the remainder from it; after the requester accepts, nothing is in transit, so it returns to the Inventory queue as Approved (connector F) |
+| 12 | Supplier quotes | Purchasing Staff record append-only supplier quotes on an open PR. Selecting a quote creates the PO draft; the quote and delivery fee are frozen in the PO version snapshot. Quotes never reserve quantity or authorize a purchase. | Client interview: Purchasing chooses suppliers; Accounting approves |
+| 13 | Delivery fee | One quoted peso amount per quote and PO, included in every total, default 0. It is not allocated to stock cost. | The client gave no delivery-fee rules; one quoted amount is the smallest honest model |
 
 ## 4. Technical approach
 
@@ -203,7 +205,7 @@ Start with the 28 tables in the proposal's database diagram (section 7.7). The p
 | --- | --- |
 | Identity and requests | `users`, `roles`, `requisitions`, `requisition_lines`, `requisition_status_history` |
 | Inventory | `items`, `stock_balances`, `stock_reservations`, `stock_movements`, `stock_adjustments` |
-| Purchasing | `suppliers`, `purchase_requisitions`, `purchase_requisition_lines`, `purchase_orders`, `purchase_order_lines` |
+| Purchasing | `suppliers`, `supplier_quotes`, `supplier_quote_lines`, `purchase_requisitions`, `purchase_requisition_lines`, `purchase_orders`, `purchase_order_lines` |
 | Supplier receiving | `supplier_receipts`, `supplier_receipt_lines`, `supplier_discrepancies`, `supplier_commitments` |
 | Internal delivery and returns | `dispatches`, `dispatch_lines`, `acknowledgement_receipts`, `internal_discrepancies`, `returns`, `return_lines` |
 | Shared records | `notifications`, `document_attachments`, `audit_log` |
@@ -213,6 +215,8 @@ Start with the 28 tables in the proposal's database diagram (section 7.7). The p
 - `purchase_order_revisions`, because approved PO versions and earlier commitments must be kept
 - `users.approver_id`, because requests must route to an assigned approver
 - `items.reorder_point`, plus the average cost from decision 4
+- `supplier_quotes` and `supplier_quote_lines`, because Purchasing compares offers before selecting one
+- `delivery_fee` on `supplier_quotes` and `purchase_orders`, plus `purchase_order_revisions.source_quote_id`, to keep the quoted delivery cost and the selected quote traceable
 - `stock_balances.is_incomplete`, for the incomplete-balance warning
 
 Sales deductions do not need a new table. They are `stock_movements` rows with a unique source reference.
@@ -283,7 +287,7 @@ The order delivers the in-stock path first, then the shortage path. Inventory co
 | **2. Inventory core** | Items, balances, the stock events table as domain functions, adjustments, sales deductions, incomplete-balance flag | Unit tests pass for every stock event, including duplicate and simultaneous posting | L |
 | **3. Requisition and issue** | RF, validation, stock check, urgency, approval, rejection and resubmission, connector A, reservations, partial issue, AR preparation, dispatch | An approved in-stock request reaches dispatch, with stock deducted once | L |
 | **4. Internal delivery** | Connector C, inspection, signed AR, partial acceptance, RDR, returns, inspection results, replacement or cancellation, connector F, Fulfilled | Scenarios 1 to 3 in section 9 pass | M |
-| **5. Purchasing** | Connector B, shortfall calculation, suppliers, PO creation, Accounting review, revision loop, placing orders, connector E | A shortage produces one approved PO and no duplicate demand | L |
+| **5. Purchasing** | Connector B, shortfall calculation, suppliers, supplier quotes and comparison, delivery fee, PO creation from a selected quote, Accounting review with quote context, revision loop, placing orders, connector E | A shortage produces one approved PO from a selected quote and no duplicate demand | L |
 | **6. Supplier receiving** | Inspection against PO balances, partial acceptance, single posting, connector D, SDR, follow-up deliveries, cancellation, connector G | Scenarios 4 to 7 pass | L |
 | **7. Visibility** | Reorder alerts, dashboard, and a timeline showing every linked record for one requisition | Scenario 9 passes, and one request can be traced end to end | M |
 | **8. Finish** | Full scenario run, opening balance setup, bug fixes, demo script, user guide | All section 9 scenarios pass on the deployed site | M |
@@ -295,7 +299,7 @@ The order delivers the in-stock path first, then the shortage path. Inventory co
 | Shared | Login, role-based dashboard, notifications, request timeline |
 | Requisition | New RF, my requests, approval queue |
 | Inventory | Item list, stock detail and movements, issue queue, AR preparation, dispatch, adjustments, sales deductions, low-stock review |
-| Purchasing | Supplier list, PR queue, PO editor, Accounting review, open PO follow-up |
+| Purchasing | Supplier list, PR queue, PR quote workspace, PO editor, Accounting review, open PO follow-up |
 | Delivery | Receiving queue, receipt inspection, SDR, internal delivery queue, acceptance and AR signing, RDR, return inspection |
 
 ## 9. Testing

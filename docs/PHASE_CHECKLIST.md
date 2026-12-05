@@ -63,10 +63,19 @@ Issues:
 - [x] Implement the Accounting review detail and required budget reason
 - [x] Implement Accounting open PO follow-up
 - [x] Implement Accounting-authorized PO balance cancellation and connector G
+- [x] Implement supplier quote recording, comparison, and delivery fees
+- [x] Implement PO pre-fill from a selected quote and source-quote persistence
+- [x] Implement Accounting’s source-quote and competing-offer comparison
 
 Phase 5 implementation is complete: supplier create/edit and computed evaluation
-metrics live at `/purchasing/suppliers`. The accounting and Connector G DB-backed
-tests pass against local PostgreSQL 18; deployed QA is still pending.
+metrics live at `/purchasing/suppliers`; supplier quotes and the comparison
+workspace live at `/purchasing/requisitions/[purchaseRequisitionId]`; the PO
+editor pre-fills from a quote and freezes the source quote in the version
+snapshot; and Accounting sees the source quote plus latest offers in the PO
+review. The accounting and Connector G DB-backed tests pass against local
+PostgreSQL 18; deployed QA is still pending. The corrected delivery-fee
+migration `0008_magical_maginty.sql` must still be applied to the hosted
+database.
 
 ## Phase 6 - Supplier receiving
 
@@ -97,6 +106,7 @@ tests pass against local PostgreSQL 18; deployed QA is still pending.
 
 ## Tracking notes
 
+- Progress updated 2026-12-06 (Phase 5 supplier quotes): Purchasing records append-only supplier quotes with one delivery fee, compares the latest offer per supplier on the PR workspace, and opens the PO editor pre-filled from a quote. A PO version stores `source_quote_id` and freezes the quote and fee in its snapshot; Accounting sees the source quote plus the latest offers, with per-line deltas, on the PO review. The full purchasing DB suite is 212 passed against an isolated local PostgreSQL 18 database; lint and build pass. The corrected delivery-fee migration `0008_magical_maginty.sql` has not been applied to the hosted database, and the PR workspace and review comparison have not been clicked through in an authenticated browser.
 - Progress updated 2026-11-11: foundation implementation and inventory-core implementation are present on `main`; phase exit criteria still need verification.
 - Progress updated 2026-11-13: #7, #8, #9, #32, #33, and #34 are closed. The Phase 3 exit path (approve, reserve, prepare AR, dispatch, stock deducted once, second dispatch refused) passes in `requisition.service.test.ts` against a local PostgreSQL 18 test database. Partial issue now lets the reserved remainder be prepared and dispatched later. Connector A and dispatch stay open until #30 is compared with the merged code.
 - Progress updated 2026-11-18 (Phase 5, branch `feat/purchasing-shortage-pr`): the Custodian can mark a fully out-of-stock request as Awaiting Stock, raise a shortage PR for the uncovered quantity, and Purchasing Staff have a PR queue at `/purchasing/requisitions`. Allocated outstanding PO quantity and open PRs are subtracted so the same demand is not requested twice. Still open: supplier management, PO creation and Accounting review, reorder PRs, and marking a PR covered when its PO is created.
