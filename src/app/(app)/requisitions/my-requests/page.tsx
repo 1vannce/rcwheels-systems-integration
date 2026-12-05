@@ -20,7 +20,7 @@ export default async function MyRequestsPage() {
         title="My requests"
         description="Requisition forms you submitted, with their current status and stock allocation."
         actions={
-          <Button render={<Link href="/requisitions/new" />}>
+          <Button nativeButton={false} render={<Link href="/requisitions/new" />}>
             <FilePlusIcon aria-hidden="true" />
             New requisition
           </Button>

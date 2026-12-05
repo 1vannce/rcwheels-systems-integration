@@ -415,7 +415,9 @@ export function RequisitionForm({
       {/* ── Form Actions ── */}
       {result?.ok ? (
         <div className="flex flex-wrap items-center gap-3 pt-2">
-          <Button render={<Link href="/requisitions/my-requests" />}>View my requests</Button>
+          <Button nativeButton={false} render={<Link href="/requisitions/my-requests" />}>
+            View my requests
+          </Button>
           <Button
             type="button"
             variant="outline"
@@ -429,6 +431,7 @@ export function RequisitionForm({
         <div className="flex items-center gap-3 pt-2">
           <SubmitButton>{submitLabel}</SubmitButton>
           <Button
+            nativeButton={false}
             type="button"
             variant="outline"
             render={<Link href="/requisitions/my-requests" />}

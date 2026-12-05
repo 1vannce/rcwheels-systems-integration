@@ -13,7 +13,30 @@ if (!connectionString) {
 }
 
 // prepare: false is required by the Supabase pooler in transaction mode.
-const client = postgres(connectionString, { prepare: false });
+// The timeout options stop a long-lived dev server from reusing a connection
+// the pooler has already dropped: without them the query waits until
+// statement_timeout and the page never finishes loading.
+const clientOptions = {
+  prepare: false,
+  connect_timeout: 10,
+  idle_timeout: 20,
+  max_lifetime: 60 * 5,
+  // Supavisor's transaction pooler can stall when several queries are
+  // pipelined onto one connection; keep one query in flight per connection.
+  max_pipeline: 1,
+} as const;
+
+const globalForDb = globalThis as unknown as {
+  pgClient?: ReturnType<typeof postgres>;
+};
+
+// Dev HMR re-evaluates this module. Reuse one client per process so editing a
+// file does not leak a fresh connection pool on every reload.
+const client = globalForDb.pgClient ?? postgres(connectionString, clientOptions);
+
+if (process.env.NODE_ENV !== "production") {
+  globalForDb.pgClient = client;
+}
 
 export const db = drizzle({ client, schema });
 

@@ -225,6 +225,7 @@ export function AllRequisitions({ requisitions, mode = "all" }: AllRequisitionsP
                     {/* Action */}
                     <td className="p-3 align-top text-right whitespace-nowrap">
                       <Button
+                        nativeButton={false}
                         size="sm"
                         variant="outline"
                         render={<Link href={`/requisitions/${req.requisitionId}`} />}

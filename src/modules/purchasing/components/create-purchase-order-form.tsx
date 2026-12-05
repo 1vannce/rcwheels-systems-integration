@@ -286,6 +286,7 @@ export function CreatePurchaseOrderForm({
       <div className="flex items-center gap-3">
         <SubmitButton>Create purchase order</SubmitButton>
         <Button
+          nativeButton={false}
           type="button"
           variant="outline"
           render={<Link href="/purchasing/requisitions" />}
