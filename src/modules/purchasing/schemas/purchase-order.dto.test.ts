@@ -46,6 +46,58 @@ it("turns blank delivery terms into null", () => {
   expect(result.data?.deliveryTerms).toBeNull();
 });
 
+it("defaults the delivery fee to zero and accepts a zero fee", () => {
+  const missing = CreatePurchaseOrderDto.safeParse({
+    purchaseRequisitionId: "4",
+    supplierId: "2",
+    lines: [
+      {
+        purchaseRequisitionLineId: "10",
+        orderedQty: "1",
+        unitPrice: "10",
+      },
+    ],
+  });
+
+  expect(missing.success).toBe(true);
+  expect(missing.data?.deliveryFee).toBe("0.00");
+
+  const free = CreatePurchaseOrderDto.safeParse({
+    purchaseRequisitionId: "4",
+    supplierId: "2",
+    deliveryFee: "0",
+    lines: [
+      {
+        purchaseRequisitionLineId: "10",
+        orderedQty: "1",
+        unitPrice: "10",
+      },
+    ],
+  });
+
+  expect(free.success).toBe(true);
+  expect(free.data?.deliveryFee).toBe("0");
+});
+
+it("refuses a negative or over-precise delivery fee", () => {
+  for (const deliveryFee of ["-1", "10.001", "not-a-fee"]) {
+    const result = CreatePurchaseOrderDto.safeParse({
+      purchaseRequisitionId: "4",
+      supplierId: "2",
+      deliveryFee,
+      lines: [
+        {
+          purchaseRequisitionLineId: "10",
+          orderedQty: "1",
+          unitPrice: "10",
+        },
+      ],
+    });
+
+    expect(result.success).toBe(false);
+  }
+});
+
 it("refuses zero or negative quantities", () => {
   for (const orderedQty of ["0", "-1"]) {
     const result = CreatePurchaseOrderDto.safeParse({

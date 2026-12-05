@@ -27,6 +27,7 @@ export async function updatePurchaseOrderAction(
       purchaseOrderId,
       supplierId: textField(formData, "supplierId"),
       deliveryTerms: deliveryTerms || undefined,
+      deliveryFee: textField(formData, "deliveryFee"),
       lines: readLines(formData),
     });
 

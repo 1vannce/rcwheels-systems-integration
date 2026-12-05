@@ -40,6 +40,7 @@ const purchaseOrderColumns = {
   status: purchaseOrders.status,
   currentVersion: purchaseOrders.currentVersion,
   deliveryTerms: purchaseOrders.deliveryTerms,
+  deliveryFee: purchaseOrders.deliveryFee,
   supplierConfirmedAt: purchaseOrders.supplierConfirmedAt,
   cancelledBy: purchaseOrders.cancelledBy,
   cancelledByName: canceller.fullName,
@@ -268,12 +269,16 @@ export async function insertPurchaseOrder(
     supplierId: number;
     preparedBy: number;
     deliveryTerms: string | null;
+    deliveryFee?: string;
   },
 ): Promise<number> {
   const [row] = await tx
     .insert(purchaseOrders)
     .values({
-      ...input,
+      supplierId: input.supplierId,
+      preparedBy: input.preparedBy,
+      deliveryTerms: input.deliveryTerms,
+      deliveryFee: input.deliveryFee ?? "0.00",
       status: "pending_approval",
       currentVersion: 1,
     })
@@ -347,6 +352,7 @@ export async function resetPurchaseOrderForReview(
   input: {
     supplierId: number;
     deliveryTerms: string | null;
+    deliveryFee: string;
     newVersion: number;
   },
 ): Promise<void> {
@@ -355,6 +361,7 @@ export async function resetPurchaseOrderForReview(
     .set({
       supplierId: input.supplierId,
       deliveryTerms: input.deliveryTerms,
+      deliveryFee: input.deliveryFee,
       status: "pending_approval",
       currentVersion: input.newVersion,
       approvedBy: null,

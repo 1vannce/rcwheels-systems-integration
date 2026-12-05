@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   groupLatestQuotes,
   linePriceDeltaCents,
+  quoteGrandTotalCents,
   quoteTotalCents,
 } from "./supplier-quote.util";
 
@@ -21,6 +22,13 @@ describe("supplier quote helpers", () => {
     expect(() =>
       quoteTotalCents([{ quotedQty: "not-a-number", unitPrice: "10" }]),
     ).toThrow();
+  });
+
+  it("adds the delivery fee to the goods total", () => {
+    const lines = [{ quotedQty: "2", unitPrice: "1500.00" }];
+
+    expect(quoteGrandTotalCents(lines, "150.00")).toBe(315000);
+    expect(quoteGrandTotalCents(lines, "0.00")).toBe(300000);
   });
 
   it("reports the ordered price against the quoted price", () => {

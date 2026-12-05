@@ -9,6 +9,7 @@ const validCreate = {
   purchaseRequisitionId: "4",
   supplierId: "2",
   deliveryTerms: "  Delivered within 5 days  ",
+  deliveryFee: "150.00",
   leadTimeDays: "5",
   expectedDeliveryDate: "2026-12-20",
   availabilityNote: "",
@@ -29,6 +30,7 @@ describe("supplier quote DTO schemas", () => {
       purchaseRequisitionId: 4,
       supplierId: 2,
       deliveryTerms: "Delivered within 5 days",
+      deliveryFee: "150.00",
       leadTimeDays: 5,
       expectedDeliveryDate: new Date("2026-12-20"),
       availabilityNote: null,
@@ -46,11 +48,13 @@ describe("supplier quote DTO schemas", () => {
     const parsed = CreateSupplierQuoteDto.parse({
       ...validCreate,
       deliveryTerms: "",
+      deliveryFee: "",
       leadTimeDays: "",
       expectedDeliveryDate: "",
     });
 
     expect(parsed.deliveryTerms).toBeNull();
+    expect(parsed.deliveryFee).toBe("0.00");
     expect(parsed.leadTimeDays).toBeNull();
     expect(parsed.expectedDeliveryDate).toBeNull();
 
@@ -148,6 +152,15 @@ describe("supplier quote DTO schemas", () => {
         ],
       }).success,
     ).toBe(false);
+  });
+
+  it("rejects a negative or over-precise delivery fee", () => {
+    for (const deliveryFee of ["-1", "10.001", "not-a-fee"]) {
+      expect(
+        CreateSupplierQuoteDto.safeParse({ ...validCreate, deliveryFee })
+          .success,
+      ).toBe(false);
+    }
   });
 
   it("rejects a negative or fractional lead time", () => {

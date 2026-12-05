@@ -17,6 +17,14 @@ export function quoteTotalCents(
   );
 }
 
+/** Goods plus the quoted delivery fee, in cents. */
+export function quoteGrandTotalCents(
+  lines: readonly Pick<SupplierQuoteLineDto, "quotedQty" | "unitPrice">[],
+  deliveryFee: string,
+): number {
+  return quoteTotalCents(lines) + moneyToCents(deliveryFee);
+}
+
 /**
  * How much the ordered price differs from the quoted price, in cents.
  * Positive means the PO is more expensive than the quote.

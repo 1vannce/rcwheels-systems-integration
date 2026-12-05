@@ -32,6 +32,7 @@ export async function createPurchaseOrderAction(
       purchaseRequisitionId,
       supplierId: textField(formData, "supplierId"),
       deliveryTerms: deliveryTerms || undefined,
+      deliveryFee: textField(formData, "deliveryFee"),
       lines: readLines(formData),
     });
 

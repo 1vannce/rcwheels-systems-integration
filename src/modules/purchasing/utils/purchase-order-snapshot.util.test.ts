@@ -40,6 +40,7 @@ it("stores the supplier, terms, and lines", () => {
   expect(snapshot).toEqual({
     supplier,
     deliveryTerms: null,
+    deliveryFee: "0.00",
     lines: [
       {
         purchaseRequisitionLineId: 10,
@@ -52,6 +53,29 @@ it("stores the supplier, terms, and lines", () => {
       },
     ],
   });
+});
+
+it("stores the delivery fee when provided", () => {
+  const snapshot = buildPurchaseOrderSnapshot({
+    supplier,
+    deliveryTerms: null,
+    deliveryFee: "250.00",
+    lines: [line(10)],
+  });
+
+  expect(snapshot.deliveryFee).toBe("250.00");
+});
+
+it("reads snapshots written before delivery fees as zero", () => {
+  const parsed = tryParsePurchaseOrderSnapshot(
+    JSON.stringify({
+      supplier,
+      deliveryTerms: null,
+      lines: [line(10)],
+    }),
+  );
+
+  expect(parsed?.deliveryFee).toBe("0.00");
 });
 
 it("sorts lines by purchase request line for a deterministic snapshot", () => {

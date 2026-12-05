@@ -30,6 +30,7 @@ import type {
 import {
   formatCents,
   lineTotalCents,
+  moneyToCents,
   quantityToThousandths,
 } from "../utils/money.util";
 
@@ -178,6 +179,10 @@ export async function listSupplierEvaluationsService(
       metrics.cancelledOrderCount += 1;
     }
     metrics.lastOrderedAt = maxDate(metrics.lastOrderedAt, order.orderedAt);
+
+    if (COMMITTED_PO_STATUSES.has(order.status)) {
+      metrics.committedCents += moneyToCents(order.deliveryFee);
+    }
   }
 
   for (const line of orderLineRows) {

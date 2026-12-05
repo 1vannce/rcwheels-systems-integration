@@ -36,6 +36,7 @@ function snapshot(
   return {
     supplier,
     deliveryTerms: null,
+    deliveryFee: "0.00",
     lines: [line(10)],
     ...overrides,
   };
@@ -48,6 +49,7 @@ it("reports no changes for identical versions", () => {
   expect(diff.lineChanges).toEqual([]);
   expect(diff.supplierChanged).toBe(false);
   expect(diff.deliveryTermsChanged).toBe(false);
+  expect(diff.deliveryFeeChanged).toBe(false);
 });
 
 it("reports a supplier change", () => {
@@ -86,6 +88,18 @@ it("reports a delivery-terms change", () => {
   expect(diff.deliveryTermsChanged).toBe(true);
   expect(diff.previousDeliveryTerms).toBeNull();
   expect(diff.deliveryTerms).toBe("Deliver to Bay 2");
+});
+
+it("reports a delivery-fee change", () => {
+  const diff = diffPurchaseOrderSnapshots(
+    snapshot({ deliveryFee: "0.00" }),
+    snapshot({ deliveryFee: "250.00" }),
+  );
+
+  expect(diff.hasChanges).toBe(true);
+  expect(diff.deliveryFeeChanged).toBe(true);
+  expect(diff.previousDeliveryFee).toBe("0.00");
+  expect(diff.deliveryFee).toBe("250.00");
 });
 
 it("reports a quantity change", () => {
