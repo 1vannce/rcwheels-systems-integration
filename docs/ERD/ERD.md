@@ -2,7 +2,7 @@
 
 Source: the "ERD" section of the team's FigJam board (SIA - flowchart, node `163:5887`), reconciled with [PLAN.md](PLAN.md) section 7. This file is the version to build the Drizzle schema from. Tables live in `src/db/schema/`, grouped as in the `core`, `inventory`, `requisition`, `purchasing` and `delivery` files.
 
-29 tables: the 28 from the proposal diagram, plus `purchase_order_revisions`.
+31 tables: the 28 from the proposal diagram, plus `purchase_order_revisions`, `supplier_quotes`, and `supplier_quote_lines`.
 
 ## Changes from the FigJam ERD
 
@@ -15,6 +15,8 @@ Source: the "ERD" section of the team's FigJam board (SIA - flowchart, node `163
 | 5 | New `purchase_order_revisions`; `purchase_orders.revision_reason` replaced by `current_version` | Approved PO versions and earlier commitments must be kept (rule 2). Holds the Accounting yes/no budget decision with a reason (decision 7) |
 | 6 | `acknowledgement_receipts`: `signed_by_name` replaced by `signed_by` (FK to `users`) | Mechanics have their own accounts and sign their own ARs; the system stores the signed-in user and timestamp (decisions 2 and 3) |
 | 7 | `purchase_orders`: added `cancelled_by`, `cancelled_at` and `cancellation_reason` | Accounting authorization of a PO balance cancellation. One cancellation per PO is recorded on the header; accepted quantities and earlier revisions stay intact (BR-PU-11) |
+| 8 | New `supplier_quotes` and `supplier_quote_lines`; added `delivery_fee` to `supplier_quotes` and `purchase_orders` | Purchasing records competing offers on an open PR. Quotes are append-only versions per (PR, supplier), never allocate stock, and carry one quoted delivery fee (BR-PU-15 to BR-PU-17) |
+| 9 | `purchase_order_revisions`: added `source_quote_id`; the snapshot also freezes the quote | A PO version is traceable to the exact quote it was prepared from, and a later quote revision cannot rewrite an approved version (BR-PU-17) |
 
 Left as the FigJam ERD has it, on purpose:
 
@@ -60,6 +62,13 @@ erDiagram
   REQUISITION_LINES |o--o{ PURCHASE_REQUISITION_LINES : shortage_for
   ITEMS ||--o{ PURCHASE_REQUISITION_LINES : needs
   PURCHASE_REQUISITION_LINES ||--o{ PURCHASE_ORDER_LINES : ordered_as
+
+  PURCHASE_REQUISITIONS ||--o{ SUPPLIER_QUOTES : receives
+  SUPPLIERS ||--o{ SUPPLIER_QUOTES : quotes
+  USERS ||--o{ SUPPLIER_QUOTES : recorded_by
+  SUPPLIER_QUOTES ||--|{ SUPPLIER_QUOTE_LINES : has
+  PURCHASE_REQUISITION_LINES ||--o{ SUPPLIER_QUOTE_LINES : quoted_for
+  SUPPLIER_QUOTES |o--o{ PURCHASE_ORDER_REVISIONS : source_for
 
   PURCHASE_ORDERS ||--o{ SUPPLIER_RECEIPTS : received_against
   USERS ||--o{ SUPPLIER_RECEIPTS : received_by
@@ -215,6 +224,7 @@ erDiagram
     string status
     int current_version
     string delivery_terms
+    decimal delivery_fee "default 0"
     datetime supplier_confirmed_at "optional"
     int cancelled_by FK "optional, Accounting"
     datetime cancelled_at "optional"
@@ -233,12 +243,33 @@ erDiagram
     int purchase_order_id FK "UK with version_no"
     int version_no
     int changed_by FK
+    int source_quote_id FK "optional, quote used"
     int reviewed_by FK "optional, Accounting"
     boolean budget_ok "optional"
     string review_reason
-    string snapshot "supplier, lines, quantities, prices"
+    string snapshot "supplier, terms, fee, source quote, lines, quantities, prices"
     datetime created_at
     datetime reviewed_at "optional"
+  }
+  SUPPLIER_QUOTES {
+    int quote_id PK
+    int purchase_requisition_id FK
+    int supplier_id FK
+    int version_no "UK with PR and supplier"
+    string delivery_terms "optional"
+    decimal delivery_fee "default 0"
+    int lead_time_days "optional"
+    date expected_delivery_date "optional"
+    string availability_note "optional"
+    int recorded_by FK
+    datetime recorded_at
+  }
+  SUPPLIER_QUOTE_LINES {
+    int quote_line_id PK
+    int quote_id FK
+    int purchase_requisition_line_id FK "UK with quote"
+    decimal quoted_qty
+    decimal unit_price
   }
   SUPPLIER_RECEIPTS {
     int supplier_receipt_id PK

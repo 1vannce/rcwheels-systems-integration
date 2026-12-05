@@ -17,7 +17,7 @@ Reading order that avoids confusion:
    - §7 data model and stock events
    - §8 build phases (this is your task list)
    - §9 scenarios (how the app will be demoed)
-3. [`docs/ERD/ERD.md`](ERD/ERD.md) — 29 tables and the reason for every change
+3. [`docs/ERD/ERD.md`](ERD/ERD.md) — 31 tables and the reason for every change
    from the original FigJam diagram. The `.svg` files in that folder are the
    visual versions.
 4. [`AGENTS.md`](../AGENTS.md) and [`CLAUDE.md`](../CLAUDE.md) — the layer
@@ -30,11 +30,11 @@ Reading order that avoids confusion:
 
 | Area | State | Where the code is |
 | --- | --- | --- |
-| Schema, migrations, seed | Done, all 29 tables exist in the hosted DB | `src/db/schema/*`, `drizzle/*.sql`, `src/db/seed.ts` |
+| Schema, migrations, seed | Schema and migrations defined locally; the hosted DB still needs migrations 0007 and 0008 | `src/db/schema/*`, `drizzle/*.sql`, `src/db/seed.ts` |
 | Login, roles, screens, audit, notifications, attachments | Done (Phase 1) | `src/modules/core/`, `src/app/login`, `src/app/(app)/layout.tsx` |
 | Inventory: items, stock, adjustments, sales deductions | Done (Phase 2), DB-backed tests exist | `src/modules/inventory/`, `src/app/(app)/inventory/`, `src/db/schema/inventory.ts` |
 | Requisition (RF, approval, reserve, AR, dispatch) | **Phase 3 built** — see [REQUISITION_MODULE.md](REQUISITION_MODULE.md) | `src/modules/requisition/`, screens under `src/app/(app)/requisitions/` and `.../inventory/` |
-| Purchasing | **Phase 5 built plus Connector G follow-up** — PR queue with committed/remaining demand, reopened markers and `Cancel PR`, PO editor, Accounting review with SDR cancellation context, open PO follow-up | `src/modules/purchasing/`, screens under `src/app/(app)/purchasing/` |
+| Purchasing | **Phase 5 built plus supplier quotes and Connector G follow-up** — PR queue with committed/remaining demand, reopened markers and `Cancel PR`; PR quote workspace and comparison; PO editor pre-filled from a quote with delivery fee; source quote stored on each PO version; Accounting review with quote/source context and SDR cancellation context; open PO follow-up | `src/modules/purchasing/`, screens under `src/app/(app)/purchasing/` |
 | Delivery: internal delivery (acceptance, AR signing, RDR, returns) | **Phase 4 built** | `src/modules/delivery/`, screens under `src/app/(app)/delivery/` |
 | Delivery: supplier receiving | **Receiving queue, receive screen, and SDR screen built** (Phase 6); connector D built. `/delivery/receiving` (Inventory Custodian and Delivery Operations view), `/delivery/receiving/[purchaseOrderId]` (inspect and record, Inventory Custodian only), `/delivery/sdr` (Custodian records and edits; Purchasing agrees; either role resolves) | `src/modules/delivery/`, screens under `src/app/(app)/delivery/` |
 | Dashboard, timeline, low-stock review | Dashboard exists; each request detail page shows its timeline; the `/timeline` page is a placeholder | `src/app/(app)/dashboard/page.tsx`, `src/app/(app)/[...path]/page.tsx` |
