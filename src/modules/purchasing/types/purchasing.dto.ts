@@ -331,6 +331,16 @@ export type PurchaseOrderSdrCancelRequestDto = {
   expectedDeliveryDate: Date;
 };
 
+/** Latest supplier offers and the exact quote used by the current PO version. */
+export type PurchaseOrderQuoteComparisonDto = {
+  /** Latest quote version per supplier on the source PR. */
+  quotes: SupplierQuoteDto[];
+  /** The quote version the current PO version was prepared from, if any. */
+  sourceQuote: SupplierQuoteDto | null;
+  /** Evaluation metrics for the suppliers in `quotes` and `sourceQuote`. */
+  suppliers: SupplierEvaluationDto[];
+};
+
 /** Everything the Accounting review detail needs for one PO. */
 export type PurchaseOrderReviewContextDto = {
   order: PurchaseOrderDetailDto;
@@ -342,6 +352,8 @@ export type PurchaseOrderReviewContextDto = {
   versionDiff: PurchaseOrderSnapshotDiff | null;
   /** True when the current version snapshot is missing or malformed. */
   snapshotUnavailable: boolean;
+  /** Null when the PO has no source PR. */
+  quoteComparison: PurchaseOrderQuoteComparisonDto | null;
 };
 
 /** Everything the Purchasing Staff PO form needs for one open PR. */

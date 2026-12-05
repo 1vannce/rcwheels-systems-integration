@@ -54,6 +54,7 @@ export type {
   PurchaseOrderForReceivingDto,
   PurchaseOrderFormContextDto,
   PurchaseOrderLineDto,
+  PurchaseOrderQuoteComparisonDto,
   PurchaseOrderReviewContextDto,
   PurchaseOrderRevisionDto,
   PurchaseOrderSdrCancelRequestDto,

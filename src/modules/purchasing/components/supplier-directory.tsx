@@ -7,9 +7,10 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input } from "@/components/ui/input";
-import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 
 import type { SupplierEvaluationDto } from "../types/purchasing.dto";
+import { acceptanceBadge } from "../utils/supplier-evaluation.util";
 import { EditSupplierModal } from "./edit-supplier-modal";
 
 const dateFormat = new Intl.DateTimeFormat("en-PH", {
@@ -26,22 +27,6 @@ function formatQty(value: string): string {
 
 function formatDate(value: Date | null): string {
   return value ? dateFormat.format(new Date(value)) : "—";
-}
-
-function acceptanceBadge(rate: number | null): { tone: StatusTone; label: string } {
-  if (rate === null) {
-    return { tone: "closed", label: "No deliveries yet" };
-  }
-
-  if (rate >= 95) {
-    return { tone: "done", label: `${rate}% accepted` };
-  }
-
-  if (rate >= 80) {
-    return { tone: "waiting", label: `${rate}% accepted` };
-  }
-
-  return { tone: "stopped", label: `${rate}% accepted` };
 }
 
 /**

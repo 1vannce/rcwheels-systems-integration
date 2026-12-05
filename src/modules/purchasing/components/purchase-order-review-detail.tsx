@@ -15,6 +15,7 @@ import {
 } from "../utils/money.util";
 import { CancelPurchaseOrderBalanceForm } from "./cancel-purchase-order-balance-form";
 import { PurchaseOrderReviewActions } from "./purchase-order-review-actions";
+import { SupplierQuoteReviewComparison } from "./supplier-quote-review-comparison";
 
 const dateFormat = new Intl.DateTimeFormat("en-PH", {
   dateStyle: "medium",
@@ -96,6 +97,7 @@ export function PurchaseOrderReviewDetail({
     cancelRequests,
     versionDiff,
     snapshotUnavailable,
+    quoteComparison,
   } = context;
   const goodsCents = sumCents(
     order.lines.map((line) => lineTotalCents(line.orderedQty, line.unitPrice)),
@@ -232,6 +234,13 @@ export function PurchaseOrderReviewDetail({
           </p>
         )}
       </section>
+
+      {quoteComparison && (
+        <SupplierQuoteReviewComparison
+          order={order}
+          comparison={quoteComparison}
+        />
+      )}
 
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">Lines</h2>
