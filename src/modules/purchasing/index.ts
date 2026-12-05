@@ -66,4 +66,7 @@ export type {
   PurchaseRequestLineContextDto,
   SupplierDto,
   SupplierEvaluationDto,
+  SupplierQuoteDto,
+  SupplierQuoteLineDto,
+  SupplierQuoteUsageDto,
 } from "./types/purchasing.dto";
