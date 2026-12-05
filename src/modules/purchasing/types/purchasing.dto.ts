@@ -332,6 +332,22 @@ export type PurchaseOrderFormContextDto = {
   purchaseRequisition: PurchaseRequisitionSummaryDto;
   lines: PurchaseOrderSourceLineDto[];
   suppliers: SupplierDto[];
+  /** Set when the form was opened from a supplier quote. */
+  quote: PurchaseOrderQuotePrefillDto | null;
+};
+
+/** The quote values copied into the PO form when preparing from an offer. */
+export type PurchaseOrderQuotePrefillDto = {
+  quoteId: number;
+  versionNo: number;
+  supplierId: number;
+  deliveryTerms: string | null;
+  deliveryFee: string;
+  lines: {
+    purchaseRequisitionLineId: number;
+    orderedQty: string;
+    unitPrice: string;
+  }[];
 };
 
 /** The stored PO plus the source quantities and suppliers for editing. */

@@ -45,14 +45,37 @@ export function CreatePurchaseOrderForm({
   context: PurchaseOrderFormContextDto;
 }) {
   const [result, formAction] = useActionState(createPurchaseOrderAction, null);
-  const { purchaseRequisition, lines, suppliers } = context;
-  const [quantities, setQuantities] = useState<Record<number, string>>(() =>
-    Object.fromEntries(
-      lines.map((line) => [line.purchaseRequisitionLineId, line.remainingQty]),
-    ),
-  );
-  const [unitPrices, setUnitPrices] = useState<Record<number, string>>({});
-  const [deliveryFee, setDeliveryFee] = useState("0.00");
+  const { purchaseRequisition, lines, suppliers, quote } = context;
+  const [quantities, setQuantities] = useState<Record<number, string>>(() => {
+    const next: Record<number, string> = {};
+
+    for (const line of lines) {
+      const quoted = quote?.lines.find(
+        (quoteLine) =>
+          quoteLine.purchaseRequisitionLineId ===
+          line.purchaseRequisitionLineId,
+      );
+
+      next[line.purchaseRequisitionLineId] =
+        quoted?.orderedQty ?? (quote ? "" : line.remainingQty);
+    }
+
+    return next;
+  });
+  const [unitPrices, setUnitPrices] = useState<Record<number, string>>(() => {
+    const next: Record<number, string> = {};
+
+    for (const quoteLine of quote?.lines ?? []) {
+      next[quoteLine.purchaseRequisitionLineId] = quoteLine.unitPrice;
+    }
+
+    return next;
+  });
+  const [deliveryFee, setDeliveryFee] = useState(quote?.deliveryFee ?? "0.00");
+  const quotedSupplierName = quote
+    ? suppliers.find((supplier) => supplier.supplierId === quote.supplierId)
+        ?.supplierName ?? "the selected supplier"
+    : null;
 
   const payload = lines
     .filter(
@@ -104,6 +127,13 @@ export function CreatePurchaseOrderForm({
           {dateFormat.format(purchaseRequisition.requestedAt)}. This PO will
           wait for Accounting review before it can be placed.
         </p>
+        {quote && (
+          <p className="text-sm text-muted-foreground">
+            Pre-filled from {quotedSupplierName} quote v{quote.versionNo}.
+            Quantities are capped at the remaining PR demand; adjust only if the
+            offer changed.
+          </p>
+        )}
       </div>
 
       <input
@@ -111,6 +141,9 @@ export function CreatePurchaseOrderForm({
         name="purchaseRequisitionId"
         value={purchaseRequisition.purchaseRequisitionId}
       />
+      {quote && (
+        <input type="hidden" name="sourceQuoteId" value={quote.quoteId} />
+      )}
       <input type="hidden" name="lines" value={JSON.stringify(payload)} />
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -120,7 +153,7 @@ export function CreatePurchaseOrderForm({
             id="supplierId"
             name="supplierId"
             required
-            defaultValue=""
+            defaultValue={quote ? String(quote.supplierId) : ""}
             className={selectClass}
           >
             <option value="" disabled>
@@ -141,6 +174,7 @@ export function CreatePurchaseOrderForm({
             name="deliveryTerms"
             rows={2}
             maxLength={300}
+            defaultValue={quote?.deliveryTerms ?? ""}
             className={textareaClass}
             placeholder="Lead time, delivery arrangement, or other terms"
           />
@@ -241,7 +275,9 @@ export function CreatePurchaseOrderForm({
           </span>
         </p>
         <p className="text-xs text-muted-foreground">
-          Quantities start at the remaining PR quantity and can be lowered.
+          {quote
+            ? "Quantities start at the quoted quantity, capped at the remaining PR demand."
+            : "Quantities start at the remaining PR quantity and can be lowered."}
         </p>
       </div>
 

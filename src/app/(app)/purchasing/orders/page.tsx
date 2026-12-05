@@ -26,12 +26,26 @@ export default async function PurchaseOrdersPage({
     parsedPrId !== null && Number.isInteger(parsedPrId) && parsedPrId > 0
       ? parsedPrId
       : null;
+  const rawQuoteId = Array.isArray(params.quoteId)
+    ? params.quoteId[0]
+    : params.quoteId;
+  const parsedQuoteId = rawQuoteId ? Number(rawQuoteId) : null;
+  const quoteId =
+    parsedQuoteId !== null &&
+    Number.isInteger(parsedQuoteId) &&
+    parsedQuoteId > 0
+      ? parsedQuoteId
+      : null;
 
   const [orders, context] = await Promise.all([
     listPurchaseOrdersService(user),
     purchaseRequisitionId === null
       ? Promise.resolve(null)
-      : getPurchaseOrderFormContextService(user, purchaseRequisitionId),
+      : getPurchaseOrderFormContextService(
+          user,
+          purchaseRequisitionId,
+          quoteId,
+        ),
   ]);
 
   return (
@@ -42,11 +56,14 @@ export default async function PurchaseOrdersPage({
       />
       {purchaseRequisitionId !== null &&
         (context ? (
-          <CreatePurchaseOrderForm context={context} />
+          <CreatePurchaseOrderForm
+            key={`${context.purchaseRequisition.purchaseRequisitionId}-${context.quote?.quoteId ?? "manual"}`}
+            context={context}
+          />
         ) : (
           <EmptyState
             title="This purchase request cannot be ordered"
-            description="It may no longer exist, it may not be open, or every line is already covered by a PO."
+            description="It may no longer exist, it may not be open, every line may be covered by a PO, or the selected quote is no longer available."
           />
         ))}
       <PurchaseOrderList orders={orders} />

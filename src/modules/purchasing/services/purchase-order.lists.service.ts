@@ -14,6 +14,7 @@ import {
   findPurchaseRequisitionLinesForOrder,
   findPurchaseRequisitionSummary,
 } from "../repositories/purchase-requisition.repository";
+import { findQuoteForPo } from "../repositories/supplier-quote.repository";
 import { findSuppliers } from "../repositories/supplier.repository";
 import type {
   PurchaseOrderDto,
@@ -129,30 +130,89 @@ export async function listPurchaseOrdersForDiscrepancyService(
 
 /**
  * The source PR, remaining PR lines, and supplier choices for preparing a PO.
- * Returns null when the PR is missing, closed, or not available to this role.
+ * When `quoteId` is supplied, the form opens pre-filled from that quote and
+ * returns null if the quote is missing, belongs to another PR, or has no line
+ * with remaining demand.
  */
 export async function getPurchaseOrderFormContextService(
   actor: AppUser,
   purchaseRequisitionId: number,
+  quoteId?: number | null,
 ): Promise<PurchaseOrderFormContextDto | null> {
   if (actor.role !== "purchasing_staff") {
     return null;
   }
 
-  const [summary, lines, suppliers] = await Promise.all([
+  const [summary, lines, suppliers, quote] = await Promise.all([
     findPurchaseRequisitionSummary(db, purchaseRequisitionId),
     findOpenPurchaseRequisitionLinesForOrder(db, purchaseRequisitionId),
     findSuppliers(db),
+    quoteId === undefined || quoteId === null
+      ? Promise.resolve(null)
+      : findQuoteForPo(db, quoteId),
   ]);
 
   if (!summary || summary.status !== "open") {
     return null;
   }
 
+  const openLines = lines.filter(
+    (line) => compareQuantities(line.remainingQty, "0") > 0,
+  );
+
+  if (quoteId !== undefined && quoteId !== null) {
+    if (!quote || quote.purchaseRequisitionId !== purchaseRequisitionId) {
+      return null;
+    }
+
+    const openLinesById = new Map(
+      openLines.map((line) => [line.purchaseRequisitionLineId, line]),
+    );
+    const prefillLines = quote.lines
+      .map((quoteLine) => {
+        const source = openLinesById.get(
+          quoteLine.purchaseRequisitionLineId,
+        );
+
+        if (!source) {
+          return null;
+        }
+
+        return {
+          purchaseRequisitionLineId: quoteLine.purchaseRequisitionLineId,
+          orderedQty:
+            compareQuantities(quoteLine.quotedQty, source.remainingQty) <= 0
+              ? quoteLine.quotedQty
+              : source.remainingQty,
+          unitPrice: quoteLine.unitPrice,
+        };
+      })
+      .filter((line): line is NonNullable<typeof line> => line !== null);
+
+    if (prefillLines.length === 0) {
+      return null;
+    }
+
+    return {
+      purchaseRequisition: summary,
+      lines: openLines,
+      suppliers,
+      quote: {
+        quoteId: quote.quoteId,
+        versionNo: quote.versionNo,
+        supplierId: quote.supplierId,
+        deliveryTerms: quote.deliveryTerms,
+        deliveryFee: quote.deliveryFee,
+        lines: prefillLines,
+      },
+    };
+  }
+
   return {
     purchaseRequisition: summary,
-    lines: lines.filter((line) => compareQuantities(line.remainingQty, "0") > 0),
+    lines: openLines,
     suppliers,
+    quote: null,
   };
 }
 
