@@ -30,6 +30,8 @@ const expectedTables = [
   "stock_reservations",
   "supplier_commitments",
   "supplier_discrepancies",
+  "supplier_quote_lines",
+  "supplier_quotes",
   "supplier_receipt_lines",
   "supplier_receipts",
   "suppliers",
@@ -48,7 +50,7 @@ describe("database schema", () => {
     expect(tableNames().length).toBeGreaterThan(0);
   });
 
-  it("defines all 29 tables from the ERD", () => {
+  it("defines all 31 tables in the schema", () => {
     expect(tableNames()).toEqual(expectedTables);
   });
 });
