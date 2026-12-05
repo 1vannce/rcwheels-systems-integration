@@ -221,6 +221,7 @@ export function IssueQueue({
                     {/* Action */}
                     <td className="p-3 align-top whitespace-nowrap text-right">
                       <Button
+                        nativeButton={false}
                         size="sm"
                         variant="outline"
                         render={<Link href={`/requisitions/${req.requisitionId}`} />}

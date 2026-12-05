@@ -152,6 +152,7 @@ export function PurchaseRequisitionQueue({ requests }: { requests: PurchaseRequi
                 <td className="p-3 align-top text-right whitespace-nowrap">
                   <div className="flex flex-col items-end gap-2">
                     <Button
+                      nativeButton={false}
                       size="sm"
                       variant="outline"
                       render={
@@ -163,6 +164,7 @@ export function PurchaseRequisitionQueue({ requests }: { requests: PurchaseRequi
                       Quotes
                     </Button>
                     <Button
+                      nativeButton={false}
                       size="sm"
                       variant="outline"
                       render={

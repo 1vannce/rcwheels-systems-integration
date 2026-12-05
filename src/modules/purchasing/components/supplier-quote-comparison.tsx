@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { formatQuantity } from "@/modules/inventory";
 
 import type {
@@ -12,6 +12,7 @@ import type {
   SupplierQuoteUsageDto,
 } from "../types/purchasing.dto";
 import { formatCents, moneyToCents } from "../utils/money.util";
+import { acceptanceBadge } from "../utils/supplier-evaluation.util";
 import {
   quoteGrandTotalCents,
   quoteTotalCents,
@@ -28,25 +29,6 @@ function formatDate(value: Date | null): string {
 
 function formatText(value: string | null): string {
   return value === null || value.trim().length === 0 ? "—" : value;
-}
-
-function acceptanceBadge(rate: number | null): {
-  tone: StatusTone;
-  label: string;
-} {
-  if (rate === null) {
-    return { tone: "closed", label: "No deliveries yet" };
-  }
-
-  if (rate >= 95) {
-    return { tone: "done", label: `${rate}% accepted` };
-  }
-
-  if (rate >= 80) {
-    return { tone: "waiting", label: `${rate}% accepted` };
-  }
-
-  return { tone: "stopped", label: `${rate}% accepted` };
 }
 
 /**
@@ -197,6 +179,7 @@ export function SupplierQuoteComparison({
                       {canManageQuotes && (
                         <div className="flex flex-wrap gap-2">
                           <Button
+                            nativeButton={false}
                             size="sm"
                             render={
                               <Link
@@ -207,6 +190,7 @@ export function SupplierQuoteComparison({
                             Prepare PO
                           </Button>
                           <Button
+                            nativeButton={false}
                             size="sm"
                             variant="outline"
                             render={

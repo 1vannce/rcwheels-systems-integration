@@ -479,9 +479,9 @@ function ListView({ items }: { items: RequisitionListItemDto[] }) {
                 <td className="p-3 align-middle text-right whitespace-nowrap">
                   <div className="flex items-center justify-end gap-1">
                     <Button
+                      nativeButton={false}
                       size="sm"
                       variant="outline"
-                      
                       render={<Link href={`/requisitions/${req.requisitionId}`} />}
                     >
                       <Eye aria-hidden="true" className="h-3 w-3" />

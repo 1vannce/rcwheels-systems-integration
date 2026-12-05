@@ -11,7 +11,9 @@ export default function ForbiddenPage() {
         description="Your role doesn't include it, and the attempt was recorded. If you need access, ask the system administrator to change your role."
       />
       <div>
-        <Button render={<Link href="/dashboard" />}>Go to the dashboard</Button>
+        <Button nativeButton={false} render={<Link href="/dashboard" />}>
+          Go to the dashboard
+        </Button>
       </div>
     </>
   );
