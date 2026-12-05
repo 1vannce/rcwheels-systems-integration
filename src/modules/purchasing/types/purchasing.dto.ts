@@ -46,6 +46,48 @@ export const purchaseOrderStatuses = [
 
 export type PurchaseOrderStatus = (typeof purchaseOrderStatuses)[number];
 
+/**
+ * One item on a supplier quote, joined to the PR line and item it answers.
+ * `requestedQty` is read from the PR line so the comparison can show coverage.
+ */
+export type SupplierQuoteLineDto = {
+  quoteLineId: number;
+  quoteId: number;
+  purchaseRequisitionLineId: number;
+  itemId: number;
+  itemCode: string;
+  itemName: string;
+  unit: string;
+  requestedQty: string;
+  quotedQty: string;
+  unitPrice: string;
+};
+
+/** A supplier's offer for one purchase request. Versions are append-only. */
+export type SupplierQuoteDto = {
+  quoteId: number;
+  purchaseRequisitionId: number;
+  supplierId: number;
+  supplierName: string;
+  versionNo: number;
+  deliveryTerms: string | null;
+  leadTimeDays: number | null;
+  expectedDeliveryDate: Date | null;
+  availabilityNote: string | null;
+  recordedBy: number;
+  recordedByName: string;
+  recordedAt: Date;
+  lines: SupplierQuoteLineDto[];
+};
+
+/** A PO version prepared from a quote, shown as the quote's usage. */
+export type SupplierQuoteUsageDto = {
+  quoteId: number;
+  purchaseOrderId: number;
+  versionNo: number;
+  status: PurchaseOrderStatus;
+};
+
 /** One PR line available to turn into a PO, with its active PO coverage. */
 export type PurchaseOrderSourceLineDto = {
   purchaseRequisitionLineId: number;
