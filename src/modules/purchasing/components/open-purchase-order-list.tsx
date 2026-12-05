@@ -9,7 +9,7 @@ import type {
   PurchaseOrderLineDto,
   PurchaseOrderStatus,
 } from "../types/purchasing.dto";
-import { formatCents, lineTotalCents, sumCents } from "../utils/money.util";
+import { formatCents, lineTotalCents, moneyToCents, sumCents } from "../utils/money.util";
 import { formatPoNumber } from "../utils/po-number.util";
 
 const dateFormat = new Intl.DateTimeFormat("en-PH", {
@@ -100,19 +100,19 @@ export function OpenPurchaseOrderList({
           </p>
         </div>
         <div className="rounded-lg border bg-card p-4">
-          <p className="text-xs text-muted-foreground">Committed value</p>
+          <p className="text-xs text-muted-foreground">Committed goods</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">
             {formatCents(totals.committedCents)}
           </p>
         </div>
         <div className="rounded-lg border bg-card p-4">
-          <p className="text-xs text-muted-foreground">Received value</p>
+          <p className="text-xs text-muted-foreground">Received goods</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">
             {formatCents(totals.receivedCents)}
           </p>
         </div>
         <div className="rounded-lg border bg-card p-4">
-          <p className="text-xs text-muted-foreground">Outstanding value</p>
+          <p className="text-xs text-muted-foreground">Outstanding goods</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">
             {formatCents(totals.outstandingCents)}
           </p>
@@ -218,7 +218,7 @@ export function OpenPurchaseOrderList({
                 <tfoot>
                   <tr>
                     <td className="p-3 text-right font-medium" colSpan={5}>
-                      PO totals
+                      Goods totals
                     </td>
                     <td className="p-3 text-right font-semibold tabular-nums">
                       {formatCents(committedCents)}
@@ -228,6 +228,24 @@ export function OpenPurchaseOrderList({
                     </td>
                     <td className="p-3 text-right font-semibold tabular-nums">
                       {formatCents(outstandingCents)}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="p-3 text-right font-medium" colSpan={5}>
+                      Delivery fee
+                    </td>
+                    <td className="p-3 text-right font-semibold tabular-nums" colSpan={3}>
+                      {formatCents(moneyToCents(order.deliveryFee))}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="p-3 text-right font-semibold" colSpan={5}>
+                      Order total (goods + delivery)
+                    </td>
+                    <td className="p-3 text-right font-semibold tabular-nums" colSpan={3}>
+                      {formatCents(
+                        committedCents + moneyToCents(order.deliveryFee),
+                      )}
                     </td>
                   </tr>
                 </tfoot>

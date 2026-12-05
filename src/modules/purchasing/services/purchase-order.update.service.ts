@@ -228,6 +228,7 @@ export async function updatePurchaseOrderService(
     await resetPurchaseOrderForReview(tx, dto.purchaseOrderId, {
       supplierId: supplier.supplierId,
       deliveryTerms: dto.deliveryTerms,
+      deliveryFee: dto.deliveryFee,
       newVersion: versionNo,
     });
     await insertPurchaseOrderRevision(tx, {
@@ -237,6 +238,7 @@ export async function updatePurchaseOrderService(
       snapshot: serializePurchaseOrderSnapshot({
         supplier,
         deliveryTerms: dto.deliveryTerms,
+        deliveryFee: dto.deliveryFee,
         lines: snapshotLines,
       }),
     });
@@ -255,6 +257,7 @@ export async function updatePurchaseOrderService(
         versionNo,
         purchaseRequisitionId,
         supplierId: supplier.supplierId,
+        deliveryFee: dto.deliveryFee,
         lines: linesToInsert,
       },
     });

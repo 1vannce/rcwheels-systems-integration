@@ -47,6 +47,7 @@ export function EditPurchaseOrderForm({
       order.lines.map((line) => [line.purchaseRequisitionLineId, line.unitPrice]),
     ),
   );
+  const [deliveryFee, setDeliveryFee] = useState(order.deliveryFee);
 
   const payload = order.lines
     .filter(
@@ -58,12 +59,14 @@ export function EditPurchaseOrderForm({
       unitPrice: unitPrices[line.purchaseRequisitionLineId] ?? "",
     }));
 
-  const total = order.lines.reduce((sum, line) => {
+  const goodsTotal = order.lines.reduce((sum, line) => {
     const quantity = Number(quantities[line.purchaseRequisitionLineId] ?? "0");
     const price = Number(unitPrices[line.purchaseRequisitionLineId] ?? "0");
 
     return sum + (Number.isNaN(quantity * price) ? 0 : quantity * price);
   }, 0);
+  const fee = Number(deliveryFee);
+  const total = goodsTotal + (Number.isNaN(fee) ? 0 : fee);
 
   if (suppliers.length === 0) {
     return (
@@ -122,6 +125,22 @@ export function EditPurchaseOrderForm({
             placeholder="Lead time, delivery arrangement, or other terms"
           />
         </div>
+      </div>
+
+      <div className="flex flex-col gap-1.5 sm:max-w-xs">
+        <Label htmlFor="deliveryFee">Delivery fee (₱)</Label>
+        <Input
+          id="deliveryFee"
+          name="deliveryFee"
+          value={deliveryFee}
+          onChange={(event) => setDeliveryFee(event.target.value)}
+          inputMode="decimal"
+          className="text-right"
+          placeholder="0.00"
+        />
+        <p className="text-xs text-muted-foreground">
+          Enter 0 if delivery is free.
+        </p>
       </div>
 
       <div className="overflow-x-auto rounded-lg border bg-card">

@@ -71,6 +71,7 @@ export type SupplierQuoteDto = {
   supplierName: string;
   versionNo: number;
   deliveryTerms: string | null;
+  deliveryFee: string;
   leadTimeDays: number | null;
   expectedDeliveryDate: Date | null;
   availabilityNote: string | null;
@@ -162,6 +163,7 @@ export type PurchaseOrderDto = {
   status: PurchaseOrderStatus;
   currentVersion: number;
   deliveryTerms: string | null;
+  deliveryFee: string;
   supplierConfirmedAt: Date | null;
   cancelledBy: number | null;
   cancelledByName: string | null;
@@ -190,6 +192,7 @@ export type PurchaseOrderSnapshotLine = {
 export type PurchaseOrderSnapshot = {
   supplier: SupplierDto;
   deliveryTerms: string | null;
+  deliveryFee: string;
   lines: PurchaseOrderSnapshotLine[];
 };
 
@@ -214,6 +217,9 @@ export type PurchaseOrderSnapshotDiff = {
   deliveryTermsChanged: boolean;
   previousDeliveryTerms: string | null;
   deliveryTerms: string | null;
+  deliveryFeeChanged: boolean;
+  previousDeliveryFee: string;
+  deliveryFee: string;
   lineChanges: PurchaseOrderSnapshotLineChange[];
   hasChanges: boolean;
 };

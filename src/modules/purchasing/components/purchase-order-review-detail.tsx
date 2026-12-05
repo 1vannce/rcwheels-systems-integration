@@ -97,9 +97,11 @@ export function PurchaseOrderReviewDetail({
     versionDiff,
     snapshotUnavailable,
   } = context;
-  const totalCents = sumCents(
+  const goodsCents = sumCents(
     order.lines.map((line) => lineTotalCents(line.orderedQty, line.unitPrice)),
   );
+  const deliveryFeeCents = moneyToCents(order.deliveryFee);
+  const totalCents = goodsCents + deliveryFeeCents;
   const previousVersion = order.currentVersion - 1;
   const cancellableLines = order.lines
     .filter((line) => compareQuantities(line.outstandingQty, "0") > 0)
@@ -180,6 +182,12 @@ export function PurchaseOrderReviewDetail({
         <div>
           <p className="text-xs text-muted-foreground">Delivery terms</p>
           <p className="mt-1 text-sm">{formatText(order.deliveryTerms)}</p>
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground">Delivery fee</p>
+          <p className="mt-1 font-medium tabular-nums">
+            {formatCents(deliveryFeeCents)}
+          </p>
         </div>
       </section>
 
@@ -274,7 +282,23 @@ export function PurchaseOrderReviewDetail({
             <tfoot>
               <tr>
                 <td className="p-3 text-right font-medium" colSpan={6}>
-                  Ordered total
+                  Goods total
+                </td>
+                <td className="p-3 text-right tabular-nums">
+                  {formatCents(goodsCents)}
+                </td>
+              </tr>
+              <tr>
+                <td className="p-3 text-right font-medium" colSpan={6}>
+                  Delivery fee
+                </td>
+                <td className="p-3 text-right tabular-nums">
+                  {formatCents(deliveryFeeCents)}
+                </td>
+              </tr>
+              <tr>
+                <td className="p-3 text-right font-semibold" colSpan={6}>
+                  Order total
                 </td>
                 <td className="p-3 text-right font-semibold tabular-nums">
                   {formatCents(totalCents)}
@@ -306,12 +330,14 @@ export function PurchaseOrderReviewDetail({
           </p>
         ) : !versionDiff.hasChanges ? (
           <p className="text-sm text-muted-foreground">
-            No changes to the supplier, delivery terms, quantities, or prices.
+            No changes to the supplier, delivery terms, delivery fee,
+            quantities, or prices.
           </p>
         ) : (
           <div className="flex flex-col gap-3">
             {(versionDiff.supplierChanged ||
-              versionDiff.deliveryTermsChanged) && (
+              versionDiff.deliveryTermsChanged ||
+              versionDiff.deliveryFeeChanged) && (
               <ul className="list-disc space-y-1 pl-5 text-sm">
                 {versionDiff.supplierChanged && (
                   <li>
@@ -334,6 +360,18 @@ export function PurchaseOrderReviewDetail({
                     →{" "}
                     <span className="font-medium">
                       {formatText(versionDiff.deliveryTerms)}
+                    </span>
+                  </li>
+                )}
+                {versionDiff.deliveryFeeChanged && (
+                  <li>
+                    Delivery fee:{" "}
+                    <span className="font-medium">
+                      {formatMoney(versionDiff.previousDeliveryFee)}
+                    </span>{" "}
+                    →{" "}
+                    <span className="font-medium">
+                      {formatMoney(versionDiff.deliveryFee)}
                     </span>
                   </li>
                 )}

@@ -144,6 +144,7 @@ describeWithDatabase("purchase order update service", () => {
       purchaseOrderId: source.purchaseOrderId,
       supplierId: source.supplierId,
       deliveryTerms: "Deliver to Bay 2",
+      deliveryFee: "250.00",
       lines: [
         {
           purchaseRequisitionLineId: source.purchaseRequisitionLineId,
@@ -183,6 +184,7 @@ describeWithDatabase("purchase order update service", () => {
       currentVersion: 2,
       supplierId: source.supplierId,
       deliveryTerms: "Deliver to Bay 2",
+      deliveryFee: "250.00",
       approvedBy: null,
       approvedAt: null,
     });
@@ -194,6 +196,7 @@ describeWithDatabase("purchase order update service", () => {
       reviewReason: "Price is too high.",
     });
     expect(revisions[1]).toMatchObject({ versionNo: 2, budgetOk: null });
+    expect(JSON.parse(revisions[1].snapshot).deliveryFee).toBe("250.00");
 
     const alerts = await db.select().from(notifications);
     expect(alerts).toContainEqual(

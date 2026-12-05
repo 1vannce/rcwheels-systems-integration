@@ -24,6 +24,25 @@ const unitPrice = z
     message: "Enter a unit price above zero.",
   });
 
+/** numeric(12, 2), zero or above. Free delivery is valid. */
+const deliveryFee = z
+  .preprocess(
+    (value) =>
+      value === null ||
+      (typeof value === "string" && value.trim() === "")
+        ? undefined
+        : value,
+    z
+      .string()
+      .trim()
+      .regex(
+        /^\d{1,10}(\.\d{1,2})?$/,
+        "Enter a delivery fee with up to 2 decimal places.",
+      )
+      .optional(),
+  )
+  .transform((value) => value ?? "0.00");
+
 function optionalText(maxLength: number, label: string) {
   return z
     .string()
@@ -90,6 +109,7 @@ const quoteLines = z
 
 const quoteHeader = {
   deliveryTerms: optionalText(300, "delivery terms"),
+  deliveryFee,
   leadTimeDays: optionalLeadTimeDays,
   expectedDeliveryDate: optionalExpectedDeliveryDate,
   availabilityNote: optionalText(300, "availability note"),

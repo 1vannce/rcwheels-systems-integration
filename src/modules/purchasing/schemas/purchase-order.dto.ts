@@ -24,6 +24,25 @@ const unitPrice = z
     message: "Enter a unit price above zero.",
   });
 
+/** numeric(12, 2), zero or above. Free delivery is valid. */
+const deliveryFee = z
+  .preprocess(
+    (value) =>
+      value === null ||
+      (typeof value === "string" && value.trim() === "")
+        ? undefined
+        : value,
+    z
+      .string()
+      .trim()
+      .regex(
+        /^\d{1,10}(\.\d{1,2})?$/,
+        "Enter a delivery fee with up to 2 decimal places.",
+      )
+      .optional(),
+  )
+  .transform((value) => value ?? "0.00");
+
 const line = z.object({
   purchaseRequisitionLineId: id,
   orderedQty: quantity,
@@ -39,6 +58,7 @@ export const CreatePurchaseOrderDto = z.object({
     .max(300, "Use at most 300 characters for the delivery terms.")
     .optional()
     .transform((value) => (value ? value : null)),
+  deliveryFee,
   lines: z
     .array(line)
     .min(1, "Add at least one item to the purchase order.")

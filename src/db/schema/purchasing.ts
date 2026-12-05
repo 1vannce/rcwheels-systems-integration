@@ -93,6 +93,9 @@ export const supplierQuotes = pgTable(
       .references(() => suppliers.supplierId),
     versionNo: integer("version_no").notNull().default(1),
     deliveryTerms: text("delivery_terms"),
+    deliveryFee: numeric("delivery_fee", { precision: 12, scale: 2 })
+      .notNull()
+      .default("0.00"),
     leadTimeDays: integer("lead_time_days"),
     expectedDeliveryDate: date("expected_delivery_date", { mode: "date" }),
     availabilityNote: text("availability_note"),
@@ -158,6 +161,9 @@ export const purchaseOrders = pgTable(
     status: purchaseOrderStatusEnum("status").notNull().default("pending_approval"),
     currentVersion: integer("current_version").notNull().default(1),
     deliveryTerms: text("delivery_terms"),
+    deliveryFee: numeric("delivery_fee", { precision: 12, scale: 2 })
+      .notNull()
+      .default("0.00"),
     supplierConfirmedAt: timestamp("supplier_confirmed_at", { withTimezone: true }),
     // Set once when Accounting cancels the PO's remaining balance.
     cancelledBy: integer("cancelled_by").references(() => users.userId),

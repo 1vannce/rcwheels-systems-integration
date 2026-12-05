@@ -83,6 +83,7 @@ describeWithDatabase("purchase order role boundaries", () => {
         purchaseRequisitionId: source.purchaseRequisitionId,
         supplierId: source.supplierId,
         deliveryTerms: null,
+        deliveryFee: "0.00",
         lines: [
           {
             purchaseRequisitionLineId: source.purchaseRequisitionLineId,
@@ -127,6 +128,7 @@ describeWithDatabase("purchase order role boundaries", () => {
       purchaseOrderId,
       supplierId: source.supplierId,
       deliveryTerms: null,
+      deliveryFee: "0.00",
       lines: [
         {
           purchaseRequisitionLineId: source.purchaseRequisitionLineId,
@@ -155,6 +157,7 @@ describeWithDatabase("purchase order role boundaries", () => {
           purchaseRequisitionId: 999999,
           supplierId: 999999,
           deliveryTerms: null,
+          deliveryFee: "0.00",
           lines: [
             {
               purchaseRequisitionLineId: 999999,
@@ -170,6 +173,7 @@ describeWithDatabase("purchase order role boundaries", () => {
           purchaseOrderId: 999999,
           supplierId: 999999,
           deliveryTerms: null,
+          deliveryFee: "0.00",
           lines: [
             {
               purchaseRequisitionLineId: 999999,

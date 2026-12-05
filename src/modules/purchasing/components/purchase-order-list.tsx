@@ -69,11 +69,13 @@ export function PurchaseOrderList({ orders }: { orders: PurchaseOrderDto[] }) {
             const sourcePr =
               order.lines.find((line) => line.purchaseRequisitionId !== null)
                 ?.purchaseRequisitionId ?? null;
-            const total = order.lines.reduce((sum, line) => {
+            const goodsTotal = order.lines.reduce((sum, line) => {
               const lineTotal = Number(line.orderedQty) * Number(line.unitPrice);
 
               return sum + (Number.isNaN(lineTotal) ? 0 : lineTotal);
             }, 0);
+            const fee = Number(order.deliveryFee);
+            const total = goodsTotal + (Number.isNaN(fee) ? 0 : fee);
 
             return (
               <tr key={order.purchaseOrderId} className="hover:bg-muted/50">

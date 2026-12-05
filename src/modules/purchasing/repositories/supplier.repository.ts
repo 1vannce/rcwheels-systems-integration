@@ -94,6 +94,7 @@ export async function findSupplierOrderRows(tx: Tx): Promise<
   Array<{
     supplierId: number;
     status: PurchaseOrderStatus;
+    deliveryFee: string;
     orderedAt: Date | null;
   }>
 > {
@@ -101,6 +102,7 @@ export async function findSupplierOrderRows(tx: Tx): Promise<
     .select({
       supplierId: purchaseOrders.supplierId,
       status: purchaseOrders.status,
+      deliveryFee: purchaseOrders.deliveryFee,
       orderedAt: purchaseOrders.orderedAt,
     })
     .from(purchaseOrders);

@@ -85,6 +85,7 @@ describeWithDatabase("purchase order create service", () => {
         purchaseRequisitionId: source.purchaseRequisitionId,
         supplierId: source.supplierId,
         deliveryTerms: "Deliver to Bay 2",
+        deliveryFee: "150.00",
         lines: [
           {
             purchaseRequisitionLineId: source.purchaseRequisitionLineId,
@@ -114,6 +115,7 @@ describeWithDatabase("purchase order create service", () => {
       status: "pending_approval",
       currentVersion: 1,
       deliveryTerms: "Deliver to Bay 2",
+      deliveryFee: "150.00",
     });
     expect(line).toMatchObject({
       purchaseRequisitionLineId: source.purchaseRequisitionLineId,
@@ -128,6 +130,7 @@ describeWithDatabase("purchase order create service", () => {
     expect(JSON.parse(revision.snapshot)).toMatchObject({
       supplier: { supplierId: source.supplierId, supplierName: "Sugbo Tire Trading" },
       deliveryTerms: "Deliver to Bay 2",
+      deliveryFee: "150.00",
       lines: [{ purchaseRequisitionLineId: source.purchaseRequisitionLineId, orderedQty: "6" }],
     });
 
@@ -157,6 +160,7 @@ describeWithDatabase("purchase order create service", () => {
         purchaseRequisitionId: source.purchaseRequisitionId,
         supplierId: source.supplierId,
         deliveryTerms: null,
+        deliveryFee: "0.00",
         lines: [
           {
             purchaseRequisitionLineId: source.purchaseRequisitionLineId,
@@ -176,6 +180,7 @@ describeWithDatabase("purchase order create service", () => {
         purchaseRequisitionId: source.purchaseRequisitionId,
         supplierId: source.supplierId,
         deliveryTerms: null,
+        deliveryFee: "0.00",
         lines: [
           {
             purchaseRequisitionLineId: source.purchaseRequisitionLineId,
@@ -197,6 +202,7 @@ describeWithDatabase("purchase order create service", () => {
         purchaseRequisitionId: source.purchaseRequisitionId,
         supplierId: 999999,
         deliveryTerms: null,
+        deliveryFee: "0.00",
         lines: [
           {
             purchaseRequisitionLineId: source.purchaseRequisitionLineId,
@@ -216,6 +222,7 @@ describeWithDatabase("purchase order create service", () => {
         purchaseRequisitionId: source.purchaseRequisitionId,
         supplierId: source.supplierId,
         deliveryTerms: null,
+        deliveryFee: "0.00",
         lines: [
           {
             purchaseRequisitionLineId: source.purchaseRequisitionLineId,
@@ -235,6 +242,7 @@ describeWithDatabase("purchase order create service", () => {
         purchaseRequisitionId: source.purchaseRequisitionId,
         supplierId: source.supplierId,
         deliveryTerms: null,
+        deliveryFee: "0.00",
         lines: [
           {
             purchaseRequisitionLineId: source.purchaseRequisitionLineId,
@@ -259,6 +267,7 @@ describeWithDatabase("purchase order create service", () => {
         purchaseRequisitionId: source.purchaseRequisitionId,
         supplierId: source.supplierId,
         deliveryTerms: null,
+        deliveryFee: "0.00",
         lines: [
           {
             purchaseRequisitionLineId: source.purchaseRequisitionLineId,

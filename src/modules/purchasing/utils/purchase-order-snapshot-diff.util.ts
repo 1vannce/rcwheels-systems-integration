@@ -87,6 +87,10 @@ export function diffPurchaseOrderSnapshots(
     previous.supplier.supplierId !== current.supplier.supplierId ||
     previous.supplier.supplierName !== current.supplier.supplierName;
   const deliveryTermsChanged = previous.deliveryTerms !== current.deliveryTerms;
+  const deliveryFeeChanged = !sameMoney(
+    previous.deliveryFee,
+    current.deliveryFee,
+  );
 
   return {
     supplierChanged,
@@ -95,8 +99,14 @@ export function diffPurchaseOrderSnapshots(
     deliveryTermsChanged,
     previousDeliveryTerms: previous.deliveryTerms,
     deliveryTerms: current.deliveryTerms,
+    deliveryFeeChanged,
+    previousDeliveryFee: previous.deliveryFee,
+    deliveryFee: current.deliveryFee,
     lineChanges,
     hasChanges:
-      supplierChanged || deliveryTermsChanged || lineChanges.length > 0,
+      supplierChanged ||
+      deliveryTermsChanged ||
+      deliveryFeeChanged ||
+      lineChanges.length > 0,
   };
 }

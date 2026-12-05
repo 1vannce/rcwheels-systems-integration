@@ -167,6 +167,7 @@ describeWithDatabase("requisition timeline", () => {
       purchaseRequisitionId,
       supplierId: supplier.supplierId,
       deliveryTerms: null,
+      deliveryFee: "0.00",
       lines: [
         {
           purchaseRequisitionLineId: prLine!.purchaseRequisitionLineId,

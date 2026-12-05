@@ -100,6 +100,7 @@ describeWithDatabase("purchase order lifecycle", () => {
         purchaseRequisitionId: source.purchaseRequisitionId,
         supplierId: source.supplierId,
         deliveryTerms: "Deliver to Bay 2",
+        deliveryFee: "0.00",
         lines: [
           {
             purchaseRequisitionLineId: source.purchaseRequisitionLineId,
@@ -155,6 +156,7 @@ describeWithDatabase("purchase order lifecycle", () => {
       purchaseOrderId,
       supplierId: source.supplierId,
       deliveryTerms: "Deliver to Bay 2",
+      deliveryFee: "0.00",
       lines: [
         {
           purchaseRequisitionLineId: source.purchaseRequisitionLineId,
@@ -260,6 +262,7 @@ describeWithDatabase("purchase order lifecycle", () => {
         purchaseRequisitionId: source.purchaseRequisitionId,
         supplierId: source.supplierId,
         deliveryTerms: "Deliver to Bay 2",
+        deliveryFee: "0.00",
         lines: [
           {
             purchaseRequisitionLineId: source.purchaseRequisitionLineId,

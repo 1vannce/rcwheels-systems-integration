@@ -9,6 +9,7 @@ import { moneyToCents, quantityToThousandths } from "./money.util";
 export function buildPurchaseOrderSnapshot(input: {
   supplier: SupplierDto;
   deliveryTerms: string | null;
+  deliveryFee?: string;
   lines: PurchaseOrderSnapshotLine[];
 }): PurchaseOrderSnapshot {
   const lines = [...input.lines]
@@ -32,6 +33,7 @@ export function buildPurchaseOrderSnapshot(input: {
       address: input.supplier.address,
     },
     deliveryTerms: input.deliveryTerms,
+    deliveryFee: input.deliveryFee ?? "0.00",
     lines,
   };
 }
@@ -40,6 +42,7 @@ export function buildPurchaseOrderSnapshot(input: {
 export function serializePurchaseOrderSnapshot(input: {
   supplier: SupplierDto;
   deliveryTerms: string | null;
+  deliveryFee?: string;
   lines: PurchaseOrderSnapshotLine[];
 }): string {
   return JSON.stringify(buildPurchaseOrderSnapshot(input));
@@ -74,12 +77,20 @@ function isSnapshotLine(value: unknown): value is PurchaseOrderSnapshotLine {
   return true;
 }
 
-function isSnapshot(value: unknown): value is PurchaseOrderSnapshot {
+type StoredPurchaseOrderSnapshot = Omit<
+  PurchaseOrderSnapshot,
+  "deliveryFee"
+> & {
+  /** Missing on snapshots written before delivery fees existed. */
+  deliveryFee?: string;
+};
+
+function isSnapshot(value: unknown): value is StoredPurchaseOrderSnapshot {
   if (!value || typeof value !== "object") {
     return false;
   }
 
-  const snapshot = value as Partial<PurchaseOrderSnapshot>;
+  const snapshot = value as Partial<StoredPurchaseOrderSnapshot>;
 
   if (!snapshot.supplier || typeof snapshot.supplier !== "object") {
     return false;
@@ -99,12 +110,25 @@ function isSnapshot(value: unknown): value is PurchaseOrderSnapshot {
     return false;
   }
 
+  if (snapshot.deliveryFee !== undefined) {
+    if (typeof snapshot.deliveryFee !== "string") {
+      return false;
+    }
+
+    try {
+      moneyToCents(snapshot.deliveryFee);
+    } catch {
+      return false;
+    }
+  }
+
   return Array.isArray(snapshot.lines) && snapshot.lines.every(isSnapshotLine);
 }
 
 /**
  * Parses a stored snapshot for display. Malformed JSON or an unexpected shape
- * returns null so one bad revision cannot break the review screen.
+ * returns null so one bad revision cannot break the review screen. Snapshots
+ * written before delivery fees existed read back as a zero fee.
  */
 export function tryParsePurchaseOrderSnapshot(
   snapshot: string,
@@ -112,7 +136,11 @@ export function tryParsePurchaseOrderSnapshot(
   try {
     const parsed: unknown = JSON.parse(snapshot);
 
-    return isSnapshot(parsed) ? parsed : null;
+    if (!isSnapshot(parsed)) {
+      return null;
+    }
+
+    return { ...parsed, deliveryFee: parsed.deliveryFee ?? "0.00" };
   } catch {
     return null;
   }

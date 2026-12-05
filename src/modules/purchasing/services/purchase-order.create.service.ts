@@ -201,6 +201,7 @@ export async function createPurchaseOrderService(
       supplierId: supplier.supplierId,
       preparedBy: actor.userId,
       deliveryTerms: dto.deliveryTerms,
+      deliveryFee: dto.deliveryFee,
     });
 
     await insertPurchaseOrderLines(tx, purchaseOrderId, linesToInsert);
@@ -211,6 +212,7 @@ export async function createPurchaseOrderService(
       snapshot: serializePurchaseOrderSnapshot({
         supplier,
         deliveryTerms: dto.deliveryTerms,
+        deliveryFee: dto.deliveryFee,
         lines: snapshotLines,
       }),
     });
@@ -223,6 +225,7 @@ export async function createPurchaseOrderService(
       details: {
         purchaseRequisitionId: dto.purchaseRequisitionId,
         supplierId: supplier.supplierId,
+        deliveryFee: dto.deliveryFee,
         lines: linesToInsert,
       },
     });
