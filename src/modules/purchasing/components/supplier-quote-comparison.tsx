@@ -195,17 +195,29 @@ export function SupplierQuoteComparison({
                       )}
 
                       {canManageQuotes && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          render={
-                            <Link
-                              href={`/purchasing/requisitions/${purchaseRequisition.purchaseRequisitionId}?revise=${quote.quoteId}`}
-                            />
-                          }
-                        >
-                          Revise
-                        </Button>
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            size="sm"
+                            render={
+                              <Link
+                                href={`/purchasing/orders?purchaseRequisitionId=${purchaseRequisition.purchaseRequisitionId}&quoteId=${quote.quoteId}`}
+                              />
+                            }
+                          >
+                            Prepare PO
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            render={
+                              <Link
+                                href={`/purchasing/requisitions/${purchaseRequisition.purchaseRequisitionId}?revise=${quote.quoteId}`}
+                              />
+                            }
+                          >
+                            Revise
+                          </Button>
+                        </div>
                       )}
                     </div>
                   </th>

@@ -27,6 +27,7 @@ import {
   listPendingPurchaseOrdersService,
   listPurchaseOrdersService,
 } from "./purchase-order.lists.service";
+import { createSupplierQuoteService } from "./supplier-quote.service";
 
 describeWithDatabase("purchase order list services", () => {
   let people: Record<AppRole, AppUser>;
@@ -73,7 +74,10 @@ describeWithDatabase("purchase order list services", () => {
     };
   }
 
-  async function createDraft(source: Awaited<ReturnType<typeof setupOpenPr>>) {
+  async function createDraft(
+    source: Awaited<ReturnType<typeof setupOpenPr>>,
+    orderedQty = "4",
+  ) {
     const purchaseOrderId = await insertPurchaseOrder(db, {
       supplierId: source.supplierId,
       preparedBy: people.purchasing_staff.userId,
@@ -82,7 +86,7 @@ describeWithDatabase("purchase order list services", () => {
     await insertPurchaseOrderLines(db, purchaseOrderId, [
       {
         purchaseRequisitionLineId: source.purchaseRequisitionLineId,
-        orderedQty: "4",
+        orderedQty,
         unitPrice: "1500",
       },
     ]);
@@ -114,6 +118,115 @@ describeWithDatabase("purchase order list services", () => {
     expect(context?.suppliers).toContainEqual(
       expect.objectContaining({ supplierName: "Sugbo Tire Trading" }),
     );
+    expect(context?.quote).toBeNull();
+  });
+
+  it("pre-fills from a quote and caps the quantity at remaining demand", async () => {
+    const source = await setupOpenPr();
+    await createDraft(source);
+    const quote = await createSupplierQuoteService(
+      people.purchasing_staff,
+      {
+        purchaseRequisitionId: source.purchaseRequisitionId,
+        supplierId: source.supplierId,
+        deliveryTerms: "Quote terms: deliver to Bay 2",
+        deliveryFee: "150.00",
+        leadTimeDays: 3,
+        expectedDeliveryDate: new Date("2026-12-20"),
+        availabilityNote: null,
+        lines: [
+          {
+            purchaseRequisitionLineId: source.purchaseRequisitionLineId,
+            quotedQty: "8",
+            unitPrice: "1200.00",
+          },
+        ],
+      },
+    );
+
+    const context = await getPurchaseOrderFormContextService(
+      people.purchasing_staff,
+      source.purchaseRequisitionId,
+      quote.quoteId,
+    );
+
+    expect(context).not.toBeNull();
+    expect(context?.quote).toMatchObject({
+      quoteId: quote.quoteId,
+      versionNo: 1,
+      supplierId: source.supplierId,
+      deliveryTerms: "Quote terms: deliver to Bay 2",
+      deliveryFee: "150.00",
+      lines: [
+        {
+          purchaseRequisitionLineId: source.purchaseRequisitionLineId,
+          orderedQty: "6.000",
+          unitPrice: "1200.00",
+        },
+      ],
+    });
+    expect(context?.lines[0]).toMatchObject({ remainingQty: "6.000" });
+  });
+
+  it("does not pre-fill from another PR's quote or a quote with no demand left", async () => {
+    const first = await setupOpenPr();
+    const second = await setupOpenPr();
+    const quote = await createSupplierQuoteService(
+      people.purchasing_staff,
+      {
+        purchaseRequisitionId: first.purchaseRequisitionId,
+        supplierId: first.supplierId,
+        deliveryTerms: null,
+        deliveryFee: "0.00",
+        leadTimeDays: null,
+        expectedDeliveryDate: null,
+        availabilityNote: null,
+        lines: [
+          {
+            purchaseRequisitionLineId: first.purchaseRequisitionLineId,
+            quotedQty: "10",
+            unitPrice: "1500.00",
+          },
+        ],
+      },
+    );
+
+    await expect(
+      getPurchaseOrderFormContextService(
+        people.purchasing_staff,
+        second.purchaseRequisitionId,
+        quote.quoteId,
+      ),
+    ).resolves.toBeNull();
+
+    await createDraft(first, "10");
+    const fullQuote = await createSupplierQuoteService(
+      people.purchasing_staff,
+      {
+        purchaseRequisitionId: first.purchaseRequisitionId,
+        supplierId: first.supplierId,
+        deliveryTerms: null,
+        deliveryFee: "0.00",
+        leadTimeDays: null,
+        expectedDeliveryDate: null,
+        availabilityNote: null,
+        lines: [
+          {
+            purchaseRequisitionLineId: first.purchaseRequisitionLineId,
+            quotedQty: "10",
+            unitPrice: "1500.00",
+          },
+        ],
+      },
+    );
+
+    await expect(
+      getPurchaseOrderFormContextService(
+        people.purchasing_staff,
+        first.purchaseRequisitionId,
+        fullQuote.quoteId,
+      ),
+    ).resolves.toBeNull();
   });
 
   it("does not build context for a closed PR or another role", async () => {
