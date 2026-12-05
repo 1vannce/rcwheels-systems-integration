@@ -10,12 +10,19 @@ import {
   findOpenPurchaseRequisitionForRequisition,
   findOpenPurchaseRequisitionLines,
   findOpenPurchaseRequisitions,
+  findPurchaseRequisitionById,
 } from "../repositories/purchase-requisition.repository";
+import {
+  findLatestQuotePerSupplier,
+  findQuoteUsageForPr,
+} from "../repositories/supplier-quote.repository";
 import type {
   PurchaseRequisitionDto,
+  PurchaseRequisitionWorkspaceDto,
   PurchaseRequestContextDto,
 } from "../types/purchasing.dto";
 import { calculateUncoveredShortfall } from "./purchase-requisition.shortfall";
+import { listSupplierEvaluationsService } from "./supplier.service";
 
 const ZERO = "0.000";
 const PURCHASE_REQUISITION_LIST_LIMIT = 100;
@@ -95,5 +102,43 @@ export async function getPurchaseRequestContextService(
     canCreate,
     openPurchaseRequisition: openPr,
     lines,
+  };
+}
+
+/**
+ * The Purchasing Staff workspace for one PR: header, lines, latest quotes,
+ * supplier metrics, and any POs already prepared from quotes. System
+ * administrators can view it but cannot record quotes.
+ */
+export async function getPurchaseRequisitionWorkspaceService(
+  actor: AppUser,
+  purchaseRequisitionId: number,
+): Promise<PurchaseRequisitionWorkspaceDto | null> {
+  if (
+    actor.role !== "purchasing_staff" &&
+    actor.role !== "system_administrator"
+  ) {
+    return null;
+  }
+
+  const [purchaseRequisition, quotes, suppliers, quoteUsage] =
+    await Promise.all([
+      findPurchaseRequisitionById(db, purchaseRequisitionId),
+      findLatestQuotePerSupplier(db, purchaseRequisitionId),
+      listSupplierEvaluationsService(actor),
+      findQuoteUsageForPr(db, purchaseRequisitionId),
+    ]);
+
+  if (!purchaseRequisition) {
+    return null;
+  }
+
+  return {
+    purchaseRequisition,
+    quotes,
+    suppliers,
+    quoteUsage,
+    canManageQuotes:
+      actor.role === "purchasing_staff" && purchaseRequisition.status === "open",
   };
 }
