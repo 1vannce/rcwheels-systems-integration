@@ -719,11 +719,13 @@ export async function findOpenPurchaseRequisitionLinesForOrder(
   });
 }
 
-/** Locks PR lines in ascending ID order so two PO drafts cannot claim the same demand. */
+/** Locks PR lines in ascending ID order so two quotes or PO drafts cannot claim the same demand. */
 export async function lockPurchaseRequisitionLines(
   tx: Tx,
   purchaseRequisitionLineIds: readonly number[],
-): Promise<{ purchaseRequisitionLineId: number }[]> {
+): Promise<
+  { purchaseRequisitionLineId: number; purchaseRequisitionId: number }[]
+> {
   const ids = [...new Set(purchaseRequisitionLineIds)].sort((a, b) => a - b);
 
   if (ids.length === 0) {
@@ -733,6 +735,7 @@ export async function lockPurchaseRequisitionLines(
   return tx
     .select({
       purchaseRequisitionLineId: purchaseRequisitionLines.purchaseRequisitionLineId,
+      purchaseRequisitionId: purchaseRequisitionLines.purchaseRequisitionId,
     })
     .from(purchaseRequisitionLines)
     .where(inArray(purchaseRequisitionLines.purchaseRequisitionLineId, ids))

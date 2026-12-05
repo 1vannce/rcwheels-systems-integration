@@ -37,6 +37,10 @@ export {
   updateSupplierService,
 } from "./services/supplier.service";
 export {
+  createSupplierQuoteService,
+  reviseSupplierQuoteService,
+} from "./services/supplier-quote.service";
+export {
   purchaseOrderStatuses,
   purchaseRequisitionReasons,
   purchaseRequisitionStatuses,
