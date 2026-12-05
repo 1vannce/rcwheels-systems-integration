@@ -375,10 +375,10 @@ Branch IDs below are cited by the branch coverage table (section 5) and the scen
 - **Actors:** Liza Cabrera.
 - **Preconditions:** TIRE-1956515 usable = 5.000.
 - **Steps / expected result:**
-  - [ ] **1 · Liza** — posts a supplier receipt of 2.000 with event_key `RCPT-0001` → usable 7.000.
-  - [ ] **2 · Liza** — retries the same event with the same `RCPT-0001` → refused as already posted.
+  - [x] **1 · Liza** — posts a supplier receipt of 2.000 with event_key `RCPT-0001` → usable 7.000.
+  - [x] **2 · Liza** — retries the same event with the same `RCPT-0001` → refused as already posted.
 - **Success-factor checks:**
-  - [ ] One `stock_movements` row only; second attempt refused (no second row, no balance change); the refusal is audited.
+  - [x] One `stock_movements` row only; second attempt refused (no second row, no balance change); the refusal is audited.
 - **Rule status:** Built.
 
 #### SC-IN-02 — Stock deducted once, at dispatch; acceptance deducts nothing
@@ -387,10 +387,10 @@ Branch IDs below are cited by the branch coverage table (section 5) and the scen
 - **Actors:** Liza Cabrera, Rosa Villareal.
 - **Preconditions:** TIRE-1956515 usable = 6.000; reservation 3.000 for Rosa's line.
 - **Steps / expected result:**
-  - [ ] **1 · Liza** — dispatches 3.000 → usable 3.000, reserved 0, in-transit 3.000.
-  - [ ] **2 · Rosa** — accepts 3.000 → usable stays 3.000, in-transit 0.
+  - [x] **1 · Liza** — dispatches 3.000 → usable 3.000, reserved 0, in-transit 3.000.
+  - [x] **2 · Rosa** — accepts 3.000 → usable stays 3.000, in-transit 0.
 - **Success-factor checks:**
-  - [ ] Exactly one negative movement (dispatch); acceptance writes no stock movement.
+  - [x] Exactly one negative movement (dispatch); acceptance writes no stock movement.
 - **Rule status:** Built.
 
 #### SC-IN-03 — Reservation cannot exceed available (incl. reservation == usable)
@@ -399,10 +399,10 @@ Branch IDs below are cited by the branch coverage table (section 5) and the scen
 - **Actors:** Liza Cabrera.
 - **Preconditions:** TIRE-1956515 usable = 4.000, no reservations (available 4.000).
 - **Steps / expected result:**
-  - [ ] **1 · Liza** — reserves 4.000 → allowed (available becomes 0).
-  - [ ] **2 · Liza** — reserves 0.001 more → blocked.
+  - [x] **1 · Liza** — reserves 4.000 → allowed (available becomes 0).
+  - [x] **2 · Liza** — reserves 0.001 more → blocked.
 - **Success-factor checks:**
-  - [ ] Reservation == usable is permitted exactly; any amount beyond available is refused; refusal audited.
+  - [x] Reservation == usable is permitted exactly; any amount beyond available is refused; refusal audited.
 - **Rule status:** Built.
 
 #### SC-IN-04 — Reserved stock cannot go to another request or a sale
@@ -411,10 +411,10 @@ Branch IDs below are cited by the branch coverage table (section 5) and the scen
 - **Actors:** Liza Cabrera, Dante Abellana (second requester).
 - **Preconditions:** TIRE-1956515 usable = 4.000; Rosa's line has an active reservation of 4.000 (available 0).
 - **Steps / expected result:**
-  - [ ] **1 · Liza** — dispatches Rosa's reserved 4.000 to Dante's request → blocked.
-  - [ ] **2 · Liza** — posts a sales deduction of 4.000 for a sale record → blocked (reserved stock cannot be sold).
+  - [x] **1 · Liza** — dispatches Rosa's reserved 4.000 to Dante's request → blocked.
+  - [x] **2 · Liza** — posts a sales deduction of 4.000 for a sale record → blocked (reserved stock cannot be sold).
 - **Success-factor checks:**
-  - [ ] Both blocked and audited; Rosa's reservation remains intact; no dispatch line and no sales movement created.
+  - [x] Both blocked and audited; Rosa's reservation remains intact; no dispatch line and no sales movement created.
 - **Rule status:** Built.
 
 #### SC-IN-05 — Dispatch ≤ reserved and ≤ usable; remainder stays reserved
@@ -423,10 +423,10 @@ Branch IDs below are cited by the branch coverage table (section 5) and the scen
 - **Actors:** Liza Cabrera.
 - **Preconditions:** TIRE-1956515 usable = 10.000; reservation 4.000 for Rosa's line.
 - **Steps / expected result:**
-  - [ ] **1 · Liza** — dispatches 3.000 of the 4.000 reservation → usable 7.000, reserved 1.000 (remainder stays reserved), in-transit 3.000.
-  - [ ] **2 · Liza** — tries to dispatch 5.000 against the same line → blocked (> reserved and > remaining usable).
+  - [x] **1 · Liza** — dispatches 3.000 of the 4.000 reservation → usable 7.000, reserved 1.000 (remainder stays reserved), in-transit 3.000.
+  - [x] **2 · Liza** — tries to dispatch 5.000 against the same line → blocked (> reserved and > remaining usable).
 - **Success-factor checks:**
-  - [ ] Partial dispatch leaves the unused reservation active; dispatch == reserved is allowed exactly.
+  - [x] Partial dispatch leaves the unused reservation active; dispatch == reserved is allowed exactly.
 - **Rule status:** Built.
 
 #### SC-IN-06 — A reservation is released once, and only while active
@@ -435,11 +435,11 @@ Branch IDs below are cited by the branch coverage table (section 5) and the scen
 - **Actors:** Liza Cabrera.
 - **Preconditions:** TIRE-1956515 usable = 5.000; reservation 3.000 active.
 - **Steps / expected result:**
-  - [ ] **1 · Liza** — releases the 3.000 reservation → reserved 0, usable unchanged 5.000.
-  - [ ] **2 · Liza** — releases it again → refused (already released).
-  - [ ] **3 · Liza** — attempts to release a consumed reservation (after a dispatch) → refused.
+  - [x] **1 · Liza** — releases the 3.000 reservation → reserved 0, usable unchanged 5.000.
+  - [x] **2 · Liza** — releases it again → refused (already released).
+  - [x] **3 · Liza** — attempts to release a consumed reservation (after a dispatch) → refused.
 - **Success-factor checks:**
-  - [ ] Release is single-use and active-only; each refusal audited.
+  - [x] Release is single-use and active-only; each refusal audited.
 - **Rule status:** Built.
 
 #### SC-IN-07 — Two users reserve the last unit *(req 8)*
@@ -459,11 +459,11 @@ Branch IDs below are cited by the branch coverage table (section 5) and the scen
 - **Actors:** Liza Cabrera.
 - **Preconditions:** TIRE-1956515 usable = 5.000, `is_incomplete = true`.
 - **Steps / expected result:**
-  - [ ] **1 · Liza** — reserves 2.000 → blocked (balance flagged incomplete).
-  - [ ] **2 · Liza** — records a physical count and it is approved → flag clears.
-  - [ ] **3 · Liza** — reserves 2.000 → succeeds.
+  - [x] **1 · Liza** — reserves 2.000 → blocked (balance flagged incomplete).
+  - [x] **2 · Liza** — records a physical count and it is approved → flag clears.
+  - [x] **3 · Liza** — reserves 2.000 → succeeds.
 - **Success-factor checks:**
-  - [ ] Reservation refused while incomplete; audited; after clear, reservation proceeds.
+  - [x] Reservation refused while incomplete; audited; after clear, reservation proceeds.
 - **Rule status:** Built.
 
 #### SC-IN-09 — Return goes to Held, then inspected usable/damaged/uncertain *(req 3)*
@@ -472,11 +472,11 @@ Branch IDs below are cited by the branch coverage table (section 5) and the scen
 - **Actors:** Rosa Villareal, Arnel Bacus, Liza Cabrera.
 - **Preconditions:** TIRE-1956515 in-transit 2.000 on Rosa's line.
 - **Steps / expected result:**
-  - [ ] **1 · Rosa** — issues an RDR for 2.000 → Pending Resolution; return posted: in-transit 0, hold 2.000.
-  - [ ] **2 · Liza** — inspects the return → 1.000 usable, 1.000 damaged → usable +1.000, hold 0, damaged +1.000.
-  - [ ] **3 · Liza** — re-inspects an uncertain return → stays held until judged.
+  - [x] **1 · Rosa** — issues an RDR for 2.000 → Pending Resolution; return posted: in-transit 0, hold 2.000.
+  - [x] **2 · Liza** — inspects the return → 1.000 usable, 1.000 damaged → usable +1.000, hold 0, damaged +1.000.
+  - [x] **3 · Liza** — re-inspects an uncertain return → stays held until judged.
 - **Success-factor checks:**
-  - [ ] Each return posts once; hold is the intermediate state; uncertain stays held (no premature usable/damaged).
+  - [x] Each return posts once; hold is the intermediate state; uncertain stays held (no premature usable/damaged).
 - **Rule status:** Built.
 
 #### SC-IN-10 — Rejected supplier goods never enter the balances
@@ -485,9 +485,9 @@ Branch IDs below are cited by the branch coverage table (section 5) and the scen
 - **Actors:** Liza Cabrera.
 - **Preconditions:** PO line for TIRE-1956515, balance 3.000.
 - **Steps / expected result:**
-  - [ ] **1 · Liza** — inspects a delivery of 3.000 and rejects all → accepted 0, rejected 3.000; no usable movement; the 3.000 stays on the receipt line.
+  - [x] **1 · Liza** — inspects a delivery of 3.000 and rejects all → accepted 0, rejected 3.000; no usable movement; the 3.000 stays on the receipt line.
 - **Success-factor checks:**
-  - [ ] No `stock_movements` row; usable unchanged; rejected quantity retained on the receipt line.
+  - [x] No `stock_movements` row; usable unchanged; rejected quantity retained on the receipt line.
 - **Rule status:** Built.
 
 #### SC-IN-11 — Corrections are linked reversals/adjustments, append-only

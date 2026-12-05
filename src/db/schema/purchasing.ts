@@ -2,6 +2,7 @@
 
 import {
   boolean,
+  date,
   index,
   integer,
   numeric,
@@ -76,6 +77,70 @@ export const purchaseRequisitionLines = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * A supplier's offer for one purchase request. Quotes are append-only versions
+ * per (PR, supplier); they never reserve quantity or change PR status.
+ */
+export const supplierQuotes = pgTable(
+  "supplier_quotes",
+  {
+    quoteId: serial("quote_id").primaryKey(),
+    purchaseRequisitionId: integer("purchase_requisition_id")
+      .notNull()
+      .references(() => purchaseRequisitions.purchaseRequisitionId),
+    supplierId: integer("supplier_id")
+      .notNull()
+      .references(() => suppliers.supplierId),
+    versionNo: integer("version_no").notNull().default(1),
+    deliveryTerms: text("delivery_terms"),
+    leadTimeDays: integer("lead_time_days"),
+    expectedDeliveryDate: date("expected_delivery_date", { mode: "date" }),
+    availabilityNote: text("availability_note"),
+    recordedBy: integer("recorded_by")
+      .notNull()
+      .references(() => users.userId),
+    recordedAt: timestamp("recorded_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index("supplier_quotes_purchase_requisition_idx").on(
+      t.purchaseRequisitionId,
+    ),
+    index("supplier_quotes_supplier_idx").on(t.supplierId),
+    uniqueIndex("supplier_quotes_pr_supplier_version_unique").on(
+      t.purchaseRequisitionId,
+      t.supplierId,
+      t.versionNo,
+    ),
+  ],
+).enableRLS();
+
+export const supplierQuoteLines = pgTable(
+  "supplier_quote_lines",
+  {
+    quoteLineId: serial("quote_line_id").primaryKey(),
+    quoteId: integer("quote_id")
+      .notNull()
+      .references(() => supplierQuotes.quoteId),
+    purchaseRequisitionLineId: integer("purchase_requisition_line_id")
+      .notNull()
+      .references(() => purchaseRequisitionLines.purchaseRequisitionLineId),
+    quotedQty: numeric("quoted_qty", { precision: 14, scale: 3 }).notNull(),
+    unitPrice: numeric("unit_price", { precision: 12, scale: 2 }).notNull(),
+  },
+  (t) => [
+    index("supplier_quote_lines_quote_idx").on(t.quoteId),
+    index("supplier_quote_lines_purchase_requisition_line_idx").on(
+      t.purchaseRequisitionLineId,
+    ),
+    uniqueIndex("supplier_quote_lines_quote_line_unique").on(
+      t.quoteId,
+      t.purchaseRequisitionLineId,
+    ),
+  ],
+).enableRLS();
+
 export const purchaseOrders = pgTable(
   "purchase_orders",
   {
@@ -146,6 +211,10 @@ export const purchaseOrderRevisions = pgTable(
     reviewReason: text("review_reason"),
     // JSON snapshot of the supplier, lines, quantities and prices at this version.
     snapshot: text("snapshot").notNull(),
+    // The supplier quote this version was prepared from, when one was used.
+    sourceQuoteId: integer("source_quote_id").references(
+      () => supplierQuotes.quoteId,
+    ),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -157,5 +226,6 @@ export const purchaseOrderRevisions = pgTable(
       t.versionNo,
     ),
     index("purchase_order_revisions_purchase_order_idx").on(t.purchaseOrderId),
+    index("purchase_order_revisions_source_quote_idx").on(t.sourceQuoteId),
   ],
 ).enableRLS();

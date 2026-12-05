@@ -50,6 +50,13 @@
       "when": 1795514094092,
       "tag": "0006_requisition_delivered_status",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796476499209,
+      "tag": "0007_serious_hellfire_club",
+      "breakpoints": true
     }
   ]
 }
