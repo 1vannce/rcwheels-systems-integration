@@ -1,8 +1,13 @@
 import { expect, it } from "vitest";
 
-import type { PurchaseOrderSnapshotLine, SupplierDto } from "../types/purchasing.dto";
+import type {
+  PurchaseOrderSnapshotLine,
+  SupplierDto,
+  SupplierQuoteDto,
+} from "../types/purchasing.dto";
 import {
   buildPurchaseOrderSnapshot,
+  buildSourceQuoteSnapshot,
   serializePurchaseOrderSnapshot,
   tryParsePurchaseOrderSnapshot,
 } from "./purchase-order-snapshot.util";
@@ -30,6 +35,36 @@ function line(
   };
 }
 
+const quote: SupplierQuoteDto = {
+  quoteId: 7,
+  purchaseRequisitionId: 3,
+  supplierId: supplier.supplierId,
+  supplierName: supplier.supplierName,
+  versionNo: 2,
+  deliveryTerms: "Deliver to Bay 2",
+  deliveryFee: "150.00",
+  leadTimeDays: 5,
+  expectedDeliveryDate: new Date("2026-12-20"),
+  availabilityNote: null,
+  recordedBy: 1,
+  recordedByName: "Test purchasing_staff",
+  recordedAt: new Date("2026-12-01T00:00:00.000Z"),
+  lines: [
+    {
+      quoteLineId: 1,
+      quoteId: 7,
+      purchaseRequisitionLineId: 10,
+      itemId: 110,
+      itemCode: "ITEM-10",
+      itemName: "Item 10",
+      unit: "pc",
+      requestedQty: "2.000",
+      quotedQty: "2.000",
+      unitPrice: "1500.00",
+    },
+  ],
+};
+
 it("stores the supplier, terms, and lines", () => {
   const snapshot = buildPurchaseOrderSnapshot({
     supplier,
@@ -41,6 +76,7 @@ it("stores the supplier, terms, and lines", () => {
     supplier,
     deliveryTerms: null,
     deliveryFee: "0.00",
+    sourceQuote: null,
     lines: [
       {
         purchaseRequisitionLineId: 10,
@@ -76,6 +112,48 @@ it("reads snapshots written before delivery fees as zero", () => {
   );
 
   expect(parsed?.deliveryFee).toBe("0.00");
+  expect(parsed?.sourceQuote).toBeNull();
+});
+
+it("freezes the source quote header and line prices into the snapshot", () => {
+  const snapshot = buildPurchaseOrderSnapshot({
+    supplier,
+    deliveryTerms: "Deliver to Bay 2",
+    deliveryFee: "150.00",
+    sourceQuote: buildSourceQuoteSnapshot(quote),
+    lines: [line(10)],
+  });
+
+  expect(snapshot.sourceQuote).toEqual({
+    quoteId: 7,
+    supplierId: supplier.supplierId,
+    versionNo: 2,
+    deliveryTerms: "Deliver to Bay 2",
+    leadTimeDays: 5,
+    expectedDeliveryDate: "2026-12-20",
+    lines: [
+      {
+        purchaseRequisitionLineId: 10,
+        quotedQty: "2.000",
+        unitPrice: "1500.00",
+      },
+    ],
+  });
+});
+
+it("returns null for a source quote with an invalid line", () => {
+  const snapshot = JSON.parse(
+    serializePurchaseOrderSnapshot({
+      supplier,
+      deliveryTerms: null,
+      sourceQuote: buildSourceQuoteSnapshot(quote),
+      lines: [line(10)],
+    }),
+  ) as { sourceQuote: { lines: { quotedQty: string }[] } };
+
+  snapshot.sourceQuote.lines[0].quotedQty = "not-a-quantity";
+
+  expect(tryParsePurchaseOrderSnapshot(JSON.stringify(snapshot))).toBeNull();
 });
 
 it("sorts lines by purchase request line for a deterministic snapshot", () => {

@@ -26,6 +26,7 @@ export async function updatePurchaseOrderAction(
     const parsed = UpdatePurchaseOrderDto.safeParse({
       purchaseOrderId,
       supplierId: textField(formData, "supplierId"),
+      sourceQuoteId: textField(formData, "sourceQuoteId") || undefined,
       deliveryTerms: deliveryTerms || undefined,
       deliveryFee: textField(formData, "deliveryFee"),
       lines: readLines(formData),

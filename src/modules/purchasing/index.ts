@@ -61,6 +61,7 @@ export type {
   PurchaseOrderSnapshotDiff,
   PurchaseOrderSnapshotLine,
   PurchaseOrderSnapshotLineChange,
+  PurchaseOrderSnapshotSourceQuote,
   PurchaseOrderSourceLineDto,
   PurchaseOrderStatus,
   PurchaseRequisitionDto,

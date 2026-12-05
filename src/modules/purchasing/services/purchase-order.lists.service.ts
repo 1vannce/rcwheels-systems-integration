@@ -14,7 +14,7 @@ import {
   findPurchaseRequisitionLinesForOrder,
   findPurchaseRequisitionSummary,
 } from "../repositories/purchase-requisition.repository";
-import { findQuoteForPo } from "../repositories/supplier-quote.repository";
+import { findQuoteForPo, findLatestQuotePerSupplier } from "../repositories/supplier-quote.repository";
 import { findSuppliers } from "../repositories/supplier.repository";
 import type {
   PurchaseOrderDto,
@@ -237,7 +237,7 @@ export async function getPurchaseOrderEditContextService(
   const purchaseRequisitionId =
     order.lines.find((line) => line.purchaseRequisitionId !== null)
       ?.purchaseRequisitionId ?? null;
-  const [sourceLines, suppliers] = await Promise.all([
+  const [sourceLines, suppliers, quotes] = await Promise.all([
     purchaseRequisitionId === null
       ? Promise.resolve([])
       : findPurchaseRequisitionLinesForOrder(db, purchaseRequisitionId, {
@@ -245,6 +245,9 @@ export async function getPurchaseOrderEditContextService(
           requireOpen: false,
         }),
     findSuppliers(db),
+    purchaseRequisitionId === null
+      ? Promise.resolve([])
+      : findLatestQuotePerSupplier(db, purchaseRequisitionId),
   ]);
 
   const canPlace = await isPurchaseOrderCurrentVersionApproved(db, purchaseOrderId);
@@ -253,6 +256,7 @@ export async function getPurchaseOrderEditContextService(
     order,
     sourceLines,
     suppliers,
+    quotes,
     canEdit: order.status === "for_revision" || order.status === "approved",
     canPlace,
     canDiscard:

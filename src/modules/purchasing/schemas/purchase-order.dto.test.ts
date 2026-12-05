@@ -46,6 +46,27 @@ it("turns blank delivery terms into null", () => {
   expect(result.data?.deliveryTerms).toBeNull();
 });
 
+it("accepts an optional source quote id and rejects zero", () => {
+  const base = {
+    purchaseRequisitionId: "4",
+    supplierId: "2",
+    lines: [
+      {
+        purchaseRequisitionLineId: "10",
+        orderedQty: "1",
+        unitPrice: "10",
+      },
+    ],
+  };
+
+  expect(
+    CreatePurchaseOrderDto.safeParse({ ...base, sourceQuoteId: "7" }).success,
+  ).toBe(true);
+  expect(
+    CreatePurchaseOrderDto.safeParse({ ...base, sourceQuoteId: "0" }).success,
+  ).toBe(false);
+});
+
 it("defaults the delivery fee to zero and accepts a zero fee", () => {
   const missing = CreatePurchaseOrderDto.safeParse({
     purchaseRequisitionId: "4",

@@ -32,6 +32,7 @@ import {
   approvePurchaseOrderService,
   returnPurchaseOrderService,
 } from "./purchase-order.review.service";
+import { createSupplierQuoteService } from "./supplier-quote.service";
 import { updatePurchaseOrderService } from "./purchase-order.update.service";
 
 describeWithDatabase("purchase order update service", () => {
@@ -139,10 +140,12 @@ describeWithDatabase("purchase order update service", () => {
   function revisionInput(
     source: Awaited<ReturnType<typeof setupPendingPo>>,
     orderedQty: string,
+    sourceQuoteId?: number,
   ) {
     return {
       purchaseOrderId: source.purchaseOrderId,
       supplierId: source.supplierId,
+      sourceQuoteId,
       deliveryTerms: "Deliver to Bay 2",
       deliveryFee: "250.00",
       lines: [
@@ -210,6 +213,62 @@ describeWithDatabase("purchase order update service", () => {
     expect(audits).toContainEqual(
       expect.objectContaining({ action: "purchase_order.revise" }),
     );
+  });
+
+  it("records the source quote on the new version and leaves version 1 manual", async () => {
+    const source = await setupPendingPo();
+    await returnPurchaseOrderService(people.accounting_associate, {
+      purchaseOrderId: source.purchaseOrderId,
+      reason: "Use the quoted offer.",
+    });
+    const quote = await createSupplierQuoteService(people.purchasing_staff, {
+      purchaseRequisitionId: source.purchaseRequisitionId,
+      supplierId: source.supplierId,
+      deliveryTerms: "Quote terms",
+      deliveryFee: "200.00",
+      leadTimeDays: 3,
+      expectedDeliveryDate: new Date("2026-12-18"),
+      availabilityNote: null,
+      lines: [
+        {
+          purchaseRequisitionLineId: source.purchaseRequisitionLineId,
+          quotedQty: "8",
+          unitPrice: "1600",
+        },
+      ],
+    });
+
+    const result = await updatePurchaseOrderService(
+      people.purchasing_staff,
+      revisionInput(source, "8", quote.quoteId),
+    );
+
+    expect(result.versionNo).toBe(2);
+
+    const revisions = await db
+      .select()
+      .from(purchaseOrderRevisions)
+      .where(eq(purchaseOrderRevisions.purchaseOrderId, source.purchaseOrderId))
+      .orderBy(asc(purchaseOrderRevisions.versionNo));
+
+    expect(revisions[0].sourceQuoteId).toBeNull();
+    expect(JSON.parse(revisions[0].snapshot).sourceQuote).toBeNull();
+    expect(revisions[1].sourceQuoteId).toBe(quote.quoteId);
+    expect(JSON.parse(revisions[1].snapshot).sourceQuote).toMatchObject({
+      quoteId: quote.quoteId,
+      supplierId: source.supplierId,
+      versionNo: 1,
+      deliveryTerms: "Quote terms",
+      leadTimeDays: 3,
+      expectedDeliveryDate: "2026-12-18",
+      lines: [
+        {
+          purchaseRequisitionLineId: source.purchaseRequisitionLineId,
+          quotedQty: "8.000",
+          unitPrice: "1600.00",
+        },
+      ],
+    });
   });
 
   it("voids an earlier approval when an approved PO is revised", async () => {

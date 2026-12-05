@@ -324,6 +324,7 @@ export async function insertPurchaseOrderRevision(
     purchaseOrderId: number;
     versionNo: number;
     changedBy: number;
+    sourceQuoteId?: number | null;
     snapshot: string;
   },
 ): Promise<number> {
@@ -466,6 +467,7 @@ async function findPurchaseOrderRevisions(
       budgetOk: purchaseOrderRevisions.budgetOk,
       reviewReason: purchaseOrderRevisions.reviewReason,
       snapshot: purchaseOrderRevisions.snapshot,
+      sourceQuoteId: purchaseOrderRevisions.sourceQuoteId,
       createdAt: purchaseOrderRevisions.createdAt,
       reviewedAt: purchaseOrderRevisions.reviewedAt,
     })

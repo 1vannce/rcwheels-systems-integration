@@ -52,6 +52,7 @@ const line = z.object({
 export const CreatePurchaseOrderDto = z.object({
   purchaseRequisitionId: id,
   supplierId: id,
+  sourceQuoteId: id.optional(),
   deliveryTerms: z
     .string()
     .trim()

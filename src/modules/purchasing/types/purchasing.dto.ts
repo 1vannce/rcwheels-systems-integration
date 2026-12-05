@@ -147,6 +147,7 @@ export type PurchaseOrderRevisionDto = {
   budgetOk: boolean | null;
   reviewReason: string | null;
   snapshot: string;
+  sourceQuoteId: number | null;
   createdAt: Date;
   reviewedAt: Date | null;
 };
@@ -190,11 +191,27 @@ export type PurchaseOrderSnapshotLine = {
   unitPrice: string;
 };
 
+/** The supplier quote frozen into one PO version. */
+export type PurchaseOrderSnapshotSourceQuote = {
+  quoteId: number;
+  supplierId: number;
+  versionNo: number;
+  deliveryTerms: string | null;
+  leadTimeDays: number | null;
+  expectedDeliveryDate: string | null;
+  lines: {
+    purchaseRequisitionLineId: number;
+    quotedQty: string;
+    unitPrice: string;
+  }[];
+};
+
 /** The committed content of one PO version. */
 export type PurchaseOrderSnapshot = {
   supplier: SupplierDto;
   deliveryTerms: string | null;
   deliveryFee: string;
+  sourceQuote: PurchaseOrderSnapshotSourceQuote | null;
   lines: PurchaseOrderSnapshotLine[];
 };
 
@@ -355,6 +372,8 @@ export type PurchaseOrderEditContextDto = {
   order: PurchaseOrderDetailDto;
   sourceLines: PurchaseOrderSourceLineDto[];
   suppliers: SupplierDto[];
+  /** Latest quote per supplier on the source PR, for loading into the revision. */
+  quotes: SupplierQuoteDto[];
   canEdit: boolean;
   canPlace: boolean;
   canDiscard: boolean;

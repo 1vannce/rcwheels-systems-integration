@@ -37,6 +37,7 @@ function snapshot(
     supplier,
     deliveryTerms: null,
     deliveryFee: "0.00",
+    sourceQuote: null,
     lines: [line(10)],
     ...overrides,
   };
