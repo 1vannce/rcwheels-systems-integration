@@ -84,6 +84,8 @@ export type SupplierQuoteDto = {
 /** A PO version prepared from a quote, shown as the quote's usage. */
 export type SupplierQuoteUsageDto = {
   quoteId: number;
+  supplierId: number;
+  quoteVersionNo: number;
   purchaseOrderId: number;
   versionNo: number;
   status: PurchaseOrderStatus;
@@ -277,6 +279,17 @@ export type PurchaseRequisitionDto = {
   /** Why cancellation is blocked, or null when it is allowed. */
   cancelBlockedReason: string | null;
   lines: PurchaseRequisitionLineDto[];
+};
+
+/** Everything the Purchasing Staff PR quote workspace needs. */
+export type PurchaseRequisitionWorkspaceDto = {
+  purchaseRequisition: PurchaseRequisitionDto;
+  /** Latest quote version per supplier, sorted by supplier name. */
+  quotes: SupplierQuoteDto[];
+  suppliers: SupplierEvaluationDto[];
+  /** PO versions prepared from any quote on this PR. */
+  quoteUsage: SupplierQuoteUsageDto[];
+  canManageQuotes: boolean;
 };
 
 /** The PR header shown above the PO editor. */

@@ -27,15 +27,21 @@ export { cancelPurchaseRequisitionService } from "./services/purchase-requisitio
 export { createShortagePurchaseRequisitionService } from "./services/purchase-requisition.create.service";
 export {
   getPurchaseRequestContextService,
+  getPurchaseRequisitionWorkspaceService,
   listOpenPurchaseRequisitionsService,
 } from "./services/purchase-requisition.lists.service";
 export { formatPoNumber } from "./utils/po-number.util";
+export { formatPrNumber } from "./utils/pr-number.util";
 export {
   createSupplierService,
   listSupplierEvaluationsService,
   listSuppliersService,
   updateSupplierService,
 } from "./services/supplier.service";
+export {
+  createSupplierQuoteService,
+  reviseSupplierQuoteService,
+} from "./services/supplier-quote.service";
 export {
   purchaseOrderStatuses,
   purchaseRequisitionReasons,
@@ -62,6 +68,7 @@ export type {
   PurchaseRequisitionReason,
   PurchaseRequisitionStatus,
   PurchaseRequisitionSummaryDto,
+  PurchaseRequisitionWorkspaceDto,
   PurchaseRequestContextDto,
   PurchaseRequestLineContextDto,
   SupplierDto,
