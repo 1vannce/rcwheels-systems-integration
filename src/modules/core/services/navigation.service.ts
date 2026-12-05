@@ -33,6 +33,7 @@ const builtScreens: readonly AppScreen[] = [
   "inventory-sales-deductions",
   "purchasing-supplier-list",
   "purchasing-pr-queue",
+  "purchasing-pr-detail",
   "purchasing-po-editor",
   "purchasing-accounting-review",
   "purchasing-open-po-follow-up",
@@ -146,6 +147,13 @@ const screenRoutes: Record<Exclude<AppScreen, "login">, ScreenRoute> = {
     label: "PR queue",
     href: "/purchasing/requisitions",
     group: "Purchasing",
+    activePathPrefixes: ["/purchasing/requisitions/"],
+  },
+  "purchasing-pr-detail": {
+    label: "Purchase request",
+    href: "/purchasing/requisitions",
+    group: "Purchasing",
+    inMenu: false,
   },
   "purchasing-po-editor": {
     label: "Purchase orders",

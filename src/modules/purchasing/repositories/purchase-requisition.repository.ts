@@ -507,10 +507,29 @@ export async function findOpenPurchaseRequisitionForRequisition(
 }
 
 /** Open PRs with their lines, oldest first, for the purchasing queue. */
-export async function findOpenPurchaseRequisitions(
+async function findPurchaseRequisitions(
   tx: Tx,
-  limit: number,
+  options: {
+    status?: PurchaseRequisitionStatus;
+    purchaseRequisitionId?: number;
+    limit: number;
+  },
 ): Promise<PurchaseRequisitionDto[]> {
+  const conditions = [];
+
+  if (options.status) {
+    conditions.push(eq(purchaseRequisitions.status, options.status));
+  }
+
+  if (options.purchaseRequisitionId !== undefined) {
+    conditions.push(
+      eq(
+        purchaseRequisitions.purchaseRequisitionId,
+        options.purchaseRequisitionId,
+      ),
+    );
+  }
+
   const headers = await tx
     .select({
       purchaseRequisitionId: purchaseRequisitions.purchaseRequisitionId,
@@ -522,12 +541,12 @@ export async function findOpenPurchaseRequisitions(
     })
     .from(purchaseRequisitions)
     .innerJoin(users, eq(users.userId, purchaseRequisitions.requestedBy))
-    .where(eq(purchaseRequisitions.status, "open"))
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
     .orderBy(
       asc(purchaseRequisitions.requestedAt),
       asc(purchaseRequisitions.purchaseRequisitionId),
     )
-    .limit(limit);
+    .limit(options.limit);
 
   if (headers.length === 0) {
     return [];
@@ -638,6 +657,27 @@ export async function findOpenPurchaseRequisitions(
       lines: linesByPr.get(header.purchaseRequisitionId) ?? [],
     };
   });
+}
+
+/** Open shortage and reorder PRs, oldest first. */
+export async function findOpenPurchaseRequisitions(
+  tx: Tx,
+  limit: number,
+): Promise<PurchaseRequisitionDto[]> {
+  return findPurchaseRequisitions(tx, { status: "open", limit });
+}
+
+/** One purchase request in any status, with its lines and cancellation guard. */
+export async function findPurchaseRequisitionById(
+  tx: Tx,
+  purchaseRequisitionId: number,
+): Promise<PurchaseRequisitionDto | null> {
+  const [row] = await findPurchaseRequisitions(tx, {
+    purchaseRequisitionId,
+    limit: 1,
+  });
+
+  return row ?? null;
 }
 
 /**

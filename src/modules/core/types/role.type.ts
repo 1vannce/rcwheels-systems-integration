@@ -33,6 +33,7 @@ export const appScreens = [
   "inventory-low-stock-review",
   "purchasing-supplier-list",
   "purchasing-pr-queue",
+  "purchasing-pr-detail",
   "purchasing-po-editor",
   "purchasing-accounting-review",
   "purchasing-open-po-follow-up",

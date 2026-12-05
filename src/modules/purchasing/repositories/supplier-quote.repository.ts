@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 
 import type { Tx } from "@/db";
 import {
@@ -227,18 +227,24 @@ export async function insertQuoteLines(
     .returning({ quoteLineId: supplierQuoteLines.quoteLineId });
 }
 
-/** Every PO version prepared from one quote, newest first. */
-export async function findQuoteUsage(
+async function selectQuoteUsage(
   tx: Tx,
-  quoteId: number,
+  condition: SQL,
 ): Promise<SupplierQuoteUsageDto[]> {
-  const rows = await tx
+  return tx
     .select({
+      quoteId: supplierQuotes.quoteId,
+      supplierId: supplierQuotes.supplierId,
+      quoteVersionNo: supplierQuotes.versionNo,
       purchaseOrderId: purchaseOrderRevisions.purchaseOrderId,
       versionNo: purchaseOrderRevisions.versionNo,
       status: purchaseOrders.status,
     })
     .from(purchaseOrderRevisions)
+    .innerJoin(
+      supplierQuotes,
+      eq(supplierQuotes.quoteId, purchaseOrderRevisions.sourceQuoteId),
+    )
     .innerJoin(
       purchaseOrders,
       eq(
@@ -246,11 +252,31 @@ export async function findQuoteUsage(
         purchaseOrderRevisions.purchaseOrderId,
       ),
     )
-    .where(eq(purchaseOrderRevisions.sourceQuoteId, quoteId))
+    .where(condition)
     .orderBy(
       desc(purchaseOrderRevisions.purchaseOrderId),
       desc(purchaseOrderRevisions.versionNo),
     );
+}
 
-  return rows.map((row) => ({ quoteId, ...row }));
+/** Every PO version prepared from one quote, newest first. */
+export async function findQuoteUsage(
+  tx: Tx,
+  quoteId: number,
+): Promise<SupplierQuoteUsageDto[]> {
+  return selectQuoteUsage(
+    tx,
+    eq(purchaseOrderRevisions.sourceQuoteId, quoteId),
+  );
+}
+
+/** Every PO version prepared from any quote on one PR, newest first. */
+export async function findQuoteUsageForPr(
+  tx: Tx,
+  purchaseRequisitionId: number,
+): Promise<SupplierQuoteUsageDto[]> {
+  return selectQuoteUsage(
+    tx,
+    eq(supplierQuotes.purchaseRequisitionId, purchaseRequisitionId),
+  );
 }

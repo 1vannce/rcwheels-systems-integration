@@ -54,6 +54,7 @@ const roleScreenMap: Record<AppRole, readonly AppScreen[]> = {
     ...sharedScreens,
     "purchasing-supplier-list",
     "purchasing-pr-queue",
+    "purchasing-pr-detail",
     "purchasing-po-editor",
     "purchasing-open-po-follow-up",
     // Agrees the supplier action on an SDR (BR-SR-08).

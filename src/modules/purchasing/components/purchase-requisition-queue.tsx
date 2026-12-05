@@ -76,7 +76,12 @@ export function PurchaseRequisitionQueue({ requests }: { requests: PurchaseRequi
                 }
               >
                 <td className="p-3 align-top font-medium whitespace-nowrap">
-                  {formatPrNumber(request.purchaseRequisitionId)}
+                  <Link
+                    href={`/purchasing/requisitions/${request.purchaseRequisitionId}`}
+                    className="text-primary underline-offset-4 hover:underline"
+                  >
+                    {formatPrNumber(request.purchaseRequisitionId)}
+                  </Link>
                   {request.reopenedAt && (
                     <p className="mt-1">
                       <StatusBadge tone="review">
@@ -146,6 +151,17 @@ export function PurchaseRequisitionQueue({ requests }: { requests: PurchaseRequi
                 </td>
                 <td className="p-3 align-top text-right whitespace-nowrap">
                   <div className="flex flex-col items-end gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      render={
+                        <Link
+                          href={`/purchasing/requisitions/${request.purchaseRequisitionId}`}
+                        />
+                      }
+                    >
+                      Quotes
+                    </Button>
                     <Button
                       size="sm"
                       variant="outline"
