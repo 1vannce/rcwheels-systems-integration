@@ -27,6 +27,7 @@ import type { UpdatePurchaseOrderDto } from "../schemas/purchase-order.dto";
 import type { PurchaseOrderSnapshotLine } from "../types/purchasing.dto";
 import { serializePurchaseOrderSnapshot } from "../utils/purchase-order-snapshot.util";
 import { refreshPurchaseRequisitionCoverage } from "./purchase-requisition.coverage.service";
+import { resolvePurchaseOrderSourceQuote } from "./purchase-order.source-quote.service";
 
 const ZERO = "0.000";
 
@@ -144,6 +145,14 @@ export async function updatePurchaseOrderService(
       });
     }
 
+    const source = await resolvePurchaseOrderSourceQuote(tx, {
+      sourceQuoteId: dto.sourceQuoteId,
+      purchaseRequisitionId,
+      supplierId: supplier.supplierId,
+      action: "purchase_order.revise",
+      entityId: dto.purchaseOrderId,
+    });
+
     const sourceLines = await findPurchaseRequisitionLinesForOrder(
       tx,
       purchaseRequisitionId,
@@ -235,10 +244,12 @@ export async function updatePurchaseOrderService(
       purchaseOrderId: dto.purchaseOrderId,
       versionNo,
       changedBy: actor.userId,
+      sourceQuoteId: source.sourceQuoteId,
       snapshot: serializePurchaseOrderSnapshot({
         supplier,
         deliveryTerms: dto.deliveryTerms,
         deliveryFee: dto.deliveryFee,
+        sourceQuote: source.sourceQuote,
         lines: snapshotLines,
       }),
     });
@@ -257,6 +268,7 @@ export async function updatePurchaseOrderService(
         versionNo,
         purchaseRequisitionId,
         supplierId: supplier.supplierId,
+        sourceQuoteId: source.sourceQuoteId,
         deliveryFee: dto.deliveryFee,
         lines: linesToInsert,
       },

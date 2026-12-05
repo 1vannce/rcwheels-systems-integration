@@ -1,15 +1,39 @@
 import type {
   PurchaseOrderSnapshot,
   PurchaseOrderSnapshotLine,
+  PurchaseOrderSnapshotSourceQuote,
   SupplierDto,
+  SupplierQuoteDto,
 } from "../types/purchasing.dto";
 import { moneyToCents, quantityToThousandths } from "./money.util";
+
+/** Freezes the supplier quote header and line prices into a PO version. */
+export function buildSourceQuoteSnapshot(
+  quote: SupplierQuoteDto,
+): PurchaseOrderSnapshotSourceQuote {
+  return {
+    quoteId: quote.quoteId,
+    supplierId: quote.supplierId,
+    versionNo: quote.versionNo,
+    deliveryTerms: quote.deliveryTerms,
+    leadTimeDays: quote.leadTimeDays,
+    expectedDeliveryDate: quote.expectedDeliveryDate
+      ? quote.expectedDeliveryDate.toISOString().slice(0, 10)
+      : null,
+    lines: quote.lines.map((line) => ({
+      purchaseRequisitionLineId: line.purchaseRequisitionLineId,
+      quotedQty: line.quotedQty,
+      unitPrice: line.unitPrice,
+    })),
+  };
+}
 
 /** Returns a normalized, deterministic snapshot of a PO version. */
 export function buildPurchaseOrderSnapshot(input: {
   supplier: SupplierDto;
   deliveryTerms: string | null;
   deliveryFee?: string;
+  sourceQuote?: PurchaseOrderSnapshotSourceQuote | null;
   lines: PurchaseOrderSnapshotLine[];
 }): PurchaseOrderSnapshot {
   const lines = [...input.lines]
@@ -34,6 +58,7 @@ export function buildPurchaseOrderSnapshot(input: {
     },
     deliveryTerms: input.deliveryTerms,
     deliveryFee: input.deliveryFee ?? "0.00",
+    sourceQuote: input.sourceQuote ?? null,
     lines,
   };
 }
@@ -43,6 +68,7 @@ export function serializePurchaseOrderSnapshot(input: {
   supplier: SupplierDto;
   deliveryTerms: string | null;
   deliveryFee?: string;
+  sourceQuote?: PurchaseOrderSnapshotSourceQuote | null;
   lines: PurchaseOrderSnapshotLine[];
 }): string {
   return JSON.stringify(buildPurchaseOrderSnapshot(input));
@@ -77,12 +103,87 @@ function isSnapshotLine(value: unknown): value is PurchaseOrderSnapshotLine {
   return true;
 }
 
+function isSourceQuote(value: unknown): value is PurchaseOrderSnapshotSourceQuote {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+
+  const quote = value as Partial<PurchaseOrderSnapshotSourceQuote>;
+
+  if (
+    typeof quote.quoteId !== "number" ||
+    typeof quote.supplierId !== "number" ||
+    typeof quote.versionNo !== "number"
+  ) {
+    return false;
+  }
+
+  if (
+    quote.deliveryTerms !== null &&
+    typeof quote.deliveryTerms !== "string"
+  ) {
+    return false;
+  }
+
+  if (
+    quote.leadTimeDays !== null &&
+    (typeof quote.leadTimeDays !== "number" ||
+      !Number.isInteger(quote.leadTimeDays) ||
+      quote.leadTimeDays < 0)
+  ) {
+    return false;
+  }
+
+  if (
+    quote.expectedDeliveryDate !== null &&
+    (typeof quote.expectedDeliveryDate !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(quote.expectedDeliveryDate))
+  ) {
+    return false;
+  }
+
+  if (!Array.isArray(quote.lines)) {
+    return false;
+  }
+
+  for (const line of quote.lines) {
+    if (!line || typeof line !== "object") {
+      return false;
+    }
+
+    const entry = line as {
+      purchaseRequisitionLineId?: unknown;
+      quotedQty?: unknown;
+      unitPrice?: unknown;
+    };
+
+    if (
+      typeof entry.purchaseRequisitionLineId !== "number" ||
+      typeof entry.quotedQty !== "string" ||
+      typeof entry.unitPrice !== "string"
+    ) {
+      return false;
+    }
+
+    try {
+      quantityToThousandths(entry.quotedQty);
+      moneyToCents(entry.unitPrice);
+    } catch {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 type StoredPurchaseOrderSnapshot = Omit<
   PurchaseOrderSnapshot,
-  "deliveryFee"
+  "deliveryFee" | "sourceQuote"
 > & {
   /** Missing on snapshots written before delivery fees existed. */
   deliveryFee?: string;
+  /** Missing on snapshots written before source quotes existed. */
+  sourceQuote?: PurchaseOrderSnapshotSourceQuote | null;
 };
 
 function isSnapshot(value: unknown): value is StoredPurchaseOrderSnapshot {
@@ -122,13 +223,22 @@ function isSnapshot(value: unknown): value is StoredPurchaseOrderSnapshot {
     }
   }
 
+  if (
+    snapshot.sourceQuote !== undefined &&
+    snapshot.sourceQuote !== null &&
+    !isSourceQuote(snapshot.sourceQuote)
+  ) {
+    return false;
+  }
+
   return Array.isArray(snapshot.lines) && snapshot.lines.every(isSnapshotLine);
 }
 
 /**
  * Parses a stored snapshot for display. Malformed JSON or an unexpected shape
  * returns null so one bad revision cannot break the review screen. Snapshots
- * written before delivery fees existed read back as a zero fee.
+ * written before delivery fees or source quotes existed read back with a zero
+ * fee and no source quote.
  */
 export function tryParsePurchaseOrderSnapshot(
   snapshot: string,
@@ -140,7 +250,11 @@ export function tryParsePurchaseOrderSnapshot(
       return null;
     }
 
-    return { ...parsed, deliveryFee: parsed.deliveryFee ?? "0.00" };
+    return {
+      ...parsed,
+      deliveryFee: parsed.deliveryFee ?? "0.00",
+      sourceQuote: parsed.sourceQuote ?? null,
+    };
   } catch {
     return null;
   }

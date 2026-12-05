@@ -22,6 +22,10 @@ import {
 import { createItem, createRequisitionLine } from "@/test/stock-fixtures";
 
 import { createPurchaseOrderService } from "./purchase-order.create.service";
+import {
+  createSupplierQuoteService,
+  reviseSupplierQuoteService,
+} from "./supplier-quote.service";
 
 describeWithDatabase("purchase order create service", () => {
   let people: Record<AppRole, AppUser>;
@@ -33,8 +37,8 @@ describeWithDatabase("purchase order create service", () => {
 
   afterAll(closeDatabase);
 
-  async function setupOpenPr(options: { status?: "open" | "covered" | "cancelled"; quantity?: string } = {}) {
-    const itemId = await createItem("PO-SVC-1", "0");
+  async function setupOpenPr(options: { status?: "open" | "covered" | "cancelled"; quantity?: string; itemCode?: string } = {}) {
+    const itemId = await createItem(options.itemCode ?? "PO-SVC-1", "0");
     const request = await createRequisitionLine(
       people.requester.userId,
       itemId,
@@ -126,11 +130,13 @@ describeWithDatabase("purchase order create service", () => {
       versionNo: 1,
       changedBy: people.purchasing_staff.userId,
       budgetOk: null,
+      sourceQuoteId: null,
     });
     expect(JSON.parse(revision.snapshot)).toMatchObject({
       supplier: { supplierId: source.supplierId, supplierName: "Sugbo Tire Trading" },
       deliveryTerms: "Deliver to Bay 2",
       deliveryFee: "150.00",
+      sourceQuote: null,
       lines: [{ purchaseRequisitionLineId: source.purchaseRequisitionLineId, orderedQty: "6" }],
     });
 
@@ -150,6 +156,168 @@ describeWithDatabase("purchase order create service", () => {
         entityId: purchaseOrderId,
       }),
     );
+  });
+
+  it("records the source quote on version 1 and freezes it in the snapshot", async () => {
+    const source = await setupOpenPr();
+    const quote = await createSupplierQuoteService(people.purchasing_staff, {
+      purchaseRequisitionId: source.purchaseRequisitionId,
+      supplierId: source.supplierId,
+      deliveryTerms: "Quote terms: deliver to Bay 2",
+      deliveryFee: "100.00",
+      leadTimeDays: 2,
+      expectedDeliveryDate: new Date("2026-12-20"),
+      availabilityNote: null,
+      lines: [
+        {
+          purchaseRequisitionLineId: source.purchaseRequisitionLineId,
+          quotedQty: "6",
+          unitPrice: "1400",
+        },
+      ],
+    });
+
+    const { purchaseOrderId } = await createPurchaseOrderService(
+      people.purchasing_staff,
+      {
+        purchaseRequisitionId: source.purchaseRequisitionId,
+        supplierId: source.supplierId,
+        sourceQuoteId: quote.quoteId,
+        deliveryTerms: "PO terms: deliver to Bay 2",
+        deliveryFee: "100.00",
+        lines: [
+          {
+            purchaseRequisitionLineId: source.purchaseRequisitionLineId,
+            orderedQty: "6",
+            unitPrice: "1400",
+          },
+        ],
+      },
+    );
+
+    const [revision] = await db
+      .select()
+      .from(purchaseOrderRevisions)
+      .where(eq(purchaseOrderRevisions.purchaseOrderId, purchaseOrderId));
+
+    expect(revision.sourceQuoteId).toBe(quote.quoteId);
+    expect(JSON.parse(revision.snapshot)).toMatchObject({
+      deliveryTerms: "PO terms: deliver to Bay 2",
+      deliveryFee: "100.00",
+      sourceQuote: {
+        quoteId: quote.quoteId,
+        supplierId: source.supplierId,
+        versionNo: 1,
+        deliveryTerms: "Quote terms: deliver to Bay 2",
+        leadTimeDays: 2,
+        expectedDeliveryDate: "2026-12-20",
+        lines: [
+          {
+            purchaseRequisitionLineId: source.purchaseRequisitionLineId,
+            quotedQty: "6.000",
+            unitPrice: "1400.00",
+          },
+        ],
+      },
+      lines: [
+        {
+          purchaseRequisitionLineId: source.purchaseRequisitionLineId,
+          orderedQty: "6",
+        },
+      ],
+    });
+
+    await reviseSupplierQuoteService(people.purchasing_staff, {
+      quoteId: quote.quoteId,
+      deliveryTerms: "Revised quote terms",
+      deliveryFee: "120.00",
+      leadTimeDays: 1,
+      expectedDeliveryDate: new Date("2026-12-19"),
+      availabilityNote: null,
+      lines: [
+        {
+          purchaseRequisitionLineId: source.purchaseRequisitionLineId,
+          quotedQty: "6",
+          unitPrice: "1500",
+        },
+      ],
+    });
+
+    const [unchanged] = await db
+      .select()
+      .from(purchaseOrderRevisions)
+      .where(eq(purchaseOrderRevisions.purchaseOrderId, purchaseOrderId));
+
+    expect(JSON.parse(unchanged.snapshot).sourceQuote).toMatchObject({
+      quoteId: quote.quoteId,
+      versionNo: 1,
+      lines: [
+        {
+          purchaseRequisitionLineId: source.purchaseRequisitionLineId,
+          unitPrice: "1400.00",
+        },
+      ],
+    });
+  });
+
+  it("refuses a source quote from another PR or another supplier", async () => {
+    const source = await setupOpenPr();
+    const other = await setupOpenPr({ itemCode: "PO-SVC-2" });
+    const quote = await createSupplierQuoteService(people.purchasing_staff, {
+      purchaseRequisitionId: source.purchaseRequisitionId,
+      supplierId: source.supplierId,
+      deliveryTerms: null,
+      deliveryFee: "0.00",
+      leadTimeDays: null,
+      expectedDeliveryDate: null,
+      availabilityNote: null,
+      lines: [
+        {
+          purchaseRequisitionLineId: source.purchaseRequisitionLineId,
+          quotedQty: "6",
+          unitPrice: "1400",
+        },
+      ],
+    });
+
+    await expect(
+      createPurchaseOrderService(people.purchasing_staff, {
+        purchaseRequisitionId: other.purchaseRequisitionId,
+        supplierId: other.supplierId,
+        sourceQuoteId: quote.quoteId,
+        deliveryTerms: null,
+        deliveryFee: "0.00",
+        lines: [
+          {
+            purchaseRequisitionLineId: other.purchaseRequisitionLineId,
+            orderedQty: "1",
+            unitPrice: "1500",
+          },
+        ],
+      }),
+    ).rejects.toThrow("does not belong to this purchase request");
+
+    const [otherSupplier] = await db
+      .insert(suppliers)
+      .values({ supplierName: "Another Quote Supplier" })
+      .returning();
+
+    await expect(
+      createPurchaseOrderService(people.purchasing_staff, {
+        purchaseRequisitionId: source.purchaseRequisitionId,
+        supplierId: otherSupplier.supplierId,
+        sourceQuoteId: quote.quoteId,
+        deliveryTerms: null,
+        deliveryFee: "0.00",
+        lines: [
+          {
+            purchaseRequisitionLineId: source.purchaseRequisitionLineId,
+            orderedQty: "6",
+            unitPrice: "1400",
+          },
+        ],
+      }),
+    ).rejects.toThrow("belongs to another supplier");
   });
 
   it("refuses a non-positive unit price at the service boundary", async () => {

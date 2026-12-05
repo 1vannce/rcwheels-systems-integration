@@ -33,9 +33,12 @@ export function EditPurchaseOrderForm({
   context: PurchaseOrderEditContextDto;
 }) {
   const [result, formAction] = useActionState(updatePurchaseOrderAction, null);
-  const { order, sourceLines, suppliers } = context;
+  const { order, sourceLines, suppliers, quotes } = context;
   const sourceByLine = new Map(
     sourceLines.map((line) => [line.purchaseRequisitionLineId, line]),
+  );
+  const currentRevision = order.revisions.find(
+    (revision) => revision.versionNo === order.currentVersion,
   );
   const [quantities, setQuantities] = useState<Record<number, string>>(() =>
     Object.fromEntries(
@@ -47,7 +50,62 @@ export function EditPurchaseOrderForm({
       order.lines.map((line) => [line.purchaseRequisitionLineId, line.unitPrice]),
     ),
   );
+  const [supplierId, setSupplierId] = useState(String(order.supplierId));
+  const [deliveryTerms, setDeliveryTerms] = useState(
+    order.deliveryTerms ?? "",
+  );
   const [deliveryFee, setDeliveryFee] = useState(order.deliveryFee);
+  const [sourceQuoteId, setSourceQuoteId] = useState<number | null>(
+    currentRevision?.sourceQuoteId ?? null,
+  );
+  const [selectedQuoteId, setSelectedQuoteId] = useState("");
+
+  function applyQuote(quoteId: number) {
+    const quote = quotes.find((entry) => entry.quoteId === quoteId);
+
+    if (!quote) {
+      return;
+    }
+
+    const nextQuantities: Record<number, string> = {};
+    const nextPrices: Record<number, string> = {};
+
+    for (const line of order.lines) {
+      const quoteLine = quote.lines.find(
+        (entry) =>
+          entry.purchaseRequisitionLineId ===
+          line.purchaseRequisitionLineId,
+      );
+      const available =
+        sourceByLine.get(line.purchaseRequisitionLineId)?.remainingQty ??
+        line.orderedQty;
+
+      if (!quoteLine) {
+        nextQuantities[line.purchaseRequisitionLineId] = "";
+        nextPrices[line.purchaseRequisitionLineId] = "";
+        continue;
+      }
+
+      const availableValue = Number(available);
+      const quotedValue = Number(quoteLine.quotedQty);
+      nextQuantities[line.purchaseRequisitionLineId] =
+        Number.isFinite(availableValue) &&
+        Number.isFinite(quotedValue) &&
+        quotedValue > 0
+          ? quotedValue <= availableValue
+            ? quoteLine.quotedQty
+            : available
+          : "";
+      nextPrices[line.purchaseRequisitionLineId] = quoteLine.unitPrice;
+    }
+
+    setSupplierId(String(quote.supplierId));
+    setDeliveryTerms(quote.deliveryTerms ?? "");
+    setDeliveryFee(quote.deliveryFee);
+    setSourceQuoteId(quote.quoteId);
+    setQuantities(nextQuantities);
+    setUnitPrices(nextPrices);
+  }
 
   const payload = order.lines
     .filter(
@@ -93,7 +151,52 @@ export function EditPurchaseOrderForm({
       </div>
 
       <input type="hidden" name="purchaseOrderId" value={order.purchaseOrderId} />
+      {sourceQuoteId !== null && (
+        <input type="hidden" name="sourceQuoteId" value={sourceQuoteId} />
+      )}
       <input type="hidden" name="lines" value={JSON.stringify(payload)} />
+
+      {quotes.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="loadQuote">Load a supplier quote</Label>
+          <select
+            id="loadQuote"
+            value={selectedQuoteId}
+            onChange={(event) => {
+              const value = event.target.value;
+              setSelectedQuoteId(value);
+
+              if (value) {
+                applyQuote(Number(value));
+              }
+            }}
+            className={selectClass}
+          >
+            <option value="">Keep current values</option>
+            {quotes.map((quote) => (
+              <option key={quote.quoteId} value={quote.quoteId}>
+                {quote.supplierName} · v{quote.versionNo}
+              </option>
+            ))}
+          </select>
+          <p className="text-xs text-muted-foreground">
+            Loading a quote replaces the supplier, terms, fee, quantities, and
+            prices. Saving creates a new version for Accounting.
+          </p>
+          {sourceQuoteId !== null && (
+            <button
+              type="button"
+              className="text-left text-xs text-primary underline-offset-4 hover:underline"
+              onClick={() => {
+                setSourceQuoteId(null);
+                setSelectedQuoteId("");
+              }}
+            >
+              Clear source quote
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
@@ -102,7 +205,8 @@ export function EditPurchaseOrderForm({
             id="supplierId"
             name="supplierId"
             required
-            defaultValue={String(order.supplierId)}
+            value={supplierId}
+            onChange={(event) => setSupplierId(event.target.value)}
             className={selectClass}
           >
             {suppliers.map((supplier) => (
@@ -120,7 +224,8 @@ export function EditPurchaseOrderForm({
             name="deliveryTerms"
             rows={2}
             maxLength={300}
-            defaultValue={order.deliveryTerms ?? ""}
+            value={deliveryTerms}
+            onChange={(event) => setDeliveryTerms(event.target.value)}
             className={textareaClass}
             placeholder="Lead time, delivery arrangement, or other terms"
           />
