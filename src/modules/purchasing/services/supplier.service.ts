@@ -1,6 +1,6 @@
 import "server-only";
 
-import { db } from "@/db";
+import { db, type Tx } from "@/db";
 import {
   BlockedActionError,
   recordAudit,
@@ -100,23 +100,20 @@ export async function listSuppliersService(): Promise<SupplierDto[]> {
 
 /**
  * Suppliers paired with performance metrics computed from purchase orders,
- * supplier receipts, and supplier discrepancy reports.
+ * supplier receipts, and supplier discrepancy reports. The caller enforces
+ * access; the Purchasing directory and the Accounting review share this build.
  */
-export async function listSupplierEvaluationsService(
-  actor: AppUser,
+export async function buildSupplierEvaluations(
+  tx: Tx,
 ): Promise<SupplierEvaluationDto[]> {
-  if (actor.role !== "purchasing_staff" && actor.role !== "system_administrator") {
-    return [];
-  }
-
   const [supplierRows, orderRows, orderLineRows, receiptRows, receiptLineRows, discrepancyRows] =
     await Promise.all([
-      findSuppliers(db),
-      findSupplierOrderRows(db),
-      findSupplierOrderLineRows(db),
-      findSupplierReceiptRows(db),
-      findSupplierReceiptLineRows(db),
-      findSupplierDiscrepancyRows(db),
+      findSuppliers(tx),
+      findSupplierOrderRows(tx),
+      findSupplierOrderLineRows(tx),
+      findSupplierReceiptRows(tx),
+      findSupplierReceiptLineRows(tx),
+      findSupplierDiscrepancyRows(tx),
     ]);
 
   const bySupplier = new Map<
@@ -254,6 +251,20 @@ export async function listSupplierEvaluationsService(
       lastReceivedAt: metrics.lastReceivedAt,
     };
   });
+}
+
+/** Supplier evaluations for the supplier directory; other roles get none. */
+export async function listSupplierEvaluationsService(
+  actor: AppUser,
+): Promise<SupplierEvaluationDto[]> {
+  if (
+    actor.role !== "purchasing_staff" &&
+    actor.role !== "system_administrator"
+  ) {
+    return [];
+  }
+
+  return buildSupplierEvaluations(db);
 }
 
 /** Creates a supplier record. Restricted to Purchasing Staff (BR-PU-04). */

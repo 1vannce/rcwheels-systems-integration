@@ -1,9 +1,10 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, expect, it } from "vitest";
 
 import { db } from "@/db";
 import {
   purchaseOrderLines,
+  purchaseOrderRevisions,
   purchaseOrders,
   purchaseRequisitionLines,
   purchaseRequisitions,
@@ -27,6 +28,10 @@ import {
 } from "../repositories/purchase-order.repository";
 import { serializePurchaseOrderSnapshot } from "../utils/purchase-order-snapshot.util";
 import { getPurchaseOrderReviewContextService } from "./purchase-order.review-context.service";
+import {
+  createSupplierQuoteService,
+  reviseSupplierQuoteService,
+} from "./supplier-quote.service";
 
 describeWithDatabase("purchase order review context service", () => {
   let people: Record<AppRole, AppUser>;
@@ -237,6 +242,114 @@ describeWithDatabase("purchase order review context service", () => {
         }),
       ],
     });
+  });
+
+  it("returns the PO source quote, latest offers, and supplier metrics", async () => {
+    const source = await setupPo();
+    const sourceQuote = await createSupplierQuoteService(
+      people.purchasing_staff,
+      {
+        purchaseRequisitionId: source.purchaseRequisitionId,
+        supplierId: source.revisedSupplier.supplierId,
+        deliveryTerms: "Quote v1 terms",
+        deliveryFee: "100.00",
+        leadTimeDays: 4,
+        expectedDeliveryDate: new Date("2026-12-20"),
+        availabilityNote: null,
+        lines: [
+          {
+            purchaseRequisitionLineId: source.purchaseRequisitionLineId,
+            quotedQty: "6",
+            unitPrice: "1400",
+          },
+        ],
+      },
+    );
+
+    await db
+      .update(purchaseOrderRevisions)
+      .set({ sourceQuoteId: sourceQuote.quoteId })
+      .where(
+        and(
+          eq(
+            purchaseOrderRevisions.purchaseOrderId,
+            source.purchaseOrderId,
+          ),
+          eq(purchaseOrderRevisions.versionNo, 1),
+        ),
+      );
+
+    const latestQuote = await reviseSupplierQuoteService(
+      people.purchasing_staff,
+      {
+        quoteId: sourceQuote.quoteId,
+        deliveryTerms: "Quote v2 terms",
+        deliveryFee: "120.00",
+        leadTimeDays: 3,
+        expectedDeliveryDate: new Date("2026-12-19"),
+        availabilityNote: null,
+        lines: [
+          {
+            purchaseRequisitionLineId: source.purchaseRequisitionLineId,
+            quotedQty: "6",
+            unitPrice: "1450",
+          },
+        ],
+      },
+    );
+
+    const [otherSupplier] = await db
+      .insert(suppliers)
+      .values({ supplierName: "Other Quote Supplier" })
+      .returning();
+    await createSupplierQuoteService(people.purchasing_staff, {
+      purchaseRequisitionId: source.purchaseRequisitionId,
+      supplierId: otherSupplier.supplierId,
+      deliveryTerms: null,
+      deliveryFee: "0.00",
+      leadTimeDays: null,
+      expectedDeliveryDate: null,
+      availabilityNote: null,
+      lines: [
+        {
+          purchaseRequisitionLineId: source.purchaseRequisitionLineId,
+          quotedQty: "6",
+          unitPrice: "1500",
+        },
+      ],
+    });
+
+    const context = await getPurchaseOrderReviewContextService(
+      people.accounting_associate,
+      source.purchaseOrderId,
+    );
+
+    expect(context?.quoteComparison).not.toBeNull();
+    expect(context?.quoteComparison?.sourceQuote).toMatchObject({
+      quoteId: sourceQuote.quoteId,
+      versionNo: 1,
+      deliveryTerms: "Quote v1 terms",
+      deliveryFee: "100.00",
+    });
+    expect(context?.quoteComparison?.quotes).toHaveLength(2);
+    expect(
+      context?.quoteComparison?.quotes.find(
+        (quote) => quote.supplierId === source.revisedSupplier.supplierId,
+      ),
+    ).toMatchObject({
+      quoteId: latestQuote.quoteId,
+      versionNo: 2,
+      deliveryFee: "120.00",
+    });
+    expect(
+      context?.quoteComparison?.suppliers
+        .map((supplier) => supplier.supplierId)
+        .sort((a, b) => a - b),
+    ).toEqual(
+      [source.revisedSupplier.supplierId, otherSupplier.supplierId].sort(
+        (a, b) => a - b,
+      ),
+    );
   });
 
   it("allows the system administrator to read the context", async () => {
