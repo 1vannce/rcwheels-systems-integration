@@ -20,6 +20,7 @@ Domain terms are in [GLOSSARY.md](GLOSSARY.md). Use its words in code, UI, and d
 
 - Install with `npm install`; npm is the package manager and `package-lock.json` is committed.
 - `npm run dev` starts the app at http://localhost:3000.
+- `npm run dev:secure` is the same, with the team's secrets injected from Infisical (needs the Infisical CLI and `infisical login`; `.infisical.yaml` links the project).
 - `npm run lint` runs ESLint across the repo.
 - `npm run test:run` runs Vitest once. `npm run test` is watch mode, so do not use it in CI.
 - Single test: `npm run test:run -- src/app/api/health/route.test.ts`.
