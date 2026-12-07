@@ -89,7 +89,15 @@ export const ReceiveSupplierDeliverySchema = z.object({
   purchaseOrderId: id,
   deliveryReceiptNo: z.string().trim().min(1, "Enter the delivery receipt number.").max(60),
   invoiceNo: z.string().trim().max(60).optional().default(""),
+  deliveredByName: z.string().trim().max(120).optional(),
   lines: z.array(ReceiveSupplierDeliveryLineSchema).min(1, "Record at least one delivered line."),
 });
 
 export type ReceiveSupplierDeliveryInput = z.infer<typeof ReceiveSupplierDeliverySchema>;
+
+/** Signing a recorded supplier receipt records who attested to it and when. */
+export const SignSupplierReceiptSchema = z.object({
+  supplierReceiptId: id,
+});
+
+export type SignSupplierReceiptInput = z.infer<typeof SignSupplierReceiptSchema>;

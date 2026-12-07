@@ -32,6 +32,7 @@ export {
 } from "./services/purchase-requisition.lists.service";
 export { formatPoNumber } from "./utils/po-number.util";
 export { formatPrNumber } from "./utils/pr-number.util";
+export { formatCents, lineTotalCents, moneyToCents, sumCents } from "./utils/money.util";
 export {
   createSupplierService,
   listSupplierEvaluationsService,

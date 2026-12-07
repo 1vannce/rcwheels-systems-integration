@@ -236,3 +236,32 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Paper output for printable records such as the Supplier Receipt. The app
+   chrome is hidden with Tailwind's print variant; these rules strip the
+   on-screen card so only the document prints. */
+@media print {
+  @page {
+    size: A4;
+    margin: 16mm;
+  }
+
+  body {
+    background: #fff;
+  }
+
+  .print-document {
+    max-width: none;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    background: #fff;
+    color: #000;
+    box-shadow: none;
+  }
+
+  .print-document tr {
+    break-inside: avoid;
+  }
+}
+

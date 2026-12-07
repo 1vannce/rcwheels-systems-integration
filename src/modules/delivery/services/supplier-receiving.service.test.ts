@@ -406,6 +406,7 @@ describeWithDatabase("supplier receiving", () => {
       data.set("purchaseOrderId", String(purchaseOrderId));
       data.set("deliveryReceiptNo", "DR-3001");
       data.set("invoiceNo", "");
+      data.set("deliveredByName", "Rey Delgado");
       data.set(
         "lines",
         JSON.stringify([
@@ -477,7 +478,9 @@ describeWithDatabase("supplier receiving", () => {
         expect(await onHand(po.lines[0].itemId)).toBe("10.000");
 
         const [receipt] = await db.select().from(supplierReceipts);
+        expect(result).toMatchObject({ supplierReceiptId: receipt.supplierReceiptId });
         expect(receipt.receivedBy).toBe(people.inventory_custodian.userId);
+        expect(receipt.deliveredByName).toBe("Rey Delgado");
         expect(receipt.invoiceNo).toBeNull();
     });
   });

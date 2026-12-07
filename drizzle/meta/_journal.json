@@ -64,6 +64,13 @@
       "when": 1796481181008,
       "tag": "0008_magical_maginty",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796662577497,
+      "tag": "0009_unusual_genesis",
+      "breakpoints": true
     }
   ]
 }

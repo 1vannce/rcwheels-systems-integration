@@ -44,13 +44,14 @@ export function AppShell({
   return (
     <SidebarProvider>
       <AppSidebar
+        className="print:hidden"
         user={user}
         roleLabel={roleLabels[user.role]}
         navigation={navigation}
         unreadCount={unreadCount}
       />
       <SidebarInset className="md:peer-data-[variant=inset]:shadow-none md:peer-data-[variant=inset]:ring-1 md:peer-data-[variant=inset]:ring-sidebar-border">
-        <header className="sticky top-0 z-10 flex md:rounded-t-xl h-14 shrink-0 items-center gap-2 border-b bg-background/95 backdrop-blur-sm supports-[backdrop-filter]:bg-background/80">
+        <header className="sticky top-0 z-10 flex md:rounded-t-xl h-14 shrink-0 items-center gap-2 border-b bg-background/95 backdrop-blur-sm supports-[backdrop-filter]:bg-background/80 print:hidden">
           <div className="flex min-w-0 items-center gap-2 px-4">
             <SidebarTrigger className="-ml-1" />
             <Separator
@@ -90,7 +91,7 @@ export function AppShell({
             </div>
           )}
         </header>
-        <main className="flex w-full max-w-[1440px] flex-1 flex-col gap-5 px-4 py-5 md:px-6 md:py-6">
+        <main className="flex w-full max-w-[1440px] flex-1 flex-col gap-5 px-4 py-5 md:px-6 md:py-6 print:max-w-none print:p-0">
           {children}
         </main>
       </SidebarInset>
