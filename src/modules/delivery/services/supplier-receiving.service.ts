@@ -137,6 +137,7 @@ export async function receiveSupplierDelivery(
       receivedBy: actor.userId,
       deliveryReceiptNo: input.deliveryReceiptNo,
       invoiceNo: input.invoiceNo || null,
+      deliveredByName: input.deliveredByName || null,
     });
     const receiptLines = await insertSupplierReceiptLines(
       tx,
@@ -205,6 +206,7 @@ export async function receiveSupplierDelivery(
         purchaseOrderId,
         deliveryReceiptNo: input.deliveryReceiptNo,
         invoiceNo: input.invoiceNo || null,
+        deliveredByName: input.deliveredByName || null,
         previousStatus: purchaseOrder.status,
         purchaseOrderStatus,
         ...followUp,

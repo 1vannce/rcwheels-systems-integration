@@ -18,6 +18,13 @@ export {
   listSupplierReceiptsForOrder,
   receiveSupplierDelivery,
 } from "./services/supplier-receiving.service";
+// Supplier receipt document: read it for printing and sign it once.
+export {
+  getSupplierReceiptDetailService,
+  signSupplierReceiptService,
+  supplierReceiptViewRoles,
+} from "./services/supplier-receipt-document.service";
+export { formatSupplierReceiptNumber } from "./utils/receipt-number.util";
 // Supplier Discrepancy Reports: what was wrong and what the supplier agreed to.
 export {
   agreeSupplierDiscrepancy,
@@ -40,6 +47,9 @@ export type {
   PendingDelivery,
   ReturnInspectionResult,
   ReturnLineToInspect,
+  SupplierReceiptDetail,
+  SupplierReceiptLineDetail,
   SupplierReceiptResult,
   SupplierReceiptSummary,
+  SupplierReceiptSupplier,
 } from "./types/delivery.type";

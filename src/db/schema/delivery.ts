@@ -33,14 +33,19 @@ export const supplierReceipts = pgTable(
       .references(() => users.userId),
     deliveryReceiptNo: text("delivery_receipt_no").notNull(),
     invoiceNo: text("invoice_no"),
+    // The supplier's delivery personnel, printed on the supplier receipt.
+    deliveredByName: text("delivered_by_name"),
     receivedAt: timestamp("received_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    // Blank until the Custodian signs the recorded supplier receipt.
+    signedBy: integer("signed_by").references(() => users.userId),
     signedAt: timestamp("signed_at", { withTimezone: true }),
   },
   (t) => [
     index("supplier_receipts_purchase_order_idx").on(t.purchaseOrderId),
     index("supplier_receipts_received_by_idx").on(t.receivedBy),
+    index("supplier_receipts_signed_by_idx").on(t.signedBy),
   ],
 ).enableRLS();
 

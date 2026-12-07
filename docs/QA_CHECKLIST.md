@@ -744,6 +744,23 @@ the Inventory Custodian. Supplier Discrepancy Reports (SDRs) are at
       stock rises above the point, the next crossing alerts again.
 - [ ] **QA-SR-20** — A reorder point of zero never alerts.
 
+### 9.5 Supplier receipt document
+
+- [ ] **QA-SR-21** — Recording a delivery opens `/delivery/receipts/<id>`. The page
+      shows the SR number, supplier and contact details, PO number, the supplier's
+      delivery receipt number, the invoice number, the delivered-by name when one
+      was entered, and each line's ordered, delivered, accepted, and rejected
+      quantities with the accepted value.
+- [ ] **QA-SR-22** — The Custodian sees **Sign receipt** while the receipt is
+      unsigned. Signing marks it **Signed** with the signer and time, and a second
+      attempt is refused. Signing posts no stock movement and changes no PO status.
+- [ ] **QA-SR-23** — **Print receipt** hides the app navigation, buttons, and
+      attachments and prints the document on A4 with the received-by and
+      delivered-by signature blocks.
+- [ ] **QA-SR-24** — `delivery@`, `purchasing@`, `accounting@`, and `admin@` can
+      open a receipt; a requester, requisition approver, or inventory manager ends
+      at `/forbidden`. Only the Custodian can sign.
+
 **Not built yet** (do not run): attaching delivery receipts, invoices, or photos
 to a receipt or report.
 

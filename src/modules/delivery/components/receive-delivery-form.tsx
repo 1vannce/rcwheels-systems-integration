@@ -1,14 +1,17 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { useRouter } from "next/navigation";
 
 import { FormMessage } from "@/components/ui/form-message";
 import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
-import type { ActionResult } from "@/modules/core";
 import type { PurchaseOrderLineDto } from "@/modules/purchasing";
 
-import { receiveSupplierDeliveryAction } from "../actions/supplier-receiving.actions";
+import {
+  receiveSupplierDeliveryAction,
+  type ReceiveSupplierDeliveryActionResult,
+} from "../actions/supplier-receiving.actions";
 import { formatQuantity } from "../utils/quantity.util";
 import {
   emptyReceivingLine,
@@ -27,8 +30,8 @@ const quantityFields = [
 /**
  * The Custodian records one supplier delivery: the receipt numbers, then the
  * delivered, accepted, and rejected quantity of each PO line that arrived.
- * `lines` holds the lines still outstanding. It is empty once the PO closes;
- * the form stays mounted so the success message survives that refresh.
+ * `lines` holds the lines still outstanding. On success the app opens the
+ * printable Supplier Receipt for the delivery just recorded.
  */
 export function ReceiveDeliveryForm({
   purchaseOrderId,
@@ -37,18 +40,23 @@ export function ReceiveDeliveryForm({
   purchaseOrderId: number;
   lines: PurchaseOrderLineDto[];
 }) {
+  const router = useRouter();
   const [deliveryReceiptNo, setDeliveryReceiptNo] = useState("");
   const [invoiceNo, setInvoiceNo] = useState("");
+  const [deliveredByName, setDeliveredByName] = useState("");
   const [drafts, setDrafts] = useState<Record<number, ReceivingLineDraft>>({});
   // Entries are cleared only on success, so a refusal keeps what was typed.
-  const [result, formAction] = useActionState(
-    async (previous: ActionResult | null, formData: FormData) => {
+  const [result, formAction] = useActionState<ReceiveSupplierDeliveryActionResult | null, FormData>(
+    async (previous, formData) => {
       const next = await receiveSupplierDeliveryAction(previous, formData);
 
-      if (next.ok) {
+      if (next.ok && next.supplierReceiptId) {
         setDeliveryReceiptNo("");
         setInvoiceNo("");
+        setDeliveredByName("");
         setDrafts({});
+        // Open the printable supplier receipt for the delivery just recorded.
+        router.push(`/delivery/receipts/${next.supplierReceiptId}?recorded=1`);
       }
 
       return next;
@@ -97,7 +105,7 @@ export function ReceiveDeliveryForm({
       <input type="hidden" name="lines" value={payload} />
       <FormMessage result={result} />
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
         <label className="flex flex-col gap-1 text-sm">
           <span>Delivery receipt number</span>
           <Input
@@ -115,6 +123,16 @@ export function ReceiveDeliveryForm({
             maxLength={60}
             value={invoiceNo}
             onChange={(event) => setInvoiceNo(event.target.value)}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          <span>Delivered by (optional)</span>
+          <Input
+            name="deliveredByName"
+            maxLength={120}
+            placeholder="Supplier representative"
+            value={deliveredByName}
+            onChange={(event) => setDeliveredByName(event.target.value)}
           />
         </label>
       </div>

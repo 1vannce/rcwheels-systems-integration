@@ -340,7 +340,7 @@ flowchart TD
 | ID | Rule | Basis | Status |
 | --- | --- | --- | --- |
 | BR-SR-01 | Goods are received only against a Placed or Partially Received PO. | Proposal | Built |
-| BR-SR-02 | A receipt records the delivery receipt number, invoice number, who received it, and the delivered quantity per line. The Inventory Custodian records it. Delivery or Operations personnel may view the receiving queue but not record a receipt. | Proposal | Built |
+| BR-SR-02 | A receipt records the delivery receipt number, invoice number, who received it, and the delivered quantity per line. The supplier representative's name may also be recorded. The Inventory Custodian records it. Delivery or Operations personnel may view the receiving queue but not record a receipt. | Proposal | Built |
 | BR-SR-03 | Only the Inventory Custodian inspects. The Custodian checks each line and records accepted quantity, rejected quantity, and notes. Accepted plus rejected must equal the delivered quantity, and rejected items need a note. Partial acceptance is allowed. | Proposal | Built |
 | BR-SR-04 | Each delivery is checked against the PO line's outstanding balance (ordered minus cancelled minus accepted), not the original ordered quantity. A PO of 10 with 6 accepted has 4 outstanding. Rejected quantity stays outstanding. | Test scenario 5 | Built |
 | BR-SR-05 | Accepted quantity posts to stock once per receipt line, at the PO line price. Rejected quantity never enters stock. | Plan rule 3 | Built |
@@ -351,6 +351,7 @@ flowchart TD
 | BR-SR-10 | An accepted receipt notifies the Custodian of each request in Awaiting Stock that can still reserve a received item (connector D). It changes no request and never posts stock a second time. | PLAN section 5 | Built |
 | BR-SR-11 | Supporting documents (delivery receipt, invoice, photos) are attached to the receipt or SDR. | Proposal | Planned for the screen; the upload service and per-record role checks are built |
 | BR-SR-12 | Stock already posted can go back to the supplier only through a return that reverses the stock and the value. | PLAN section 7 | Built |
+| BR-SR-13 | Every recorded supplier receipt opens as a printable Supplier Receipt with an SR number, the supplier, the PO, the supplier's delivery receipt number, the invoice number, the inspected quantities, and the accepted value. The Custodian signs it once in the system; signing records who signed and when, writes an audit entry, and changes no stock and no PO figure. | Prototype addition | Built |
 
 ---
 

@@ -11,7 +11,10 @@ import {
   requireRole,
   requireScreen,
 } from "@/modules/core";
-import { listSupplierReceiptsForOrder } from "@/modules/delivery";
+import {
+  formatSupplierReceiptNumber,
+  listSupplierReceiptsForOrder,
+} from "@/modules/delivery";
 import { ReceiveDeliveryForm } from "@/modules/delivery/components/receive-delivery-form";
 import { compareQuantities } from "@/modules/inventory";
 import { formatPoNumber, listPurchaseOrdersForReceivingService } from "@/modules/purchasing";
@@ -88,11 +91,29 @@ export default async function ReceiveDeliveryPage({
               <div key={receipt.supplierReceiptId} className="space-y-3 rounded-lg border bg-card p-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <div>
-                    <p className="font-medium">DR {receipt.deliveryReceiptNo}</p>
+                    <p className="font-medium">
+                      {formatSupplierReceiptNumber(receipt.supplierReceiptId)} · DR{" "}
+                      {receipt.deliveryReceiptNo}
+                    </p>
                     <p className="text-xs text-muted-foreground">
                       {receipt.invoiceNo ? `Invoice ${receipt.invoiceNo} · ` : ""}
-                      Received by {receipt.receivedByName} on {dateFormat.format(receipt.receivedAt)}
+                      {receipt.deliveredByName
+                        ? `Delivered by ${receipt.deliveredByName} · `
+                        : ""}
+                      Received by {receipt.receivedByName} on{" "}
+                      {dateFormat.format(receipt.receivedAt)}
                     </p>
+                  </div>
+                  <div className="flex flex-col gap-1 sm:items-end">
+                    <Link
+                      href={`/delivery/receipts/${receipt.supplierReceiptId}`}
+                      className="text-sm font-medium underline underline-offset-4"
+                    >
+                      Open supplier receipt
+                    </Link>
+                    <span className="text-xs text-muted-foreground">
+                      {receipt.signedAt ? "Signed" : "Unsigned"}
+                    </span>
                   </div>
                 </div>
                 <DocumentAttachments

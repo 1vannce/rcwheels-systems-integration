@@ -105,6 +105,52 @@ export type SupplierReceiptSummary = {
   purchaseOrderId: number;
   deliveryReceiptNo: string;
   invoiceNo: string | null;
+  deliveredByName: string | null;
   receivedByName: string;
   receivedAt: Date;
+  signedAt: Date | null;
+};
+
+/** The supplier's details as printed on its receipt. */
+export type SupplierReceiptSupplier = {
+  supplierName: string;
+  contactPerson: string | null;
+  contactDetails: string | null;
+  address: string | null;
+};
+
+/** One inspected line as the printed supplier receipt shows it. */
+export type SupplierReceiptLineDetail = {
+  supplierReceiptLineId: number;
+  purchaseOrderLineId: number;
+  itemCode: string;
+  itemName: string;
+  unit: string;
+  orderedQty: string;
+  deliveredQty: string;
+  acceptedQty: string;
+  rejectedQty: string;
+  unitPrice: string;
+  inspectionNotes: string | null;
+};
+
+/**
+ * A recorded supplier receipt with everything its printable document needs:
+ * the supplier, the PO it answers, the inspected lines, and the sign-off.
+ */
+export type SupplierReceiptDetail = {
+  supplierReceiptId: number;
+  purchaseOrderId: number;
+  purchaseOrderStatus: PurchaseOrderStatus;
+  deliveryReceiptNo: string;
+  invoiceNo: string | null;
+  receivedByName: string;
+  receivedAt: Date;
+  deliveredByName: string | null;
+  signedByName: string | null;
+  signedAt: Date | null;
+  supplier: SupplierReceiptSupplier;
+  lines: SupplierReceiptLineDetail[];
+  /** Accepted quantity × unit price, in cents. */
+  acceptedTotalCents: number;
 };
