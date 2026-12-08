@@ -46,6 +46,7 @@ export const appScreens = [
   "delivery-acceptance-and-ar-signing",
   "delivery-rdr",
   "delivery-return-inspection",
+  "admin-users",
 ] as const;
 
 export type AppScreen = (typeof appScreens)[number];

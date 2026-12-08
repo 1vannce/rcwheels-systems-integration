@@ -34,6 +34,14 @@ describe("role access service", () => {
     expect(roleCanAccessScreen("delivery_operations", "delivery-sdr")).toBe(false);
   });
     
+  it("reserves the admin users screen for the system administrator", () => {
+    expect(roleCanAccessScreen("system_administrator", "admin-users")).toBe(true);
+
+    for (const role of appRoles.filter((candidate) => candidate !== "system_administrator")) {
+      expect(roleCanAccessScreen(role, "admin-users")).toBe(false);
+    }
+  });
+
   it("gives the Inventory Manager the delivery gate and withholds it from the Custodian (BR-RQ-10)", () => {
     expect(roleCanAccessScreen("inventory_manager", "inventory-delivery-gate")).toBe(true);
     expect(roleCanAccessScreen("inventory_custodian", "inventory-delivery-gate")).toBe(false);

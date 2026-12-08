@@ -9,3 +9,12 @@ export type AppUser = {
   role: AppRole;
   approverId: number | null;
 };
+
+export type UserDirectoryRow = {
+  userId: number;
+  fullName: string;
+  email: string;
+  role: AppRole;
+  isActive: boolean;
+  approverName: string | null;
+};

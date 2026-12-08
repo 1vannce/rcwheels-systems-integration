@@ -1,12 +1,15 @@
 import "server-only";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 import type { Tx } from "@/db";
 import { roles, users } from "@/db/schema";
 
 import type { AppRole } from "../types/role.type";
-import type { AppUser } from "../types/user.type";
+import type { AppUser, UserDirectoryRow } from "../types/user.type";
+
+const assignedApprover = alias(users, "assigned_approver");
 
 export async function findActiveUserByAuthId(
   tx: Tx,
@@ -42,4 +45,20 @@ export async function findActiveUserIdsByRoles(
     .where(and(inArray(roles.roleName, [...roleNames]), eq(users.isActive, true)));
 
   return rows.map((row) => row.userId);
+}
+
+export async function findUsers(tx: Tx): Promise<UserDirectoryRow[]> {
+  return tx
+    .select({
+      userId: users.userId,
+      fullName: users.fullName,
+      email: users.email,
+      role: roles.roleName,
+      isActive: users.isActive,
+      approverName: assignedApprover.fullName,
+    })
+    .from(users)
+    .innerJoin(roles, eq(roles.roleId, users.roleId))
+    .leftJoin(assignedApprover, eq(assignedApprover.userId, users.approverId))
+    .orderBy(asc(users.fullName));
 }

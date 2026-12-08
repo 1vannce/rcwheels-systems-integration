@@ -219,6 +219,12 @@ const screenRoutes: Record<Exclude<AppScreen, "login">, ScreenRoute> = {
     href: "/delivery/return-inspection",
     group: "Delivery",
   },
+
+  "admin-users": {
+    label: "Users",
+    href: "/admin/users",
+    group: "Admin",
+  },
 };
 
 const menuEntries = (
