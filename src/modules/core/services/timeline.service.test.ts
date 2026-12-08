@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, expect, it } from "vitest";
 
 import { db } from "@/db";
-import { requisitionLines, suppliers, users } from "@/db/schema";
+import { requisitionLines, requisitions, suppliers, users } from "@/db/schema";
 import {
   acceptDelivery,
   inspectReturnLine,
@@ -336,5 +336,50 @@ describeWithDatabase("requisition timeline", () => {
     expect(recordsOf(await timeline("requester"), "po_placed")).toEqual([
       { number: poNumber, href: null },
     ]);
+
+    // SDRs link only for the roles that can open /delivery/sdr; RDRs link for delivery-rdr roles.
+    expect(recordsOf(await timeline("inventory_custodian"), "sdr_opened")).toEqual([
+      { number: "SDR-0001", href: "/delivery/sdr#sdr-1" },
+      { number: poNumber, href: null },
+    ]);
+    expect(recordsOf(await timeline("purchasing_staff"), "sdr_opened")).toEqual([
+      { number: "SDR-0001", href: "/delivery/sdr#sdr-1" },
+      { number: poNumber, href: `/purchasing/orders/${purchaseOrderId}` },
+    ]);
+    expect(recordsOf(await timeline("requester"), "sdr_opened")).toEqual([
+      { number: "SDR-0001", href: null },
+      { number: poNumber, href: null },
+    ]);
+    expect(recordsOf(events, "rdr_opened")).toEqual([
+      { number: "RDR-0001", href: "/delivery/rdr#rdr-1" },
+    ]);
+    expect(recordsOf(await timeline("requester"), "rdr_resolved")).toEqual([
+      { number: "RDR-0001", href: "/delivery/rdr#rdr-1" },
+    ]);
+    expect(recordsOf(await timeline("requisition_approver"), "return_received")).toEqual([
+      { number: "RDR-0001", href: "/delivery/rdr#rdr-1" },
+    ]);
+    expect(recordsOf(await timeline("purchasing_staff"), "rdr_opened")).toEqual([
+      { number: "RDR-0001", href: null },
+    ]);
+
+    // The RDR page filters by user, so others who can read the timeline get plain text.
+    const rdrOf = async (viewer: AppUser) =>
+      recordsOf(await getRequisitionTimeline(viewer, requisitionId), "rdr_opened");
+    const otherApprover = {
+      ...people.requisition_approver,
+      userId: people.inventory_manager.userId,
+    };
+    expect(await rdrOf(otherApprover)).toEqual([{ number: "RDR-0001", href: null }]);
+
+    // Filed for someone else: only the recipient finds the RDR on the page.
+    await db
+      .update(requisitions)
+      .set({ requestedForUserId: people.delivery_operations.userId })
+      .where(eq(requisitions.requisitionId, requisitionId));
+    expect(await rdrOf(people.requester)).toEqual([{ number: "RDR-0001", href: null }]);
+    expect(
+      await rdrOf({ ...people.requester, userId: people.delivery_operations.userId }),
+    ).toEqual([{ number: "RDR-0001", href: "/delivery/rdr#rdr-1" }]);
   });
 });

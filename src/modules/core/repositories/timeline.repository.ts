@@ -66,6 +66,9 @@ export function findTimelineDiscrepancies(tx: Tx, requisitionId: number) {
       dispatchLineId: internalDiscrepancies.dispatchLineId,
       returnId: returns.returnId,
       returnLineId: returnLines.returnLineId,
+      submittedBy: requisitions.submittedBy,
+      requestedForUserId: requisitions.requestedForUserId,
+      approverId: users.approverId,
     })
     .from(internalDiscrepancies)
     .innerJoin(
@@ -73,6 +76,8 @@ export function findTimelineDiscrepancies(tx: Tx, requisitionId: number) {
       eq(dispatchLines.dispatchLineId, internalDiscrepancies.dispatchLineId),
     )
     .innerJoin(dispatches, eq(dispatches.dispatchId, dispatchLines.dispatchId))
+    .innerJoin(requisitions, eq(requisitions.requisitionId, dispatches.requisitionId))
+    .innerJoin(users, eq(users.userId, requisitions.submittedBy))
     .leftJoin(
       returns,
       eq(returns.internalDiscrepancyId, internalDiscrepancies.internalDiscrepancyId),
