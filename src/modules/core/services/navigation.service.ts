@@ -18,6 +18,7 @@ type ScreenRoute = {
 const builtScreens: readonly AppScreen[] = [
   "dashboard",
   "notifications",
+  "shared-exceptions",
   "shared-forms-register",
   "shared-requisitions-in-flight",
   "requisition-new-rf",

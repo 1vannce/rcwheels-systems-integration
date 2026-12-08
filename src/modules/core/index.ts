@@ -67,7 +67,12 @@ export type {
   ExceptionRow,
   ExceptionSeverity,
 } from "./types/exception-row.type";
-export { exceptionCategories, exceptionSeverities } from "./types/exception-row.type";
+export {
+  exceptionCategories,
+  exceptionCategoryLabels,
+  exceptionSeverities,
+  exceptionSeverityLabels,
+} from "./types/exception-row.type";
 export type { FormModule, FormRow, FormStatusTone, FormType } from "./types/form-row.type";
 export { formModules, formTypeLabels, formTypes } from "./types/form-row.type";
 export type { NavigationGroup, NavigationItem } from "./types/navigation.type";
