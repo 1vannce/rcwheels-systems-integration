@@ -9,7 +9,12 @@ import {
   mergeFormRows,
   requireUser,
 } from "@/modules/core";
-import { compareQuantities, listItemsWithStock, todayInManila } from "@/modules/inventory";
+import {
+  compareQuantities,
+  listItemsWithStock,
+  subtractQuantities,
+  todayInManila,
+} from "@/modules/inventory";
 import {
   getPurchaseRequestContextService,
   listPurchaseChainRowsService,
@@ -22,6 +27,7 @@ import {
   listRequisitionChainRowsService,
 } from "@/modules/requisition";
 import { ApprovalDecision } from "@/modules/requisition/components/approval-decision";
+import { CancelRequisitionForm } from "@/modules/requisition/components/cancel-requisition-form";
 import { AR_PREPARABLE_STATUSES } from "@/modules/requisition/types/requisition.dto";
 import { formatRfNumber } from "@/modules/requisition/utils/rf-number.util";
 import { ArPreparationForm } from "@/modules/requisition/components/ar-preparation-form";
@@ -169,6 +175,34 @@ export default async function RequisitionDetailPage({
     pendingGate !== null && !canSetForDelivery && (isCustodian || user.role === "system_administrator");
   const canDispatch = isCustodian && detail.requisition.status === "for_delivery";
   const canFulfil = isApprover && detail.requisition.status === "delivered";
+  const hasInTransit = detail.lines.some((line) => {
+    const inTransit = subtractQuantities(
+      subtractQuantities(line.dispatchedQty, line.acceptedQty),
+      line.returnedQty,
+    );
+
+    return compareQuantities(inTransit, "0") > 0;
+  });
+  const approverCanCancel =
+    isApprover &&
+    pendingGate === null &&
+    !hasInTransit &&
+    (["pending_approval", "rejected", "approved", "awaiting_stock", "out_for_delivery"] as const).includes(
+      detail.requisition.status as
+        | "pending_approval"
+        | "rejected"
+        | "approved"
+        | "awaiting_stock"
+        | "out_for_delivery",
+    );
+  const requesterCanCancel =
+    isSubmitter &&
+    user.role === "requester" &&
+    (detail.requisition.status === "pending_approval" || detail.requisition.status === "rejected");
+  const canCancel = approverCanCancel || requesterCanCancel;
+  const hasAcceptedItems = detail.lines.some(
+    (line) => compareQuantities(line.acceptedQty, "0") > 0,
+  );
 
   const arLines = detail.lines.map((line) => ({
     requisitionLineId: line.requisitionLineId,
@@ -241,6 +275,12 @@ export default async function RequisitionDetailPage({
         <DispatchButton requisitionId={detail.requisition.requisitionId} />
       )}
       {canFulfil && <FulfilButton requisitionId={detail.requisition.requisitionId} />}
+      {canCancel && (
+        <CancelRequisitionForm
+          requisitionId={detail.requisition.requisitionId}
+          hasAcceptedItems={hasAcceptedItems}
+        />
+      )}
       {canResubmit && items && (
         <RequisitionForm
           autoRfNumber={rfNumber}

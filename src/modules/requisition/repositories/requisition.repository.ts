@@ -633,6 +633,25 @@ export async function findActiveReservationForLine(
   return row ?? null;
 }
 
+/** All active reservations for one requisition line, so cancellation can release them. */
+export async function findActiveReservationsForLine(
+  tx: Tx,
+  requisitionLineId: number,
+): Promise<{ reservationId: number; reservedQty: string }[]> {
+  return tx
+    .select({
+      reservationId: stockReservations.reservationId,
+      reservedQty: stockReservations.reservedQty,
+    })
+    .from(stockReservations)
+    .where(
+      and(
+        eq(stockReservations.requisitionLineId, requisitionLineId),
+        eq(stockReservations.status, "active"),
+      ),
+    );
+}
+
 /** Moves a dispatch from prepared to dispatched (or another text status). */
 export async function updateDispatchStatus(
   tx: Tx,

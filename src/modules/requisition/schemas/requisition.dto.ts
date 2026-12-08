@@ -129,6 +129,14 @@ export const RejectRequisitionDto = z.object({
 
 export type RejectRequisitionDto = z.infer<typeof RejectRequisitionDto>;
 
+/** Cancelling a requisition or remaining balance always records why (BR-RQ-13). */
+export const CancelRequisitionDto = z.object({
+  requisitionId: id,
+  reason,
+});
+
+export type CancelRequisitionDto = z.infer<typeof CancelRequisitionDto>;
+
 /**
  * A rejected request corrected and sent back for approval. The earlier
  * decision stays in the status history (PLAN testing scenario 11).
