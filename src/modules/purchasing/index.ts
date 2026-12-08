@@ -27,6 +27,8 @@ export { cancelPurchaseRequisitionService } from "./services/purchase-requisitio
 export { createShortagePurchaseRequisitionService } from "./services/purchase-requisition.create.service";
 export {
   canReadRequisitionThroughPurchaseService,
+  getPurchaseOrderPrintService,
+  getPurchaseRequisitionPrintService,
   canReadRequisitionsThroughPurchaseService,
   canViewPurchaseOrdersService,
   listPurchaseChainRowsService,
@@ -61,6 +63,12 @@ export {
   purchaseRequisitionReasons,
   purchaseRequisitionStatuses,
 } from "./types/purchasing.dto";
+export type {
+  PurchaseOrderPrintDto,
+  PurchaseOrderPrintLine,
+  PurchaseRequisitionPrintDto,
+  PurchaseRequisitionPrintLine,
+} from "./types/purchasing.print.type";
 export type {
   PurchaseOrderDetailDto,
   PurchaseOrderDto,

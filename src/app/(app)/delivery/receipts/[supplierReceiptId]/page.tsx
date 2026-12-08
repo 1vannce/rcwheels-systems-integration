@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
 import { DocumentAttachments } from "@/components/document-attachments";
+import { PrintButton } from "@/components/print-button";
 import PageHeader from "@/components/page-header";
 import { FormMessage } from "@/components/ui/form-message";
 import {
@@ -16,7 +17,6 @@ import {
   getSupplierReceiptDetailService,
   supplierReceiptViewRoles,
 } from "@/modules/delivery";
-import { PrintReceiptButton } from "@/modules/delivery/components/print-receipt-button";
 import { SignSupplierReceiptButton } from "@/modules/delivery/components/sign-supplier-receipt-button";
 import { SupplierReceiptSheet } from "@/modules/delivery/components/supplier-receipt-sheet";
 import { formatPoNumber } from "@/modules/purchasing";
@@ -73,7 +73,7 @@ export default async function SupplierReceiptPage({
             href: `/delivery/receiving/${receipt.purchaseOrderId}`,
             label: "Back to receiving",
           }}
-          actions={<PrintReceiptButton />}
+          actions={<PrintButton label="Print receipt" />}
         />
       </div>
 

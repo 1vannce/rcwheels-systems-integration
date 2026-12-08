@@ -5,11 +5,21 @@ import type { AppUser, FormRow } from "@/modules/core";
 
 import {
   findAcknowledgementReceiptFormHeaders,
+  findAcknowledgementReceiptPrintHeader,
+  findAcknowledgementReceiptRequisitionId,
   findRequisitionFormHeadersByIds,
   type AcknowledgementReceiptFormHeader,
   type RequisitionFormHeader,
 } from "../repositories/requisition.form-row.repository";
-import { findRequisitions } from "../repositories/requisition.repository";
+import {
+  findRequisitionById,
+  findRequisitionLines,
+  findRequisitions,
+} from "../repositories/requisition.repository";
+import type {
+  AcknowledgementReceiptPrintDto,
+  RequisitionPrintDto,
+} from "../types/requisition.print.type";
 import type { RequisitionListItemDto } from "../types/requisition.dto";
 import { formatArNumber } from "../utils/ar-number.util";
 import { formatRfNumber } from "../utils/rf-number.util";
@@ -209,4 +219,91 @@ export async function canViewRequisitionsService(
       .filter((request) => canViewRequisition(actor, request))
       .map((request) => request.requisitionId),
   );
+}
+
+/** The printable Requisition Form, or null when the actor may not read it. */
+export async function getRequisitionPrintService(
+  actor: AppUser,
+  requisitionId: number,
+  linkedPurchaseAccess = false,
+): Promise<RequisitionPrintDto | null> {
+  const request = await findRequisitionById(db, requisitionId);
+
+  if (!request) {
+    return null;
+  }
+
+  if (!canViewRequisition(actor, request) && !linkedPurchaseAccess) {
+    return null;
+  }
+
+  const lines = await findRequisitionLines(db, requisitionId);
+
+  return {
+    requisitionId: request.requisitionId,
+    rfNumber: formatRfNumber(request.requisitionId, request.submittedAt),
+    submittedAt: request.submittedAt,
+    submittedByName: request.submittedByName,
+    requesterName: request.requesterName,
+    purpose: request.purpose,
+    deliveryDate: request.deliveryDate,
+    deliveryLocation: request.deliveryLocation,
+    isUrgent: request.isUrgent,
+    status: request.status,
+    lines: lines.map((line) => ({
+      requisitionLineId: line.requisitionLineId,
+      itemCode: line.itemCode,
+      itemName: line.itemName,
+      unit: line.unit,
+      requestedQty: line.requestedQty,
+      approvedQty: line.approvedQty,
+      cancelledQty: line.cancelledQty,
+    })),
+  };
+}
+
+/**
+ * The printable Acknowledgement Receipt, or null when the actor may not read
+ * it. Purchasing and Accounting open it only through a linked PR/PO.
+ */
+export async function getAcknowledgementReceiptPrintService(
+  actor: AppUser,
+  acknowledgementReceiptId: number,
+  linkedPurchaseAccess = false,
+): Promise<AcknowledgementReceiptPrintDto | null> {
+  const receipt = await findAcknowledgementReceiptPrintHeader(
+    db,
+    acknowledgementReceiptId,
+  );
+
+  if (!receipt) {
+    return null;
+  }
+
+  const request = await findRequisitionById(db, receipt.requisitionId);
+
+  if (!request) {
+    return null;
+  }
+
+  if (
+    !canViewRequisition(actor, request) &&
+    !linkedPurchaseAccess &&
+    !ACKNOWLEDGEMENT_RECEIPT_ROLES.has(actor.role)
+  ) {
+    return null;
+  }
+
+  return {
+    ...receipt,
+    arNumber: formatArNumber(receipt.acknowledgementReceiptId),
+    rfNumber: formatRfNumber(receipt.requisitionId, receipt.requisitionSubmittedAt),
+  };
+}
+
+/** The request behind an AR, so the route can compute linked-purchase access. */
+export async function getAcknowledgementReceiptRequisitionIdService(
+  acknowledgementReceiptId: number,
+): Promise<number | null> {
+  return findAcknowledgementReceiptRequisitionId(db, acknowledgementReceiptId);
 }

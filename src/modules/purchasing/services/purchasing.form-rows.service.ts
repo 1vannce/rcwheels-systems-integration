@@ -17,7 +17,14 @@ import {
   findRequisitionIdsWithPurchaseLinks,
   findSourcePurchaseRequisitionIdsForOrder,
 } from "../repositories/purchasing.form-row.repository";
-import { findPurchaseRequisitions } from "../repositories/purchase-requisition.repository";
+import {
+  findPurchaseRequisitionById,
+  findPurchaseRequisitions,
+} from "../repositories/purchase-requisition.repository";
+import type {
+  PurchaseOrderPrintDto,
+  PurchaseRequisitionPrintDto,
+} from "../types/purchasing.print.type";
 import type {
   PurchaseOrderDto,
   PurchaseOrderStatus,
@@ -25,7 +32,7 @@ import type {
   PurchaseRequisitionReason,
   PurchaseRequisitionStatus,
 } from "../types/purchasing.dto";
-import { lineTotalCents, sumCents } from "../utils/money.util";
+import { lineTotalCents, moneyToCents, sumCents } from "../utils/money.util";
 import { formatPoNumber } from "../utils/po-number.util";
 import { formatPrNumber } from "../utils/pr-number.util";
 
@@ -357,4 +364,93 @@ export async function listPurchaseOrderChainRowsService(
     ...requests.flat().map(toPurchaseRequisitionFormRow),
     toPurchaseOrderFormRow(order, sourceRequisitionId),
   ];
+}
+
+/** The printable Purchase Request, or null when the actor may not read it. */
+export async function getPurchaseRequisitionPrintService(
+  actor: AppUser,
+  purchaseRequisitionId: number,
+): Promise<PurchaseRequisitionPrintDto | null> {
+  const request = await findPurchaseRequisitionById(db, purchaseRequisitionId);
+
+  if (!request) {
+    return null;
+  }
+
+  const anchor = requisitionAnchor(request);
+  const visible =
+    PROCUREMENT_ROLES.has(actor.role) ||
+    (anchor !== null &&
+      (await canViewRequisitionsService(actor, [anchor])).has(anchor));
+
+  if (!visible) {
+    return null;
+  }
+
+  return {
+    purchaseRequisitionId: request.purchaseRequisitionId,
+    prNumber: formatPrNumber(request.purchaseRequisitionId),
+    requestedByName: request.requestedByName,
+    requestedAt: request.requestedAt,
+    requestReason: request.requestReason,
+    status: request.status,
+    sourceRequisitionId: anchor,
+    lines: request.lines.map((line) => ({
+      purchaseRequisitionLineId: line.purchaseRequisitionLineId,
+      itemCode: line.itemCode,
+      itemName: line.itemName,
+      unit: line.unit,
+      requestedQty: line.requestedQty,
+      committedQty: line.committedQty,
+      remainingQty: line.remainingQty,
+    })),
+  };
+}
+
+/** The printable Purchase Order, or null when the actor may not read it. */
+export async function getPurchaseOrderPrintService(
+  actor: AppUser,
+  purchaseOrderId: number,
+): Promise<PurchaseOrderPrintDto | null> {
+  const visible = await canViewPurchaseOrdersService(actor, [purchaseOrderId]);
+
+  if (!visible.has(purchaseOrderId)) {
+    return null;
+  }
+
+  const order = await findPurchaseOrderForForm(db, purchaseOrderId);
+
+  if (!order) {
+    return null;
+  }
+
+  const links = await findPurchaseOrderSourceRequisitionIds(db, [purchaseOrderId]);
+  const linesTotalCents = sumCents(
+    order.lines.map((line) => lineTotalCents(line.orderedQty, line.unitPrice)),
+  );
+
+  return {
+    purchaseOrderId: order.purchaseOrderId,
+    poNumber: formatPoNumber(order.purchaseOrderId),
+    supplierName: order.supplierName,
+    status: order.status,
+    currentVersion: order.currentVersion,
+    preparedByName: order.preparedByName,
+    approvedByName: order.approvedByName,
+    orderedAt: order.orderedAt,
+    approvedAt: order.approvedAt,
+    deliveryTerms: order.deliveryTerms,
+    deliveryFee: order.deliveryFee,
+    sourceRequisitionId: links[0]?.requisitionId ?? null,
+    lines: order.lines.map((line) => ({
+      purchaseOrderLineId: line.purchaseOrderLineId,
+      itemCode: line.itemCode,
+      itemName: line.itemName,
+      unit: line.unit,
+      orderedQty: line.orderedQty,
+      unitPrice: line.unitPrice,
+      lineTotalCents: lineTotalCents(line.orderedQty, line.unitPrice),
+    })),
+    totalCents: linesTotalCents + moneyToCents(order.deliveryFee),
+  };
 }

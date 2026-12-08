@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { DocumentAttachments } from "@/components/document-attachments";
 import PageHeader from "@/components/page-header";
+import { Button } from "@/components/ui/button";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
 import {
   canUploadAttachment,
@@ -77,6 +79,15 @@ export default async function PurchaseOrderDetailPage({
       <PageHeader
         title={formatPoNumber(order.purchaseOrderId)}
         description={`${order.supplierName} · prepared by ${order.preparedByName}`}
+        actions={
+          <Button
+            nativeButton={false}
+            variant="outline"
+            render={<Link href={`/purchasing/orders/${order.purchaseOrderId}/print`} />}
+          >
+            Print order
+          </Button>
+        }
       />
 
       <section className="grid gap-4 rounded-lg border bg-card p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-4">

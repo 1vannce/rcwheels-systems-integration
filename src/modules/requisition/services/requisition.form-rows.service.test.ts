@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, expect, it } from "vitest";
 
 import { db } from "@/db";
@@ -5,6 +6,8 @@ import {
   acknowledgementReceipts,
   dispatches,
   dispatchLines,
+  roles,
+  users as usersTable,
 } from "@/db/schema";
 import type { AppRole, AppUser } from "@/modules/core";
 import {
@@ -21,6 +24,9 @@ import type {
 } from "../repositories/requisition.form-row.repository";
 import {
   canViewRequisitionsService,
+  getAcknowledgementReceiptPrintService,
+  getAcknowledgementReceiptRequisitionIdService,
+  getRequisitionPrintService,
   listAcknowledgementReceiptFormRowsService,
   listRequisitionChainRowsService,
   listRequisitionFormRowsService,
@@ -98,6 +104,58 @@ describeWithDatabase("requisition form rows", () => {
     return createRequisitionLine(actor.userId, itemId, "2");
   }
 
+  async function secondRequester() {
+    const [requesterRole] = await db
+      .select()
+      .from(roles)
+      .where(eq(roles.roleName, "requester"));
+    const [user] = await db
+      .insert(usersTable)
+      .values({
+        authUserId: crypto.randomUUID(),
+        email: "other-requester@rcwheels.test",
+        fullName: "Other Requester",
+        roleId: requesterRole.roleId,
+      })
+      .returning();
+
+    return {
+      userId: user.userId,
+      email: user.email,
+      fullName: user.fullName,
+      role: "requester" as const,
+      approverId: user.approverId,
+    };
+  }
+
+  async function acknowledgementReceiptFor(request: {
+    requisitionId: number;
+    requisitionLineId: number;
+  }) {
+    const [dispatch] = await db
+      .insert(dispatches)
+      .values({
+        requisitionId: request.requisitionId,
+        dispatchedBy: users.inventory_custodian.userId,
+        deliveryPersonnel: "Test Driver",
+      })
+      .returning();
+    await db.insert(dispatchLines).values({
+      dispatchId: dispatch.dispatchId,
+      requisitionLineId: request.requisitionLineId,
+      sentQty: "1",
+    });
+    const [receipt] = await db
+      .insert(acknowledgementReceipts)
+      .values({
+        dispatchId: dispatch.dispatchId,
+        preparedBy: users.inventory_custodian.userId,
+      })
+      .returning();
+
+    return receipt;
+  }
+
   it("filters RF rows by record access and the linked-purchase set", async () => {
     const own = await requestFor(users.requester, "REQ-ROW-A");
     const other = await requestFor(users.system_administrator, "REQ-ROW-B");
@@ -138,26 +196,7 @@ describeWithDatabase("requisition form rows", () => {
 
   it("returns the RF and its acknowledgement receipts for the chain", async () => {
     const request = await requestFor(users.requester, "REQ-ROW-E");
-    const [dispatch] = await db
-      .insert(dispatches)
-      .values({
-        requisitionId: request.requisitionId,
-        dispatchedBy: users.inventory_custodian.userId,
-        deliveryPersonnel: "Test Driver",
-      })
-      .returning();
-    await db.insert(dispatchLines).values({
-      dispatchId: dispatch.dispatchId,
-      requisitionLineId: request.requisitionLineId,
-      sentQty: "1",
-    });
-    const [receipt] = await db
-      .insert(acknowledgementReceipts)
-      .values({
-        dispatchId: dispatch.dispatchId,
-        preparedBy: users.inventory_custodian.userId,
-      })
-      .returning();
+    const receipt = await acknowledgementReceiptFor(request);
 
     const chain = await listRequisitionChainRowsService(
       users.requester,
@@ -182,5 +221,52 @@ describeWithDatabase("requisition form rows", () => {
       users.purchasing_staff,
     );
     expect(hidden).toEqual([]);
+  });
+
+  it("serves print data only through a readable or linked anchor", async () => {
+    const own = await requestFor(users.requester, "REQ-PRINT-A");
+    const other = await secondRequester();
+
+    expect(
+      await getRequisitionPrintService(users.requester, own.requisitionId),
+    ).not.toBeNull();
+    expect(await getRequisitionPrintService(other, own.requisitionId)).toBeNull();
+    expect(
+      await getRequisitionPrintService(users.purchasing_staff, own.requisitionId),
+    ).toBeNull();
+    expect(
+      await getRequisitionPrintService(
+        users.purchasing_staff,
+        own.requisitionId,
+        true,
+      ),
+    ).not.toBeNull();
+
+    const receipt = await acknowledgementReceiptFor(own);
+
+    expect(
+      await getAcknowledgementReceiptRequisitionIdService(
+        receipt.acknowledgementReceiptId,
+      ),
+    ).toBe(own.requisitionId);
+    expect(
+      await getAcknowledgementReceiptPrintService(
+        users.requester,
+        receipt.acknowledgementReceiptId,
+      ),
+    ).not.toBeNull();
+    expect(
+      await getAcknowledgementReceiptPrintService(
+        other,
+        receipt.acknowledgementReceiptId,
+      ),
+    ).toBeNull();
+    expect(
+      await getAcknowledgementReceiptPrintService(
+        users.purchasing_staff,
+        receipt.acknowledgementReceiptId,
+        true,
+      ),
+    ).not.toBeNull();
   });
 });

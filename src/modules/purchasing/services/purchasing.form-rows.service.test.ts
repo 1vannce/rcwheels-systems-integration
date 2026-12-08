@@ -28,6 +28,8 @@ import type {
 import {
   canReadRequisitionThroughPurchaseService,
   canViewPurchaseOrdersService,
+  getPurchaseOrderPrintService,
+  getPurchaseRequisitionPrintService,
   listPurchaseChainRowsService,
   listPurchaseOrderChainRowsService,
   listPurchasingFormRowsService,
@@ -266,5 +268,29 @@ describeWithDatabase("purchasing form rows", () => {
       "purchase_order",
       "purchase_requisition",
     ]);
+  });
+
+  it("serves print data only to linked readers", async () => {
+    const chain = await purchaseChain();
+    const other = await secondRequester();
+
+    expect(
+      await getPurchaseRequisitionPrintService(people.requester, chain.requestId),
+    ).not.toBeNull();
+    expect(
+      await getPurchaseRequisitionPrintService(other, chain.requestId),
+    ).toBeNull();
+
+    const order = await getPurchaseOrderPrintService(
+      people.requester,
+      chain.orderId,
+    );
+    expect(order?.totalCents).toBe(5000);
+    expect(
+      await getPurchaseOrderPrintService(other, chain.orderId),
+    ).toBeNull();
+    expect(
+      await getPurchaseOrderPrintService(people.purchasing_staff, chain.orderId),
+    ).not.toBeNull();
   });
 });

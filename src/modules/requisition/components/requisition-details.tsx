@@ -1,4 +1,7 @@
+import Link from "next/link";
+
 import PageHeader from "@/components/page-header";
+import { Button } from "@/components/ui/button";
 import { UrgentBadge } from "@/components/ui/status-badge";
 import { formatQuantity } from "@/modules/inventory";
 
@@ -52,6 +55,15 @@ export function RequisitionDetails({
             <RequisitionStatusBadge status={requisition.status} />
             {requisition.isUrgent && <UrgentBadge />}
           </>
+        }
+        actions={
+          <Button
+            nativeButton={false}
+            variant="outline"
+            render={<Link href={`/requisitions/${requisition.requisitionId}/print`} />}
+          >
+            Print request
+          </Button>
         }
       />
 
