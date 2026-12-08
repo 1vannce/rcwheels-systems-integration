@@ -160,6 +160,7 @@ export type RequisitionAcknowledgementReceiptDto = {
 /** Everything a requisition detail screen renders in one value. */
 export type RequisitionDetailDto = {
   requisition: RequisitionDto;
+  approverName: string | null;
   lines: RequisitionLineDto[];
   history: RequisitionStatusEntryDto[];
   pendingDeliveryGate?: PendingDeliveryGateDto | null;

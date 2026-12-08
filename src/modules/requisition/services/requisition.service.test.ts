@@ -308,6 +308,7 @@ describeWithDatabase("requisition service", () => {
     expect(mechanicRows[0]).toMatchObject({ status: "pending_approval", lineCount: 1 });
     expect(otherRows.map((row) => row.requisitionId)).toEqual([others.requisitionId]);
     expect(mechanicDetail?.requisition.requestedForUserId).toBe(mechanic.userId);
+    expect(mechanicDetail?.approverName).toBe(people.requisition_approver.fullName);
     expect(hiddenDetail).toBeNull();
     expect(accessAudits).toContainEqual(
       expect.objectContaining({

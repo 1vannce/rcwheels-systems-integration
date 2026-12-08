@@ -36,7 +36,7 @@ export function RequisitionDetails({
   backHref?: string;
   backLabel?: string;
 }) {
-  const { requisition, lines, history } = detail;
+  const { requisition, approverName, lines, history } = detail;
 
   return (
     <>
@@ -74,6 +74,10 @@ export function RequisitionDetails({
           <dd className="text-xs text-muted-foreground tabular-nums">
             {dateFormat.format(requisition.submittedAt)}
           </dd>
+        </div>
+        <div className="flex flex-col gap-0.5">
+          <dt className="text-xs text-muted-foreground">Assigned approver</dt>
+          <dd className="font-medium">{approverName ?? "Not assigned"}</dd>
         </div>
         <div className="flex flex-col gap-0.5">
           <dt className="text-xs text-muted-foreground">For</dt>
