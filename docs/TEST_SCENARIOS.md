@@ -643,9 +643,11 @@ Branch IDs below are cited by the branch coverage table (section 5) and the scen
 - **Preconditions:** TIRE-1757013 available 6.000 (point 8.000; the seeded 2.000 reservation already puts it below the point); an open PO for TIRE-1757013 with outstanding 6.000.
 - **Steps / expected result:**
   - [ ] **1 · Liza** — reviews the alert → the alert lists the open PO (outstanding 6.000) and any open PR; since already covered, no new PR is created; the Custodian enters no quantity.
+  - [ ] **2 · Liza** — opens the alert, which lands on `/inventory/low-stock` → TIRE-1757013 is listed with available 6.000, point 8.000, and the open PO (6.000 outstanding) as coverage; the reorder PR quantity field starts empty.
+  - [ ] **3 · Nestor** — opens `/inventory/low-stock` → sees the same list and coverage, with no reorder PR form.
 - **Success-factor checks:**
   - [ ] The alert shows coverage but never authorizes spending and creates no PR; low-stock alert ≠ purchase approval.
-- **Rule status:** Built (alert + coverage) / Planned (reorder PR creation, see SC-PU-10).
+- **Rule status:** Built (alert, coverage, and the low-stock review; reorder PR creation is SC-PU-10).
 
 #### SC-IN-24 — Only `stock.service.ts` writes balances
 
@@ -792,7 +794,8 @@ Branch IDs below are cited by the branch coverage table (section 5) and the scen
   - [ ] **1 · Liza** — checks coverage, enters a quantity, and creates a reorder PR (no requisition line), status Open → connector B.
 - **Success-factor checks:**
   - [ ] Reorder PR has no requisition line; it links to the PO lines that later cover it so demand is not counted twice.
-- **Rule status:** Planned.
+  - [ ] A second reorder PR for TIRE-1757013 while the first is open is blocked with a readable message.
+- **Rule status:** Built (raised from `/inventory/low-stock`).
 
 ### SR — Supplier receiving
 
@@ -1163,7 +1166,7 @@ BR-ID → scenarios. Status shown per rule.
 | BR-IN-41 | SC-IN-20, SC-SR-08, SC-SR-12 | Built |
 | BR-IN-42 | SC-IN-21 | Built |
 | BR-IN-43 | SC-IN-22 | Built |
-| BR-IN-44 | SC-IN-23 (alert+coverage), SC-PU-10 (reorder PR) | Mixed |
+| BR-IN-44 | SC-IN-23 (alert+coverage), SC-PU-10 (reorder PR) | Built |
 | BR-IN-45 | SC-IN-25 | Built |
 
 ### PU
@@ -1171,7 +1174,7 @@ BR-ID → scenarios. Status shown per rule.
 | BR-ID | Scenarios | Status |
 | --- | --- | --- |
 | BR-PU-01 | SC-PU-01 | Built |
-| BR-PU-02 | SC-PU-01 (shortage), SC-PU-10 (reorder) | Mixed |
+| BR-PU-02 | SC-PU-01 (shortage), SC-PU-10 (reorder) | Built |
 | BR-PU-03 | SC-PU-02 | Built |
 | BR-PU-04 | SC-PU-03 (PO prep); supplier maintenance Planned | Mixed |
 | BR-PU-05 | SC-PU-04 | Built |

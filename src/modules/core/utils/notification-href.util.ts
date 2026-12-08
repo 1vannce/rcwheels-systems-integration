@@ -14,6 +14,9 @@ type NotificationKind =
 
 const SHORTAGE_TYPES = new Set(["requisition.stock_shortage", "requisition_awaiting_stock"]);
 
+/** Stock notices about an item at or below its reorder point. */
+const LOW_STOCK_REVIEW_TYPES = new Set(["stock.reorder_alert", "stock.low"]);
+
 const REQUISITION_REF = /(?<!Purchase\s+)(?:RF|Request)\s*#(\d+)/i;
 
 /**
@@ -156,7 +159,11 @@ export function getNotificationHref(notification: NotificationLike): string | nu
     }
 
     case "low_stock":
-      return "/inventory/items";
+      // Other stock notices (for example an incomplete balance after a late
+      // sales entry) may concern an item that is not low, so they open Items.
+      return LOW_STOCK_REVIEW_TYPES.has(type) || !type.startsWith("stock")
+        ? "/inventory/low-stock"
+        : "/inventory/items";
 
     default:
       return null;

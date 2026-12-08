@@ -9,10 +9,11 @@ import {
   findOpenPurchaseOrderCoverage,
   findOpenPurchaseRequisitionCoverage,
   hasReorderAlert,
+  lockItemForReorder,
   REORDER_ALERT_ACTION,
 } from "../repositories/reorder.repository";
 import { lockBalance } from "../repositories/stock.repository";
-import type { ReorderCheckResult, ReorderCoverage } from "../types/reorder.type";
+import type { ReorderCheckResult, ReorderCoverage, ReorderState } from "../types/reorder.type";
 import { addQuantities, compareQuantities, formatQuantity } from "./quantity.service";
 
 // Reorder alert (PLAN section 7 "Reorder check", BR-IN-43 and BR-IN-44).
@@ -36,7 +37,11 @@ function poNumber(purchaseOrderId: number): string {
   return `PO-${String(purchaseOrderId).padStart(4, "0")}`;
 }
 
-async function findCoverage(tx: Tx, itemId: number): Promise<ReorderCoverage> {
+/**
+ * Open PO quantity still on its way plus open PR quantity not yet on a PO. A PR
+ * and the PO made from it are not counted twice.
+ */
+export async function getReorderCoverage(tx: Tx, itemId: number): Promise<ReorderCoverage> {
   const purchaseOrders = await findOpenPurchaseOrderCoverage(tx, itemId);
   const purchaseRequisitions = await findOpenPurchaseRequisitionCoverage(tx, itemId);
   const totalQty = [
@@ -100,7 +105,7 @@ export async function checkReorder(
     return { alerted: false };
   }
 
-  const coverage = await findCoverage(tx, input.itemId);
+  const coverage = await getReorderCoverage(tx, input.itemId);
   const message =
     `Reorder alert: ${item.itemCode} (${item.itemName}) has ${formatQuantity(input.availableAfter)} ${item.unit} available, ` +
     `at or below its reorder point of ${formatQuantity(item.reorderPoint)}. ` +
@@ -156,4 +161,25 @@ export async function checkReorderAfterPointChange(
     availableAfter: available,
     previousReorderPoint: input.previousReorderPoint,
   });
+}
+
+/**
+ * Reads an item's reorder figures for a reorder purchase request, holding a row
+ * lock on the item until the transaction ends. Two Custodians raising a reorder
+ * PR for the same item wait for each other, so the second one sees the first
+ * one's PR. Locks the items row rather than the usable balance because the item
+ * always exists; a missing usable balance counts as zero available. Returns
+ * null when the item does not exist.
+ */
+export async function lockReorderState(tx: Tx, itemId: number): Promise<ReorderState | null> {
+  const item = await lockItemForReorder(tx, itemId);
+
+  if (!item) {
+    return null;
+  }
+
+  const available = await findAvailableQuantity(tx, itemId);
+  const coverage = await getReorderCoverage(tx, itemId);
+
+  return { ...item, available, coverage };
 }

@@ -258,7 +258,7 @@ flowchart TD
 | BR-IN-41 | A supplier return cannot exceed what that receipt line posted (minus earlier returns), or the available stock. | PLAN section 7 | Built |
 | BR-IN-42 | Each item has a reorder point, maintained by the Inventory Manager. Every change is audited with the old and new value. | Proposal | Built |
 | BR-IN-43 | When available stock is at or below the reorder point, the Custodian and Inventory Manager are alerted in the system. The alert fires when available crosses from above the point to at or below it, after a reservation, sales deduction, approved downward adjustment, or return to supplier, or when the point is raised past available. It stays unresolved, with no repeat alert, until available rises above the point again. An item already at or below its point that was never alerted alerts on its next lowering event or point change. Dispatch consumes its own reservation, so it does not change available. A reorder point of zero means none is set. | Proposal; PLAN section 7 | Built |
-| BR-IN-44 | The reorder point triggers a review. It is not the order quantity and never authorizes spending. The alert lists the open POs (outstanding quantity) and open PRs (quantity not yet on a PO) for the item and creates no PR. The Custodian enters the quantity after checking that coverage. | Plan rule 1; PLAN section 7 | Built for the alert and coverage; reorder PRs planned |
+| BR-IN-44 | The reorder point triggers a review. It is not the order quantity and never authorizes spending. The alert lists the open POs (outstanding quantity) and open PRs (quantity not yet on a PO) for the item and creates no PR. The Custodian enters the quantity after checking that coverage. | Plan rule 1; PLAN section 7 | Built: the alert and coverage, the `/inventory/low-stock` review, and the Custodian's reorder PR (one open reorder PR per item) |
 | BR-IN-45 | Item codes are unique. A new item opens usable, damaged, and hold balances at zero. | ERD | Built |
 
 ---
@@ -292,7 +292,7 @@ flowchart TD
 | ID | Rule | Basis | Status |
 | --- | --- | --- | --- |
 | BR-PU-01 | A PR is created only when the uncovered shortfall is above zero. Uncovered shortfall = approved - accepted - in transit - reserved - allocated outstanding PO quantity. | PLAN section 7 | Built for shortage PRs |
-| BR-PU-02 | A PR is either a shortage PR, linked to a requisition line, or a reorder PR, with no requisition line. A PR links to the PO lines that cover it, so demand is not counted twice. A PR is Open, Covered, or Cancelled (BR-PU-14). | ERD | Built for shortage PRs; reorder PRs planned |
+| BR-PU-02 | A PR is either a shortage PR, linked to a requisition line, or a reorder PR, with no requisition line. A PR links to the PO lines that cover it, so demand is not counted twice. A PR is Open, Covered, or Cancelled (BR-PU-14). | ERD | Built for shortage and reorder PRs; a reorder PR is raised from the low-stock review |
 | BR-PU-03 | A PR does not authorize a purchase. Only an approved PO does. | Plan rule 1 | Built |
 | BR-PU-04 | Only Purchasing Staff maintain suppliers and prepare POs. A PO needs a supplier and at least one line with a quantity and a unit price above zero. | Proposal | Built |
 | BR-PU-05 | A new PO starts as Pending Approval and goes to Accounting for review. | Proposal | Built |

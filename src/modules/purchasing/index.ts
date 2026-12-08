@@ -26,6 +26,10 @@ export { updatePurchaseOrderService } from "./services/purchase-order.update.ser
 export { cancelPurchaseRequisitionService } from "./services/purchase-requisition.cancel.service";
 export { createShortagePurchaseRequisitionService } from "./services/purchase-requisition.create.service";
 export {
+  createReorderPurchaseRequisitionService,
+  listOpenReorderPurchaseRequisitionsByItemService,
+} from "./services/purchase-requisition.create-reorder.service";
+export {
   getPurchaseRequestContextService,
   getPurchaseRequisitionWorkspaceService,
   listOpenPurchaseRequisitionsService,

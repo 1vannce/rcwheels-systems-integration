@@ -91,6 +91,7 @@ database.
 ## Phase 7 - Visibility
 
 - [x] Implement reorder alerts (2026-11-27, `feat/reorder-alert`: `checkReorder` runs after stock events that lower available stock and alerts the Custodian and Inventory Manager once per crossing, with open PO and PR coverage and no PR created; `reorder.service.test.ts` passes against local PostgreSQL 18, full suite 318 passed vs 308 on main)
+- [x] Implement the low-stock review and reorder PR (2026-12-08, `feat/inventory-low-stock-reorder`: `/inventory/low-stock` lists items at or below their reorder point with open PO and PR coverage for the Custodian and Inventory Manager, and reorder notifications open it; the Custodian raises a one-item reorder PR with no requisition line, and a second open reorder PR for the same item is blocked on the server; `low-stock.service.test.ts` and `purchase-requisition.reorder.service.test.ts` pass against local PostgreSQL 18, full suite 521 passed vs 494 on main)
 - [ ] Implement the dashboard
 - [x] Implement the linked-record timeline for a requisition (2026-11-27, `feat/requisition-timeline`: the requisition detail page lists every linked event from the status history and audit log, with record links limited to pages the viewer can open; `timeline.service.test.ts` passes against local PostgreSQL 18; not yet clicked through in a browser)
 - [ ] Verify scenario 9 and end-to-end traceability

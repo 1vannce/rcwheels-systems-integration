@@ -148,12 +148,33 @@ describe("getNotificationHref", () => {
     ).toBe("/purchasing/requisitions");
   });
 
-  it("routes low stock notifications to inventory items", () => {
+  it("routes low stock notifications to the low-stock review", () => {
     expect(
       getNotificationHref({
         requisitionId: null,
         notificationType: "stock.low",
         message: "Item TIRE-101 has hit its reorder point.",
+      }),
+    ).toBe("/inventory/low-stock");
+  });
+
+  it("routes reorder alerts to the low-stock review", () => {
+    expect(
+      getNotificationHref({
+        requisitionId: null,
+        notificationType: "stock.reorder_alert",
+        message:
+          "Reorder alert: TIRE-101 (Test tire) has 6 pc available, at or below its reorder point of 8. Open coverage: PO-0007 6 pc outstanding.",
+      }),
+    ).toBe("/inventory/low-stock");
+  });
+
+  it("keeps other stock notices, such as an incomplete balance, on inventory items", () => {
+    expect(
+      getNotificationHref({
+        requisitionId: null,
+        notificationType: "stock.incomplete",
+        message: "A late sales entry flagged TIRE-101 for a count.",
       }),
     ).toBe("/inventory/items");
   });

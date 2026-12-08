@@ -22,3 +22,27 @@ export type ReorderCoverage = {
 export type ReorderCheckResult =
   | { alerted: false }
   | { alerted: true; available: string; reorderPoint: string; coverage: ReorderCoverage; message: string };
+
+/** An item whose available stock is at or below its reorder point. */
+export type LowStockItem = {
+  itemId: number;
+  itemCode: string;
+  itemName: string;
+  unit: string;
+  usable: string;
+  reserved: string;
+  available: string;
+  reorderPoint: string;
+  isIncomplete: boolean;
+  coverage: ReorderCoverage;
+};
+
+/** An item's reorder figures, read while its items row is locked. */
+export type ReorderState = {
+  itemCode: string;
+  itemName: string;
+  unit: string;
+  reorderPoint: string;
+  available: string;
+  coverage: ReorderCoverage;
+};
