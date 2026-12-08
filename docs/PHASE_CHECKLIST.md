@@ -49,7 +49,7 @@ Issues:
 - [x] Implement partial acceptance and RDR
 - [x] Implement returns and inspection results
 - [x] Implement replacement or cancellation and Connector F
-- [ ] Verify scenarios 1-3 pass (pass in `internal-delivery.service.test.ts` against a local test database; not yet run on the deployed site)
+- [x] Verify scenarios 1-3 pass (2026-12-08: run on the deployed site with RF-202612-017, 018, and 019; they also pass in `internal-delivery.service.test.ts` against a local test database)
 
 ## Phase 5 - Purchasing
 
@@ -73,9 +73,8 @@ workspace live at `/purchasing/requisitions/[purchaseRequisitionId]`; the PO
 editor pre-fills from a quote and freezes the source quote in the version
 snapshot; and Accounting sees the source quote plus latest offers in the PO
 review. The accounting and Connector G DB-backed tests pass against local
-PostgreSQL 18; deployed QA is still pending. The corrected delivery-fee
-migration `0008_magical_maginty.sql` must still be applied to the hosted
-database.
+PostgreSQL 18; deployed QA is still pending. Migrations `0007` to `0009` were
+applied to the hosted database on 2026-12-08.
 
 ## Phase 6 - Supplier receiving
 
@@ -122,6 +121,8 @@ database.
 - Progress updated 2026-12-02 (Connector G follow-up, branch `feat/connector-g-demand-review`): the Purchasing PR queue now shows committed and remaining quantity per line, highlights uncovered demand, and marks a PR reopened after a balance cancellation. The Purchasing notification uses `purchase_requisition_reopened` and opens the PR queue with `Review demand`; the Accounting review shows agreed SDR cancel context and prefills an editable reason. Purchasing Staff can cancel a dead open PR with a reason when no linked PO is pending, for revision, approved, placed, or partially received; cancellation writes an audit row, notifies the Custodian, and changes no PO, requisition, or stock. C21 is resolved. C3/C9 remain accepted prototype limits for requisition-header cancellation. `npm run lint`, `npm run test:run` (420/420 against an isolated local PostgreSQL 18 database), and `npm run build` pass. The local browser walkthrough and deployed QA remain pending.
 - Progress updated 2026-12-04 (docs sync): `BUSINESS_RULES.md` statuses were re-checked against `main`. Connector A, approver routing and requisition self-approval, derived line quantities, connector D, requisition/purchase separation, and the requisition timeline are now marked Built. Account administration, standalone balance cancellation, and the attachment screen stay Planned with their built parts noted. No code changed.
 - Progress updated 2026-12-08 (Phase 6 supplier receipt document, branch `feat/purchasing-DR-signing`): every recorded supplier receipt now opens at `/delivery/receipts/<id>` as a printable Supplier Receipt (`SR-####`) with the supplier, PO, supplier delivery receipt number, invoice number, delivered-by name, inspected lines, and accepted value. The Custodian signs it once in the system; signing stores the signer and time, writes a `supplier_receipt.sign` audit row, refuses a second signature, and changes no stock or PO figure. Recording a delivery accepts an optional delivered-by name and opens the new page. Migration `0009_unusual_genesis.sql` adds `supplier_receipts.delivered_by_name` and `supplier_receipts.signed_by` and has not been applied to the hosted database. `npm run lint`, the full suite (494 tests in 59 files against an isolated local PostgreSQL 18 database), and `npm run build` pass. The printed A4 output has not been checked in a browser or on the deployed site.
+- Progress updated 2026-12-08 (Phase 4 deployed check): section 9 scenarios 1 to 3 passed on the deployed site, with the database checked by read-only queries. RF-202612-017 was fully accepted and fulfilled with stock deducted once at dispatch. RF-202612-018 was partly issued and partly accepted, and returned to Approved after a replacement was approved. Its rejected tire was returned and marked damaged. RF-202612-019 was rejected in full, returned as one usable and one uncertain (held) tire, cancelled by the approver, and fulfilled. This meets the section 9 expected result for scenario 2 (the remainder returns through connector F and the request stays open). QA-E2E-02 also requires that the remainder can be issued later; that was not run on the deployed site, so it stays open.
+- Progress updated 2026-12-08 (hosted migrations): `0007`, `0008`, and `0009` were applied to the hosted database with `npm run db:migrate`, which replaces the "not applied" statements in earlier notes. The new tables and columns were confirmed by query; the supplier quote, delivery fee, and receipt signing screens have not been clicked through on the deployed site.
 - Keep this checklist synchronized with issue and pull request status.
 - Do not mark a phase complete until its PLAN.md exit criterion is verified.
 - Closed issues are intentionally omitted from the unfinished-work lists.
