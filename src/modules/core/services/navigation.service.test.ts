@@ -119,7 +119,7 @@ describe("navigation service", () => {
     );
   });
 
-  it("lists the admin Users route but leaves it unbuilt", () => {
+  it("lists the built admin Users route", () => {
     const adminItems = getNavigationForRole("system_administrator").flatMap(
       (group) => group.items,
     );
@@ -129,7 +129,7 @@ describe("navigation service", () => {
       label: "Users",
       href: "/admin/users",
       activePathPrefixes: undefined,
-      isBuilt: false,
+      isBuilt: true,
     });
     expect(findScreenByPath("/admin/users")).toEqual({
       screen: "admin-users",

@@ -28,6 +28,7 @@ import {
   TriangleAlertIcon,
   TruckIcon,
   Undo2Icon,
+  UsersIcon,
   type LucideIcon,
 } from "lucide-react";
 
@@ -68,6 +69,7 @@ const screenIcons: Partial<Record<AppScreen, LucideIcon>> = {
   "delivery-acceptance-and-ar-signing": SignatureIcon,
   "delivery-rdr": FileWarningIcon,
   "delivery-return-inspection": Undo2Icon,
+  "admin-users": UsersIcon,
 };
 
 export function NavMain({ groups }: { groups: NavigationGroup[] }) {
