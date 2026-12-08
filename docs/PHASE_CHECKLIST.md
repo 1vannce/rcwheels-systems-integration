@@ -91,18 +91,18 @@ applied to the hosted database on 2026-12-08.
 
 - [x] Implement reorder alerts (2026-11-27, `feat/reorder-alert`: `checkReorder` runs after stock events that lower available stock and alerts the Custodian and Inventory Manager once per crossing, with open PO and PR coverage and no PR created; `reorder.service.test.ts` passes against local PostgreSQL 18, full suite 318 passed vs 308 on main)
 - [x] Implement the low-stock review and reorder PR (2026-12-08, `feat/inventory-low-stock-reorder`: `/inventory/low-stock` lists items at or below their reorder point with open PO and PR coverage for the Custodian and Inventory Manager, and reorder notifications open it; the Custodian raises a one-item reorder PR with no requisition line, and a second open reorder PR for the same item is blocked on the server; `low-stock.service.test.ts` and `purchase-requisition.reorder.service.test.ts` pass against local PostgreSQL 18, full suite 521 passed vs 494 on main)
-- [ ] Implement the dashboard
+- [x] Implement the dashboard (2026-12-09: role dashboards are live at `/dashboard`; each role gets its own KPIs, action panels, and recent-request table from `dashboard-config.service.ts`)
 - Linked-record timeline: built 2026-11-27, removed 2026-12-08 because the RF page and its status history cover it
-- [ ] Verify scenario 9 and request tracing from the RF page
+- [ ] Verify scenario 9 and request tracing from the RF page (2026-12-09: scenario 9's rules pass locally in `reorder.service.test.ts`, `low-stock.service.test.ts`, and `purchase-requisition.reorder.service.test.ts`; the deployed-site scenario 9 run and the RF-page trace click-through are still pending)
 
 ## Phase 8 - Finish
 
-- [ ] Run all end-to-end scenarios on the deployed site
-- [ ] Set up opening balances
-- [ ] Fix discovered bugs
+- [ ] Run all end-to-end scenarios on the deployed site (2026-12-09: scenarios 1-3 passed on 2026-12-08; scenarios 4-12 still need a deployed run)
+- [ ] Set up opening balances (the local seed posts the opening balance movement for every item; the deployed database still needs an opening-balance check)
+- [ ] Fix discovered bugs (ongoing; recent fixes are PR #145, the pooler query timeout, and PR #148, the in-flight linked-request link)
 - [ ] Prepare the demo script
 - [ ] Write the user guide
-- [ ] Verify all section 9 scenarios pass on the deployed site
+- [ ] Verify all section 9 scenarios pass on the deployed site (the remaining coverage is the same deployed run as above)
 
 ## Tracking notes
 
@@ -123,6 +123,7 @@ applied to the hosted database on 2026-12-08.
 - Progress updated 2026-12-08 (Phase 6 supplier receipt document, branch `feat/purchasing-DR-signing`): every recorded supplier receipt now opens at `/delivery/receipts/<id>` as a printable Supplier Receipt (`SR-####`) with the supplier, PO, supplier delivery receipt number, invoice number, delivered-by name, inspected lines, and accepted value. The Custodian signs it once in the system; signing stores the signer and time, writes a `supplier_receipt.sign` audit row, refuses a second signature, and changes no stock or PO figure. Recording a delivery accepts an optional delivered-by name and opens the new page. Migration `0009_unusual_genesis.sql` adds `supplier_receipts.delivered_by_name` and `supplier_receipts.signed_by` and has not been applied to the hosted database. `npm run lint`, the full suite (494 tests in 59 files against an isolated local PostgreSQL 18 database), and `npm run build` pass. The printed A4 output has not been checked in a browser or on the deployed site.
 - Progress updated 2026-12-08 (Phase 4 deployed check): section 9 scenarios 1 to 3 passed on the deployed site, with the database checked by read-only queries. RF-202612-017 was fully accepted and fulfilled with stock deducted once at dispatch. RF-202612-018 was partly issued and partly accepted, and returned to Approved after a replacement was approved. Its rejected tire was returned and marked damaged. RF-202612-019 was rejected in full, returned as one usable and one uncertain (held) tire, cancelled by the approver, and fulfilled. This meets the section 9 expected result for scenario 2 (the remainder returns through connector F and the request stays open). QA-E2E-02 also requires that the remainder can be issued later; that was not run on the deployed site, so it stays open.
 - Progress updated 2026-12-08 (hosted migrations): `0007`, `0008`, and `0009` were applied to the hosted database with `npm run db:migrate`, which replaces the "not applied" statements in earlier notes. The new tables and columns were confirmed by query; the supplier quote, delivery fee, and receipt signing screens have not been clicked through on the deployed site.
+- Progress updated 2026-12-09 (Phase 7/8 wrap-up, docs only): the role dashboard is built, and the low-stock/reorder coverage is in place for scenario 9. The shared forms register and related-form chains, the in-flight stage matrix, the exceptions list, and the admin user view are also built. Recent fixes: the DB client now times out unanswered pooler queries (#145) and the in-flight table opens linked Purchasing/Accounting readers at the RF print sheet (#148). `npm run lint` and `npm run build` pass; `npm run test:run` passes 274 unit tests with the DB-backed suites skipped because `TEST_DATABASE_URL` is unset. Phase 7's deployed verification and every Phase 8 deliverable (deployed scenario run, opening balances, demo script, user guide) remain open.
 - Keep this checklist synchronized with issue and pull request status.
 - Do not mark a phase complete until its PLAN.md exit criterion is verified.
 - Closed issues are intentionally omitted from the unfinished-work lists.
