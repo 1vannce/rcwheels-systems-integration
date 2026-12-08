@@ -158,7 +158,7 @@ const screenRoutes: Record<Exclude<AppScreen, "login">, ScreenRoute> = {
     group: "Purchasing",
   },
   "purchasing-open-po-follow-up": {
-    label: "Open PO follow-up",
+    label: "PO follow-up",
     href: "/purchasing/open-orders",
     group: "Purchasing",
   },

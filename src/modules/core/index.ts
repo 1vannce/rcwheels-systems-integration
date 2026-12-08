@@ -7,10 +7,16 @@ export {
   uploadAttachment,
 } from "./services/attachment.service";
 export {
+  listLatestAuditActivity,
   recordAudit,
   recordBlockedAction,
   runBusinessEvent,
 } from "./services/audit.service";
+export {
+  DASHBOARD_BUDGET,
+  dashboardConfigByRole,
+  getDashboardConfigForRole,
+} from "./services/dashboard-config.service";
 export {
   authorizeRole,
   authorizeScreen,
@@ -40,6 +46,20 @@ export type {
   AttachmentTargetKind,
 } from "./types/attachment.type";
 export type { AuditEntry } from "./types/audit.type";
+export type {
+  ActionPanelConfig,
+  ActionPanelData,
+  ActionPanelRow,
+  DashboardAccent,
+  DashboardHeaderLink,
+  DashboardIconName,
+  DashboardKpi,
+  DashboardKpiConfig,
+  DashboardMainTable,
+  DashboardOverview,
+  DashboardTableRow,
+  RoleDashboardConfig,
+} from "./types/dashboard.type";
 export { BlockedActionError, ForbiddenError, InvalidInputError } from "./types/error.type";
 export type { NavigationGroup, NavigationItem } from "./types/navigation.type";
 export type { AppNotification } from "./types/notification.type";
