@@ -21,7 +21,6 @@ Domain terms are in [GLOSSARY.md](GLOSSARY.md). Use its words in code, UI, and d
 - Install with `npm install`; npm is the package manager and `package-lock.json` is committed.
 - `npm run dev` starts the app at http://localhost:3000.
 - `npm run dev:secure` is the same, with the team's secrets injected from Infisical (needs the Infisical CLI and `infisical login`; `.infisical.yaml` links the project).
-- `npm run lint` runs ESLint across the repo.
 - `npm run test:run` runs Vitest once. `npm run test` is watch mode, so do not use it in CI.
 - Single test: `npm run test:run -- src/app/api/health/route.test.ts`.
 - `npm run build` is the production build and also runs the TypeScript check.
@@ -67,8 +66,7 @@ Each module lives in `src/modules/<module>/`. `src/app/` holds routes only and l
 - Docker is unavailable on team machines; use the hosted Supabase project instead of `supabase start`.
 - Copy `.env.example` to `.env.local`; Drizzle commands also need the same values in `.env`.
 - Use fictional data only. Never commit secrets or `.env*` files other than `.env.example`.
-- Vitest only collects `src/**/*.test.{ts,tsx}`, runs in a Node environment, and aliases `@` to `src`.
-- DB-backed tests use `TEST_DATABASE_URL` (local PostgreSQL 18), kept separate from `DATABASE_URL`. No DB-backed tests exist yet.
+- DB-backed tests use `TEST_DATABASE_URL` (local PostgreSQL 18), kept separate from `DATABASE_URL`.
 
 ## CI
 
@@ -78,5 +76,4 @@ Each module lives in `src/modules/<module>/`. `src/app/` holds routes only and l
 
 - `main` is protected: work on a feature/fix branch, then merge through a PR reviewed by one teammate.
 - Commit messages use Conventional Commits: `type(scope): short description`, lowercase, imperative, no trailing period, for example `feat(inventory): add stock reservation`.
-- Run `npm run lint && npm run test:run && npm run build` before committing or opening a PR.
 - Every PR an agent creates must use [docs/PULL_REQUEST_TEMPLATE.md](docs/PULL_REQUEST_TEMPLATE.md). Read it at PR time, keep its headings and order (Summary, Changes, Type of Change, Testing, Screenshots / References, Checklist, Additional Notes), and fill every section. Tick only the Type of Change and Checklist boxes that are true, and write "N/A" for a section that does not apply instead of deleting it. Pass the filled text with `gh pr create --body-file <file>`, not an ad-hoc body.
