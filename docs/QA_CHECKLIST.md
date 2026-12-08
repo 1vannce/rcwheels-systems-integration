@@ -815,13 +815,13 @@ is listed for information; it does not replace a manual run.
 
 Checks:
 
-- [ ] **QA-E2E-01** — Scenario 1 passes end to end: submit → approve → reserve →
+- [x] **QA-E2E-01** — Scenario 1 passes end to end: submit → approve → reserve →
       AR preparation → Manager sets For Delivery → dispatch (stock deducted
       once) → requester accepts and signs → Delivered → approver marks Fulfilled.
 - [ ] **QA-E2E-02** — Scenario 2 passes: partial reserve → partial dispatch →
       partial acceptance → remainder returns to the Inventory queue and can be
       issued later.
-- [ ] **QA-E2E-03** — Scenario 3 passes: reject → RDR → return → inspect usable,
+- [x] **QA-E2E-03** — Scenario 3 passes: reject → RDR → return → inspect usable,
       damaged, and uncertain → replacement or cancellation → correct Held,
       usable, and damaged balances → Fulfilled when complete.
 - [ ] **QA-E2E-04** — Scenario 4 passes: an approved and placed Purchase Order
