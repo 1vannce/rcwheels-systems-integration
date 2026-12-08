@@ -31,6 +31,7 @@ export {
   getPurchaseRequisitionPrintService,
   canReadRequisitionsThroughPurchaseService,
   canViewPurchaseOrdersService,
+  listLinkedRequisitionIdsService,
   listPurchaseChainRowsService,
   listPurchaseOrderChainRowsService,
   listPurchaseOrderRequisitionLinksService,

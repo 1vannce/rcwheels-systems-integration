@@ -8,6 +8,7 @@ import {
 } from "@/modules/requisition";
 
 import {
+  findAllRequisitionIdsWithPurchaseLinks,
   findPurchaseOrderForForm,
   findPurchaseOrderIdsForRequisition,
   findPurchaseOrderSourceRequisitionIds,
@@ -453,4 +454,18 @@ export async function getPurchaseOrderPrintService(
     })),
     totalCents: linesTotalCents + moneyToCents(order.deliveryFee),
   };
+}
+
+/**
+ * The requisitions a procurement reader may open read-only through a linked
+ * PR/PO. Other roles use their normal requisition access.
+ */
+export async function listLinkedRequisitionIdsService(
+  actor: AppUser,
+): Promise<Set<number>> {
+  if (actor.role !== "purchasing_staff" && actor.role !== "accounting_associate") {
+    return new Set();
+  }
+
+  return new Set(await findAllRequisitionIdsWithPurchaseLinks(db));
 }

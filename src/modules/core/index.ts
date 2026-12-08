@@ -67,11 +67,11 @@ export type {
 } from "./types/exception-row.type";
 export { exceptionCategories, exceptionSeverities } from "./types/exception-row.type";
 export type { FormModule, FormRow, FormStatusTone, FormType } from "./types/form-row.type";
-export { formModules, formTypes } from "./types/form-row.type";
+export { formModules, formTypeLabels, formTypes } from "./types/form-row.type";
 export type { NavigationGroup, NavigationItem } from "./types/navigation.type";
 export type { AppNotification } from "./types/notification.type";
 export type { AppRole, AppScreen } from "./types/role.type";
-export { appRoles, appScreens } from "./types/role.type";
+export { appRoles, appScreens, roleLabels } from "./types/role.type";
 export type { AppUser } from "./types/user.type";
 // Pure helpers the register, related-forms, and in-flight pages share.
 export {

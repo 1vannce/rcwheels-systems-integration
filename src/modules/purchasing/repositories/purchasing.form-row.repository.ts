@@ -220,3 +220,19 @@ export async function findRequisitionIdsWithPurchaseLinks(
 
   return new Set(rows.map((row) => row.requisitionId));
 }
+
+/** Every requisition that has at least one linked PR line. */
+export async function findAllRequisitionIdsWithPurchaseLinks(
+  tx: Tx,
+): Promise<number[]> {
+  const rows = await tx
+    .selectDistinct({ requisitionId: requisitionLines.requisitionId })
+    .from(purchaseRequisitionLines)
+    .innerJoin(
+      requisitionLines,
+      eq(requisitionLines.requisitionLineId, purchaseRequisitionLines.requisitionLineId),
+    )
+    .orderBy(asc(requisitionLines.requisitionId));
+
+  return rows.map((row) => row.requisitionId);
+}
