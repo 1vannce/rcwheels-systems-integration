@@ -144,7 +144,9 @@ export async function findPurchaseOrderSourceRequisitionIds(
       requisitionLines,
       eq(requisitionLines.requisitionLineId, purchaseRequisitionLines.requisitionLineId),
     )
-    .where(inArray(purchaseOrderLines.purchaseOrderId, ids));
+    .where(inArray(purchaseOrderLines.purchaseOrderId, ids))
+    // Lowest request id first, so "the first source RF" is the same everywhere.
+    .orderBy(asc(purchaseOrderLines.purchaseOrderId), asc(requisitionLines.requisitionId));
 }
 
 /** PR ids that carry a line from this request. */

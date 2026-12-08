@@ -77,7 +77,7 @@ const columns: readonly DataTableColumn<FormRow>[] = [
     key: "reference",
     header: "Reference",
     cell: (row) => {
-      const href = row.printHref ?? row.href;
+      const href = row.href ?? row.printHref;
 
       return href ? (
         <Link
@@ -125,7 +125,7 @@ const columns: readonly DataTableColumn<FormRow>[] = [
     header: "Open",
     align: "right",
     cell: (row) => {
-      const href = row.printHref ?? row.href;
+      const href = row.href ?? row.printHref;
 
       return href ? (
         <Link

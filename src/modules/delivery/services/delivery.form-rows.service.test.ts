@@ -256,6 +256,7 @@ describeWithDatabase("delivery form rows", () => {
       purchaseOrderLineId: orderLine.purchaseOrderLineId,
       deliveredQty: "4",
       acceptedQty: "4",
+      inspectionNotes: "One box dented",
     });
     const [sdr] = await db
       .insert(supplierDiscrepancies)
@@ -405,9 +406,12 @@ describeWithDatabase("delivery form rows", () => {
       purchasingRows.find((row) => row.formType === "internal_discrepancy")?.sourceHref,
     ).toBe(`/requisitions/${chain.requisitionId}/print`);
 
-    expect(
-      await getLinkedSupplierReceiptService(people.requester, chain.supplierReceiptId),
-    ).not.toBeNull();
+    const linkedReceipt = await getLinkedSupplierReceiptService(
+      people.requester,
+      chain.supplierReceiptId,
+    );
+    expect(linkedReceipt).not.toBeNull();
+    expect(linkedReceipt?.lines.map((line) => line.inspectionNotes)).toEqual([null]);
     expect(
       await getLinkedSupplierReceiptService(
         people.inventory_manager,

@@ -416,7 +416,8 @@ export async function listDeliveryChainRowsForPurchaseOrderService(
 /**
  * A supplier receipt for a linked reader outside the receipt's working roles:
  * anyone who may read its PO (FORMS_ACCESS plan section 4.2) opens it
- * read-only. Null when the receipt is missing or its PO is not readable.
+ * read-only, without the custodian's inspection notes. Null when the receipt
+ * is missing or its PO is not readable.
  */
 export async function getLinkedSupplierReceiptService(
   actor: AppUser,
@@ -438,6 +439,7 @@ export async function getLinkedSupplierReceiptService(
 
   return {
     ...detail,
+    lines: detail.lines.map((line) => ({ ...line, inspectionNotes: null })),
     acceptedTotalCents: sumCents(
       detail.lines.map((line) => lineTotalCents(line.acceptedQty, line.unitPrice)),
     ),
