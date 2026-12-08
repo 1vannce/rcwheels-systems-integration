@@ -1,13 +1,14 @@
+import Link from "next/link";
+
 import PageHeader from "@/components/page-header";
+import { Button } from "@/components/ui/button";
 import { UrgentBadge } from "@/components/ui/status-badge";
 import { formatQuantity } from "@/modules/inventory";
 
 import type { RequisitionDetailDto } from "../types/requisition.dto";
 import { formatRfNumber } from "../utils/rf-number.util";
-import {
-  RequisitionStatusBadge,
-  requisitionStatusLabels,
-} from "./requisition-status-badge";
+import { requisitionStatusLabels } from "../utils/requisition-status.util";
+import { RequisitionStatusBadge } from "./requisition-status-badge";
 
 const dateFormat = new Intl.DateTimeFormat("en-PH", {
   dateStyle: "medium",
@@ -54,6 +55,15 @@ export function RequisitionDetails({
             <RequisitionStatusBadge status={requisition.status} />
             {requisition.isUrgent && <UrgentBadge />}
           </>
+        }
+        actions={
+          <Button
+            nativeButton={false}
+            variant="outline"
+            render={<Link href={`/requisitions/${requisition.requisitionId}/print`} />}
+          >
+            Print request
+          </Button>
         }
       />
 

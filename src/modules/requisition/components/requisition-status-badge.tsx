@@ -1,23 +1,7 @@
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
 
 import type { RequisitionStatus } from "../types/requisition.dto";
-
-/**
- * Human labels for the database status values. Kept in one place so every
- * screen names a status the same way.
- */
-export const requisitionStatusLabels: Record<RequisitionStatus, string> = {
-  pending_approval: "Pending Approval",
-  rejected: "Rejected",
-  approved: "Approved",
-  awaiting_stock: "Awaiting Stock",
-  for_delivery: "For Delivery",
-  out_for_delivery: "Out for Delivery",
-  delivered: "Delivered",
-  pending_resolution: "Pending Resolution",
-  fulfilled: "Fulfilled",
-  cancelled: "Cancelled",
-};
+import { requisitionStatusLabels } from "../utils/requisition-status.util";
 
 /**
  * Tone per status. Waiting states need someone to act, active states are

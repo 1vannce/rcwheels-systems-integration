@@ -34,6 +34,7 @@ export type SupplierDiscrepancy = {
   problem: string;
   status: SupplierDiscrepancyStatus;
   resolutionAction: string | null;
+  reportedBy: number;
   reportedByName: string;
   reportedAt: Date;
   commitment: SupplierCommitment | null;

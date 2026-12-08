@@ -26,6 +26,25 @@ export { updatePurchaseOrderService } from "./services/purchase-order.update.ser
 export { cancelPurchaseRequisitionService } from "./services/purchase-requisition.cancel.service";
 export { createShortagePurchaseRequisitionService } from "./services/purchase-requisition.create.service";
 export {
+  canReadRequisitionThroughPurchaseService,
+  getPurchaseOrderPrintService,
+  getPurchaseRequisitionPrintService,
+  canReadRequisitionsThroughPurchaseService,
+  canViewPurchaseOrdersService,
+  listLinkedRequisitionIdsService,
+  listPurchaseChainRowsService,
+  listPurchaseOrderChainRowsService,
+  listPurchaseOrderIdsForRequisitionsService,
+  listPurchaseOrderRequisitionLinksService,
+  listPurchaseOrderSourcesService,
+  listPurchasingFormRowsService,
+  listRequisitionSourcesService,
+} from "./services/purchasing.form-rows.service";
+export type {
+  PurchaseOrderSourceLink,
+  PurchaseRowLinks,
+} from "./services/purchasing.form-rows.service";
+export {
   createReorderPurchaseRequisitionService,
   listOpenReorderPurchaseRequisitionsByItemService,
 } from "./services/purchase-requisition.create-reorder.service";
@@ -52,6 +71,12 @@ export {
   purchaseRequisitionReasons,
   purchaseRequisitionStatuses,
 } from "./types/purchasing.dto";
+export type {
+  PurchaseOrderPrintDto,
+  PurchaseOrderPrintLine,
+  PurchaseRequisitionPrintDto,
+  PurchaseRequisitionPrintLine,
+} from "./types/purchasing.print.type";
 export type {
   PurchaseOrderDetailDto,
   PurchaseOrderDto,

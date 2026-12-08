@@ -11,6 +11,10 @@ export {
   listItemsWithStock,
   updateReorderPoint,
 } from "./services/item.service";
+export {
+  listInventoryExceptionRowsService,
+  listInventoryFormRowsService,
+} from "./services/inventory.form-rows.service";
 export { listLowStockItems } from "./services/low-stock.service";
 // Purchasing calls this inside its own transaction when raising a reorder PR.
 export { lockReorderState } from "./services/reorder.service";

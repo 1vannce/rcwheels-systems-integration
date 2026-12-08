@@ -58,6 +58,7 @@ export type InternalDiscrepancy = {
   problem: string;
   status: InternalDiscrepancyStatus;
   resolutionAction: string | null;
+  reportedBy: number;
   reportedByName: string;
   reportedAt: Date;
 };

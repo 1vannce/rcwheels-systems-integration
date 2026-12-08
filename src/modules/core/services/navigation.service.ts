@@ -18,6 +18,7 @@ type ScreenRoute = {
 const builtScreens: readonly AppScreen[] = [
   "dashboard",
   "notifications",
+  "shared-forms-register",
   "requisition-new-rf",
   "requisition-my-requests",
   "requisition-approval-queue",

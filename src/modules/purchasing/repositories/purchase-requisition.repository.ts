@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, inArray, isNull, max, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, max, sql } from "drizzle-orm";
 
 import type { Tx } from "@/db";
 import {
@@ -570,11 +570,15 @@ export async function findOpenPurchaseRequisitionForRequisition(
 }
 
 /** Open PRs with their lines, oldest first, for the purchasing queue. */
-async function findPurchaseRequisitions(
+export async function findPurchaseRequisitions(
   tx: Tx,
   options: {
     status?: PurchaseRequisitionStatus;
     purchaseRequisitionId?: number;
+    /** Only these PRs; an empty list returns none. */
+    purchaseRequisitionIds?: readonly number[];
+    /** Newest first for the shared register; queues keep oldest first. */
+    newestFirst?: boolean;
     limit: number;
   },
 ): Promise<PurchaseRequisitionDto[]> {
@@ -593,6 +597,18 @@ async function findPurchaseRequisitions(
     );
   }
 
+  if (options.purchaseRequisitionIds !== undefined) {
+    if (options.purchaseRequisitionIds.length === 0) {
+      return [];
+    }
+
+    conditions.push(
+      inArray(purchaseRequisitions.purchaseRequisitionId, [
+        ...new Set(options.purchaseRequisitionIds),
+      ]),
+    );
+  }
+
   const headers = await tx
     .select({
       purchaseRequisitionId: purchaseRequisitions.purchaseRequisitionId,
@@ -606,8 +622,12 @@ async function findPurchaseRequisitions(
     .innerJoin(users, eq(users.userId, purchaseRequisitions.requestedBy))
     .where(conditions.length > 0 ? and(...conditions) : undefined)
     .orderBy(
-      asc(purchaseRequisitions.requestedAt),
-      asc(purchaseRequisitions.purchaseRequisitionId),
+      options.newestFirst
+        ? desc(purchaseRequisitions.requestedAt)
+        : asc(purchaseRequisitions.requestedAt),
+      options.newestFirst
+        ? desc(purchaseRequisitions.purchaseRequisitionId)
+        : asc(purchaseRequisitions.purchaseRequisitionId),
     )
     .limit(options.limit);
 

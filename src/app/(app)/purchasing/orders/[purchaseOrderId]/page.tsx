@@ -1,20 +1,28 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { DocumentAttachments } from "@/components/document-attachments";
+import { RelatedFormsTable } from "@/components/related-forms-table";
 import PageHeader from "@/components/page-header";
+import { Button } from "@/components/ui/button";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
 import {
   canUploadAttachment,
   listAttachments,
+  mergeFormRows,
   requireScreen,
   requireUser,
 } from "@/modules/core";
 import {
+  canReadRequisitionsThroughPurchaseService,
   formatPoNumber,
   getPurchaseOrderEditContextService,
+  listPurchaseOrderChainRowsService,
   type PurchaseOrderStatus,
 } from "@/modules/purchasing";
+import { listDeliveryChainRowsForPurchaseOrderService } from "@/modules/delivery";
+import { listRequisitionFormRowsByIdsService } from "@/modules/requisition";
 import { EditPurchaseOrderForm } from "@/modules/purchasing/components/edit-purchase-order-form";
 import { DiscardPurchaseOrderDraftButton } from "@/modules/purchasing/components/discard-purchase-order-draft-button";
 import { PlacePurchaseOrderButton } from "@/modules/purchasing/components/place-purchase-order-button";
@@ -72,11 +80,43 @@ export default async function PurchaseOrderDetailPage({
     order.lines.find((line) => line.purchaseRequisitionId !== null)
       ?.purchaseRequisitionId ?? null;
 
+  const [purchaseChain, deliveryChain] = await Promise.all([
+    listPurchaseOrderChainRowsService(user, purchaseOrderId),
+    listDeliveryChainRowsForPurchaseOrderService(user, purchaseOrderId),
+  ]);
+  // Only the requests this PO's PR lines came from, fetched by id.
+  const sourceRequisitionIds = [
+    ...new Set(
+      purchaseChain
+        .map((row) => row.anchorRequisitionId)
+        .filter((id): id is number => id !== null),
+    ),
+  ];
+  const sourceRequisitionRows = await listRequisitionFormRowsByIdsService(
+    user,
+    sourceRequisitionIds,
+    await canReadRequisitionsThroughPurchaseService(user, sourceRequisitionIds),
+  );
+  const relatedRows = mergeFormRows(
+    sourceRequisitionRows,
+    purchaseChain,
+    deliveryChain,
+  );
+
   return (
     <>
       <PageHeader
         title={formatPoNumber(order.purchaseOrderId)}
         description={`${order.supplierName} · prepared by ${order.preparedByName}`}
+        actions={
+          <Button
+            nativeButton={false}
+            variant="outline"
+            render={<Link href={`/purchasing/orders/${order.purchaseOrderId}/print`} />}
+          >
+            Print order
+          </Button>
+        }
       />
 
       <section className="grid gap-4 rounded-lg border bg-card p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-4">
@@ -160,6 +200,11 @@ export default async function PurchaseOrderDetailPage({
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">Related forms</h2>
+        <RelatedFormsTable rows={relatedRows} />
       </section>
 
       <DocumentAttachments

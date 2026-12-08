@@ -8,6 +8,14 @@ export {
 } from "./services/internal-delivery.service";
 export { listDiscrepancies, resolveDiscrepancy } from "./services/discrepancy.service";
 export {
+  getLinkedSupplierReceiptService,
+  getRequesterDiscrepancyPrintService,
+  getSupplierDiscrepancyPrintService,
+  listDeliveryChainRowsForPurchaseOrderService,
+  listDeliveryChainRowsService,
+  listDeliveryFormRowsService,
+} from "./services/delivery.form-rows.service";
+export {
   inspectReturnLine,
   listReturnLinesToInspect,
   listReturnsToReceive,
@@ -42,6 +50,11 @@ export type {
   SupplierDiscrepancy,
   SupplierDiscrepancyStatus,
 } from "./types/supplier-discrepancy.type";
+export type {
+  RequesterDiscrepancyPrintDto,
+  SupplierDiscrepancyPrintCommitment,
+  SupplierDiscrepancyPrintDto,
+} from "./types/delivery.print.type";
 export type {
   DeliveryLine,
   InternalDiscrepancy,

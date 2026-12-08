@@ -2,17 +2,24 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { DocumentAttachments } from "@/components/document-attachments";
+import { RelatedFormsTable } from "@/components/related-forms-table";
 import {
   canUploadAttachment,
   listAttachments,
+  mergeFormRows,
   requireUser,
 } from "@/modules/core";
 import { compareQuantities, listItemsWithStock, todayInManila } from "@/modules/inventory";
-import { getPurchaseRequestContextService } from "@/modules/purchasing";
+import {
+  getPurchaseRequestContextService,
+  listPurchaseChainRowsService,
+} from "@/modules/purchasing";
+import { listDeliveryChainRowsService } from "@/modules/delivery";
 import { PurchaseRequestPanel } from "@/modules/purchasing/components/purchase-request-panel";
 import {
   getRequisitionDetailService as getRequisitionDetail,
   listActiveMechanicsService,
+  listRequisitionChainRowsService,
 } from "@/modules/requisition";
 import { ApprovalDecision } from "@/modules/requisition/components/approval-decision";
 import { AR_PREPARABLE_STATUSES } from "@/modules/requisition/types/requisition.dto";
@@ -76,6 +83,13 @@ export default async function RequisitionDetailPage({
       })),
     ),
   ]);
+  const [requisitionChain, purchaseChain, deliveryChain] = await Promise.all([
+    listRequisitionChainRowsService(user, requisitionId),
+    listPurchaseChainRowsService(user, requisitionId),
+    listDeliveryChainRowsService(user, requisitionId),
+  ]);
+  const relatedRows = mergeFormRows(requisitionChain, purchaseChain, deliveryChain);
+
   const isCustodian = user.role === "inventory_custodian";
   const canReserve =
     isCustodian &&
@@ -294,6 +308,11 @@ export default async function RequisitionDetailPage({
           </div>
         </section>
       )}
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">Related forms</h2>
+        <RelatedFormsTable rows={relatedRows} />
+      </section>
     </>
   );
 }

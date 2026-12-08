@@ -48,6 +48,23 @@ export {
 } from "./services/requisition.delivery.service";
 export type { DeliveryRequisitionParties } from "./services/requisition.delivery.service";
 export {
+  canViewRequisitionsService,
+  getAcknowledgementReceiptPrintService,
+  getAcknowledgementReceiptRequisitionIdService,
+  getRequisitionPrintService,
+  listAcknowledgementReceiptFormRowsService,
+  listReadableRequisitionIdsService,
+  listRequisitionChainRowsService,
+  listRequisitionFormRowsByIdsService,
+  listRequisitionFormRowsService,
+  listRequisitionSourceLinksService,
+  listRequisitionsForViewerService,
+} from "./services/requisition.form-rows.service";
+export type {
+  RequisitionReadAccess,
+  RequisitionSourceLink,
+} from "./services/requisition.form-rows.service";
+export {
   getRequisitionDetailService,
   getRequisitionForPurchaseService,
 } from "./services/requisition.get-details.service";
@@ -71,6 +88,12 @@ export { formatRfNumber } from "./utils/rf-number.util";
  * DTO Exports
  */
 export { requisitionStatuses } from "./types/requisition.dto";
+export type {
+  AcknowledgementReceiptPrintDto,
+  AcknowledgementReceiptPrintLine,
+  RequisitionPrintDto,
+  RequisitionPrintLine,
+} from "./types/requisition.print.type";
 export type {
   PendingApprovalItemDto,
   PendingDeliveryGateDto,

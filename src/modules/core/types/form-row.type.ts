@@ -16,6 +16,20 @@ export const formTypes = [
 
 export type FormType = (typeof formTypes)[number];
 
+/** Human labels for the source table behind each form. */
+export const formTypeLabels: Record<FormType, string> = {
+  requisition: "Requisition",
+  purchase_requisition: "Purchase Request",
+  purchase_order: "Purchase Order",
+  supplier_receipt: "Supplier Receipt",
+  acknowledgement_receipt: "Acknowledgement Receipt",
+  supplier_discrepancy: "Supplier Discrepancy",
+  internal_discrepancy: "Requester Discrepancy",
+  return: "Return",
+  stock_adjustment: "Stock Adjustment",
+  sales_deduction: "Sales Deduction",
+};
+
 export const formModules = ["Requisition", "Inventory", "Purchasing", "Delivery"] as const;
 
 export type FormModule = (typeof formModules)[number];

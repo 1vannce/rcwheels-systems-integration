@@ -1,4 +1,4 @@
-import { brand } from "@/lib/brand";
+import { DocumentSheet } from "@/components/document-sheet";
 import {
   formatCents,
   formatPoNumber,
@@ -25,31 +25,14 @@ export function SupplierReceiptSheet({ receipt }: { receipt: SupplierReceiptDeta
   const signed = receipt.signedAt !== null;
 
   return (
-    <article className="print-document mx-auto w-full max-w-4xl rounded-lg border bg-card p-6 sm:p-8">
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-4">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {brand.name}
-          </p>
-          <h1 className="font-heading text-2xl font-semibold tracking-tight">
-            Supplier Receipt
-          </h1>
-          <p className="mt-1 text-sm tabular-nums text-muted-foreground">
-            {formatSupplierReceiptNumber(receipt.supplierReceiptId)} · PO{" "}
-            {formatPoNumber(receipt.purchaseOrderId)}
-          </p>
-        </div>
-        <span
-          className={
-            signed
-              ? "rounded-full border border-emerald-600/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-800"
-              : "rounded-full border border-amber-600/30 bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-800"
-          }
-        >
-          {signed ? "Signed" : "Unsigned"}
-        </span>
-      </header>
-
+    <DocumentSheet
+      title="Supplier Receipt"
+      meta={`${formatSupplierReceiptNumber(receipt.supplierReceiptId)} · PO ${formatPoNumber(receipt.purchaseOrderId)}`}
+      status={{
+        label: signed ? "Signed" : "Unsigned",
+        tone: signed ? "done" : "pending",
+      }}
+    >
       <section className="grid gap-6 border-b py-4 sm:grid-cols-2">
         <div>
           <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -169,6 +152,6 @@ export function SupplierReceiptSheet({ receipt }: { receipt: SupplierReceiptDeta
           <p className="text-xs text-muted-foreground">Signature</p>
         </div>
       </section>
-    </article>
+    </DocumentSheet>
   );
 }

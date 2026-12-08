@@ -172,11 +172,16 @@ export async function insertInternalDiscrepancy(
 
 /** Filters the RDR list by the request's recipient, assigned approver, or status. */
 export type DiscrepancyFilter = {
+  internalDiscrepancyId?: number;
   recipientUserId?: number;
   approverId?: number;
   statuses?: readonly InternalDiscrepancyStatus[];
   /** Only RDRs with quantity not yet returned. */
   awaitingReturn?: boolean;
+  /** Only RDRs on these requests; an empty list returns none. */
+  requisitionIds?: readonly number[];
+  /** Newest first for the form register; work lists keep open RDRs first. */
+  newestFirst?: boolean;
 };
 
 const submitter = alias(users, "submitter");
@@ -184,7 +189,21 @@ const reporter = alias(users, "reporter");
 
 /** RDRs with their item, request, and returned quantity, open ones first. */
 export async function findDiscrepancies(tx: Tx, filter: DiscrepancyFilter, limit: number) {
+  if (filter.requisitionIds?.length === 0) {
+    return [];
+  }
+
   const conditions: SQL[] = [];
+
+  if (filter.requisitionIds !== undefined) {
+    conditions.push(inArray(requisitions.requisitionId, [...new Set(filter.requisitionIds)]));
+  }
+
+  if (filter.internalDiscrepancyId !== undefined) {
+    conditions.push(
+      eq(internalDiscrepancies.internalDiscrepancyId, filter.internalDiscrepancyId),
+    );
+  }
 
   if (filter.recipientUserId !== undefined) {
     conditions.push(sql`${recipientUserId} = ${filter.recipientUserId}`);
@@ -218,6 +237,7 @@ export async function findDiscrepancies(tx: Tx, filter: DiscrepancyFilter, limit
       problem: internalDiscrepancies.problem,
       status: internalDiscrepancies.status,
       resolutionAction: internalDiscrepancies.resolutionAction,
+      reportedBy: internalDiscrepancies.reportedBy,
       reportedByName: reporter.fullName,
       reportedAt: internalDiscrepancies.reportedAt,
     })
@@ -236,8 +256,11 @@ export async function findDiscrepancies(tx: Tx, filter: DiscrepancyFilter, limit
     .innerJoin(reporter, eq(reporter.userId, internalDiscrepancies.reportedBy))
     .where(and(...conditions))
     .orderBy(
-      sql`${internalDiscrepancies.status} = 'pending_resolution' desc`,
+      ...(filter.newestFirst
+        ? []
+        : [sql`${internalDiscrepancies.status} = 'pending_resolution' desc`]),
       desc(internalDiscrepancies.reportedAt),
+      desc(internalDiscrepancies.internalDiscrepancyId),
     )
     .limit(limit);
 }
