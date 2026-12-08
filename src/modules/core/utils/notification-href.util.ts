@@ -156,7 +156,7 @@ export function getNotificationHref(notification: NotificationLike): string | nu
     }
 
     case "low_stock":
-      return "/inventory/items";
+      return "/inventory/low-stock";
 
     default:
       return null;

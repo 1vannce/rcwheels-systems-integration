@@ -36,7 +36,11 @@ function poNumber(purchaseOrderId: number): string {
   return `PO-${String(purchaseOrderId).padStart(4, "0")}`;
 }
 
-async function findCoverage(tx: Tx, itemId: number): Promise<ReorderCoverage> {
+/**
+ * Open PO quantity still on its way plus open PR quantity not yet on a PO. A PR
+ * and the PO made from it are not counted twice.
+ */
+export async function getReorderCoverage(tx: Tx, itemId: number): Promise<ReorderCoverage> {
   const purchaseOrders = await findOpenPurchaseOrderCoverage(tx, itemId);
   const purchaseRequisitions = await findOpenPurchaseRequisitionCoverage(tx, itemId);
   const totalQty = [
@@ -100,7 +104,7 @@ export async function checkReorder(
     return { alerted: false };
   }
 
-  const coverage = await findCoverage(tx, input.itemId);
+  const coverage = await getReorderCoverage(tx, input.itemId);
   const message =
     `Reorder alert: ${item.itemCode} (${item.itemName}) has ${formatQuantity(input.availableAfter)} ${item.unit} available, ` +
     `at or below its reorder point of ${formatQuantity(item.reorderPoint)}. ` +

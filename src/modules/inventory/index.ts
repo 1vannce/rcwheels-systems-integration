@@ -11,6 +11,7 @@ export {
   listItemsWithStock,
   updateReorderPoint,
 } from "./services/item.service";
+export { listLowStockItems } from "./services/low-stock.service";
 export {
   addQuantities,
   compareQuantities,
@@ -37,6 +38,12 @@ export {
   reserveStockForLines,
   returnToSupplier,
 } from "./services/stock.service";
+export type {
+  LowStockItem,
+  PurchaseOrderCoverage,
+  PurchaseRequisitionCoverage,
+  ReorderCoverage,
+} from "./types/reorder.type";
 export type {
   AdjustmentStatus,
   ItemStock,

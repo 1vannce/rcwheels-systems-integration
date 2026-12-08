@@ -29,6 +29,7 @@ const builtScreens: readonly AppScreen[] = [
   "inventory-ar-preparation",
   "inventory-delivery-gate",
   "inventory-dispatch",
+  "inventory-low-stock-review",
   "inventory-adjustments",
   "inventory-sales-deductions",
   "purchasing-supplier-list",
