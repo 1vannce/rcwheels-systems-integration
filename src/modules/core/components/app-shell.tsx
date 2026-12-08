@@ -84,7 +84,7 @@ export function AppShell({
                 className="relative inline-flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <BellIcon aria-hidden="true" className="size-4" />
-                <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-semibold leading-4 tabular-nums text-primary-foreground">
+                <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-signal px-1 text-center text-[10px] font-semibold leading-4 tabular-nums text-white">
                   {unreadCount}
                 </span>
               </Link>

@@ -2,6 +2,7 @@ import "server-only";
 
 import { db, type Tx } from "@/db";
 
+import { findLatestAuditEntries, type LatestAuditRow } from "../repositories/audit-query.repository";
 import { insertAuditEntry } from "../repositories/audit.repository";
 import type { AuditEntry } from "../types/audit.type";
 import { BlockedActionError } from "../types/error.type";
@@ -65,4 +66,8 @@ function asObject(details: unknown): Record<string, unknown> {
   return typeof details === "object"
     ? (details as Record<string, unknown>)
     : { details };
+}
+
+export async function listLatestAuditActivity(limit = 5): Promise<LatestAuditRow[]> {
+  return findLatestAuditEntries(db, limit);
 }
