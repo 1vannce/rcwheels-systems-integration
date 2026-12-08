@@ -24,7 +24,9 @@ export {
   signSupplierReceiptService,
   supplierReceiptViewRoles,
 } from "./services/supplier-receipt-document.service";
+export { formatRdrNumber, formatSdrNumber } from "./utils/discrepancy-number.util";
 export { formatSupplierReceiptNumber } from "./utils/receipt-number.util";
+export { formatReturnNumber } from "./utils/return-number.util";
 // Supplier Discrepancy Reports: what was wrong and what the supplier agreed to.
 export {
   agreeSupplierDiscrepancy,
