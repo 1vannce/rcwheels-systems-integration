@@ -30,9 +30,10 @@ function nextAction(row: FormRow): string {
 }
 
 function referenceCell(row: FormRow) {
-  // A printable form opens its read-only sheet for every allowed viewer; the
-  // sheet is the linked reader's canonical view (FORMS_ACCESS plan 7.1).
-  const href = row.printHref ?? row.href;
+  // Open the page this viewer may use: the canonical page for owners, or the
+  // read-only sheet for linked readers (FORMS_ACCESS plan 7.1). The row
+  // services build `href` per viewer.
+  const href = row.href ?? row.printHref;
 
   return href ? (
     <Link
@@ -116,7 +117,7 @@ const columns: readonly DataTableColumn<FormRow>[] = [
     header: "Actions",
     align: "right",
     cell: (row) => {
-      const href = row.printHref ?? row.href;
+      const href = row.href ?? row.printHref;
 
       return (
         <div className="flex items-center justify-end gap-3 whitespace-nowrap">

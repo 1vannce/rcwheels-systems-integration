@@ -8,6 +8,7 @@ export {
 } from "./services/internal-delivery.service";
 export { listDiscrepancies, resolveDiscrepancy } from "./services/discrepancy.service";
 export {
+  getLinkedSupplierReceiptService,
   getRequesterDiscrepancyPrintService,
   getSupplierDiscrepancyPrintService,
   listDeliveryChainRowsForPurchaseOrderService,

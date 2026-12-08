@@ -4,13 +4,16 @@ import { brand } from "@/lib/brand";
 
 type DocumentStatus = {
   label: string;
-  tone: "done" | "pending";
+  /** done: completed; pending: still in progress; closed: cancelled or rejected. */
+  tone: "done" | "pending" | "closed";
 };
 
 const statusClasses: Record<DocumentStatus["tone"], string> = {
   done: "rounded-full border border-emerald-600/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-800",
   pending:
     "rounded-full border border-amber-600/30 bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-800",
+  closed:
+    "rounded-full border border-zinc-500/30 bg-zinc-500/10 px-2.5 py-1 text-xs font-medium text-zinc-700",
 };
 
 /**

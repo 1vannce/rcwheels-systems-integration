@@ -16,13 +16,18 @@ const dateFormat = new Intl.DateTimeFormat("en-PH", {
 /** The printable Requisition Form for one request. Read-only. */
 export function RequisitionFormSheet({ request }: { request: RequisitionPrintDto }) {
   const statusLabel = requisitionStatusLabels[request.status];
-  const done = request.status === "fulfilled";
+  const tone =
+    request.status === "fulfilled"
+      ? "done"
+      : request.status === "cancelled" || request.status === "rejected"
+        ? "closed"
+        : "pending";
 
   return (
     <DocumentSheet
       title="Requisition Form"
       meta={request.rfNumber}
-      status={{ label: statusLabel, tone: done ? "done" : "pending" }}
+      status={{ label: statusLabel, tone }}
     >
       <section className="grid gap-6 border-b py-4 sm:grid-cols-2">
         <div>

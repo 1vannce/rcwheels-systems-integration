@@ -575,6 +575,8 @@ export async function findPurchaseRequisitions(
   options: {
     status?: PurchaseRequisitionStatus;
     purchaseRequisitionId?: number;
+    /** Only these PRs; an empty list returns none. */
+    purchaseRequisitionIds?: readonly number[];
     /** Newest first for the shared register; queues keep oldest first. */
     newestFirst?: boolean;
     limit: number;
@@ -592,6 +594,18 @@ export async function findPurchaseRequisitions(
         purchaseRequisitions.purchaseRequisitionId,
         options.purchaseRequisitionId,
       ),
+    );
+  }
+
+  if (options.purchaseRequisitionIds !== undefined) {
+    if (options.purchaseRequisitionIds.length === 0) {
+      return [];
+    }
+
+    conditions.push(
+      inArray(purchaseRequisitions.purchaseRequisitionId, [
+        ...new Set(options.purchaseRequisitionIds),
+      ]),
     );
   }
 

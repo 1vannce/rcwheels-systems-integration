@@ -6,6 +6,7 @@ import {
   acknowledgementReceipts,
   dispatches,
   dispatchLines,
+  requisitions,
   roles,
   users as usersTable,
 } from "@/db/schema";
@@ -29,7 +30,9 @@ import {
   getRequisitionPrintService,
   listAcknowledgementReceiptFormRowsService,
   listRequisitionChainRowsService,
+  listRequisitionFormRowsByIdsService,
   listRequisitionFormRowsService,
+  listRequisitionSourceLinksService,
   toAcknowledgementReceiptFormRow,
   toRequisitionFormRow,
 } from "./requisition.form-rows.service";
@@ -61,6 +64,12 @@ it("maps an RF header to a register row", () => {
   expect(row.waitingForRoles).toEqual(["requisition_approver"]);
   expect(row.anchorRequisitionId).toBe(42);
   expect(row.participantUserIds).toEqual([7]);
+  expect(row.href).toBe("/requisitions/42");
+
+  // A linked PR/PO reader cannot open the request page, only its print sheet.
+  expect(toRequisitionFormRow(header, { canView: false, linked: true }).href).toBe(
+    "/requisitions/42/print",
+  );
 });
 
 it("maps an acknowledgement receipt to a register row", () => {
@@ -86,6 +95,19 @@ it("maps an acknowledgement receipt to a register row", () => {
   expect(row.statusLabel).toBe("Prepared");
   expect(row.waitingForRoles).toEqual(["requester"]);
   expect(row.anchorRequisitionId).toBe(42);
+  expect(row.sourceHref).toBe("/requisitions/42");
+
+  const linked = toAcknowledgementReceiptFormRow(header, { canView: false, linked: true });
+  expect(linked.href).toBe("/delivery/ars/9/print");
+  expect(linked.sourceHref).toBe("/requisitions/42/print");
+
+  // Delivery staff who may not open the request see the RF without a link.
+  const deliveryOnly = toAcknowledgementReceiptFormRow(header, {
+    canView: false,
+    linked: false,
+  });
+  expect(deliveryOnly.sourceHref).toBeNull();
+  expect(deliveryOnly.href).toBe("/delivery/ars/9/print");
 });
 
 describeWithDatabase("requisition form rows", () => {
@@ -179,6 +201,66 @@ describeWithDatabase("requisition form rows", () => {
     expect(linkedRows.map((row) => row.anchorRequisitionId)).toEqual([
       other.requisitionId,
     ]);
+  });
+
+  it("caps RF rows after the access filter, newest first", async () => {
+    const own = await requestFor(users.requester, "REQ-CAP-OWN");
+    // 100 newer requests the requester may not read, one of them urgent.
+    await db.insert(requisitions).values(
+      Array.from({ length: 100 }, (_, index) => ({
+        submittedBy: users.system_administrator.userId,
+        requesterName: "Other",
+        purpose: `Other ${index}`,
+        deliveryDate: "2026-11-11",
+        deliveryLocation: "Test workshop",
+        isUrgent: index === 0,
+      })),
+    );
+
+    const requesterRows = await listRequisitionFormRowsService(users.requester);
+    expect(requesterRows.map((row) => row.anchorRequisitionId)).toEqual([
+      own.requisitionId,
+    ]);
+
+    // The register lists by date, so an urgent request does not jump the queue.
+    const custodianRows = await listRequisitionFormRowsService(users.inventory_custodian);
+    expect(custodianRows).toHaveLength(100);
+    expect(custodianRows.some((row) => row.anchorRequisitionId === own.requisitionId)).toBe(
+      false,
+    );
+    const dates = custodianRows.map((row) => row.occurredAt.getTime());
+    expect(dates).toEqual([...dates].sort((a, b) => b - a));
+  });
+
+  it("lists RF rows by id, dropping unreadable ones and linking per viewer", async () => {
+    const own = await requestFor(users.requester, "REQ-ID-A");
+    const other = await requestFor(users.system_administrator, "REQ-ID-B");
+
+    const requesterRows = await listRequisitionFormRowsByIdsService(users.requester, [
+      own.requisitionId,
+      other.requisitionId,
+    ]);
+    expect(requesterRows.map((row) => row.anchorRequisitionId)).toEqual([
+      own.requisitionId,
+    ]);
+    expect(requesterRows[0].href).toBe(`/requisitions/${own.requisitionId}`);
+
+    const linkedRows = await listRequisitionFormRowsByIdsService(
+      users.purchasing_staff,
+      [own.requisitionId, other.requisitionId],
+      new Set([own.requisitionId]),
+    );
+    expect(linkedRows.map((row) => row.anchorRequisitionId)).toEqual([
+      own.requisitionId,
+    ]);
+    expect(linkedRows[0].href).toBe(`/requisitions/${own.requisitionId}/print`);
+
+    const links = await listRequisitionSourceLinksService(
+      users.delivery_operations,
+      [own.requisitionId],
+    );
+    expect(links.get(own.requisitionId)?.reference).toMatch(/^RF-/);
+    expect(links.get(own.requisitionId)?.href).toBeNull();
   });
 
   it("batch-checks record access", async () => {

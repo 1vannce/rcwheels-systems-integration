@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, gt, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, ne, sql, type SQL } from "drizzle-orm";
 
 import type { Tx } from "@/db";
 import {
@@ -294,9 +294,29 @@ export async function receiptLineIsOnPurchaseOrderLine(
 /** Reports with their PO, item, and commitment, newest first. */
 export async function findSupplierDiscrepancies(
   tx: Tx,
-  filter: { supplierDiscrepancyId?: number },
+  filter: {
+    supplierDiscrepancyId?: number;
+    /** Only SDRs on these POs; an empty list returns none. */
+    purchaseOrderIds?: readonly number[];
+  },
   limit: number,
 ): Promise<SupplierDiscrepancy[]> {
+  if (filter.purchaseOrderIds?.length === 0) {
+    return [];
+  }
+
+  const conditions: SQL[] = [];
+
+  if (filter.supplierDiscrepancyId !== undefined) {
+    conditions.push(eq(supplierDiscrepancies.supplierDiscrepancyId, filter.supplierDiscrepancyId));
+  }
+
+  if (filter.purchaseOrderIds !== undefined) {
+    conditions.push(
+      inArray(purchaseOrderLines.purchaseOrderId, [...new Set(filter.purchaseOrderIds)]),
+    );
+  }
+
   const rows = await tx
     .select({
       supplierDiscrepancyId: supplierDiscrepancies.supplierDiscrepancyId,
@@ -346,11 +366,7 @@ export async function findSupplierDiscrepancies(
       supplierCommitments,
       eq(supplierCommitments.supplierDiscrepancyId, supplierDiscrepancies.supplierDiscrepancyId),
     )
-    .where(
-      filter.supplierDiscrepancyId === undefined
-        ? undefined
-        : eq(supplierDiscrepancies.supplierDiscrepancyId, filter.supplierDiscrepancyId),
-    )
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
     .orderBy(desc(supplierDiscrepancies.supplierDiscrepancyId))
     .limit(limit);
 

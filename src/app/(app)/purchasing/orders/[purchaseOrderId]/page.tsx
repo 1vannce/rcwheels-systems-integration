@@ -15,13 +15,14 @@ import {
   requireUser,
 } from "@/modules/core";
 import {
+  canReadRequisitionsThroughPurchaseService,
   formatPoNumber,
   getPurchaseOrderEditContextService,
   listPurchaseOrderChainRowsService,
   type PurchaseOrderStatus,
 } from "@/modules/purchasing";
 import { listDeliveryChainRowsForPurchaseOrderService } from "@/modules/delivery";
-import { listRequisitionFormRowsService } from "@/modules/requisition";
+import { listRequisitionFormRowsByIdsService } from "@/modules/requisition";
 import { EditPurchaseOrderForm } from "@/modules/purchasing/components/edit-purchase-order-form";
 import { DiscardPurchaseOrderDraftButton } from "@/modules/purchasing/components/discard-purchase-order-draft-button";
 import { PlacePurchaseOrderButton } from "@/modules/purchasing/components/place-purchase-order-button";
@@ -83,17 +84,19 @@ export default async function PurchaseOrderDetailPage({
     listPurchaseOrderChainRowsService(user, purchaseOrderId),
     listDeliveryChainRowsForPurchaseOrderService(user, purchaseOrderId),
   ]);
-  const sourceRequisitionId =
-    purchaseChain.find((row) => row.anchorRequisitionId !== null)
-      ?.anchorRequisitionId ?? null;
-  const sourceRequisitionRows = sourceRequisitionId
-    ? (
-        await listRequisitionFormRowsService(
-          user,
-          new Set([sourceRequisitionId]),
-        )
-      ).filter((row) => row.formType === "requisition")
-    : [];
+  // Only the requests this PO's PR lines came from, fetched by id.
+  const sourceRequisitionIds = [
+    ...new Set(
+      purchaseChain
+        .map((row) => row.anchorRequisitionId)
+        .filter((id): id is number => id !== null),
+    ),
+  ];
+  const sourceRequisitionRows = await listRequisitionFormRowsByIdsService(
+    user,
+    sourceRequisitionIds,
+    await canReadRequisitionsThroughPurchaseService(user, sourceRequisitionIds),
+  );
   const relatedRows = mergeFormRows(
     sourceRequisitionRows,
     purchaseChain,

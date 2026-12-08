@@ -23,6 +23,7 @@ import { createItem, createRequisitionLine } from "@/test/stock-fixtures";
 
 import type {
   PurchaseOrderDto,
+  PurchaseOrderStatus,
   PurchaseRequisitionDto,
 } from "../types/purchasing.dto";
 import {
@@ -32,6 +33,7 @@ import {
   getPurchaseRequisitionPrintService,
   listPurchaseChainRowsService,
   listPurchaseOrderChainRowsService,
+  listPurchaseOrderSourcesService,
   listPurchasingFormRowsService,
   toPurchaseOrderFormRow,
   toPurchaseRequisitionFormRow,
@@ -65,13 +67,23 @@ it("maps a purchase request to a register row", () => {
     ],
   };
 
-  const row = toPurchaseRequisitionFormRow(request);
+  const row = toPurchaseRequisitionFormRow(request, {
+    source: { reference: "RF-2026-12-0042", href: "/requisitions/42/print" },
+    canOpenPage: true,
+  });
 
   expect(row.key).toBe("purchase_requisition:12");
   expect(row.reference).toBe("PR-0012");
   expect(row.anchorRequisitionId).toBe(42);
-  expect(row.sourceReference).toBe("RF #42");
+  expect(row.sourceReference).toBe("RF-2026-12-0042");
+  expect(row.sourceHref).toBe("/requisitions/42/print");
+  expect(row.href).toBe("/purchasing/requisitions/12");
   expect(row.waitingForRoles).toEqual(["purchasing_staff"]);
+
+  // Without the PR screen the row opens the read-only print sheet instead.
+  const linked = toPurchaseRequisitionFormRow(request, { source: null, canOpenPage: false });
+  expect(linked.href).toBe("/purchasing/requisitions/12/print");
+  expect(linked.sourceReference).toBeNull();
 });
 
 it("maps a purchase order to a register row and totals its lines", () => {
@@ -88,7 +100,7 @@ it("maps a purchase order to a register row and totals its lines", () => {
     status: "pending_approval",
     currentVersion: 1,
     deliveryTerms: null,
-    deliveryFee: "0.00",
+    deliveryFee: "150.00",
     supplierConfirmedAt: null,
     cancelledBy: null,
     cancelledByName: null,
@@ -115,10 +127,16 @@ it("maps a purchase order to a register row and totals its lines", () => {
     ],
   };
 
-  const row = toPurchaseOrderFormRow(order, 42);
+  const row = toPurchaseOrderFormRow(order, 42, {
+    source: { reference: "RF-2026-12-0042", href: "/requisitions/42" },
+    canOpenPage: false,
+  });
 
   expect(row.reference).toBe("PO-0007");
-  expect(row.valueCents).toBe(3000);
+  // Lines (3 × 10.00) plus the delivery fee, matching the printed total.
+  expect(row.valueCents).toBe(18000);
+  expect(row.href).toBe("/purchasing/orders/7/print");
+  expect(row.sourceReference).toBe("RF-2026-12-0042");
   expect(row.waitingForRoles).toEqual(["accounting_associate"]);
   expect(row.anchorPurchaseOrderId).toBe(7);
 });
@@ -155,6 +173,45 @@ describeWithDatabase("purchasing form rows", () => {
       role: "requester",
       approverId: user.approverId,
     };
+  }
+
+  async function reorderChain(status: PurchaseOrderStatus) {
+    const itemId = await createItem(`REORDER-${status}`, "10");
+    const [supplier] = await db
+      .insert(suppliers)
+      .values({ supplierName: `Reorder Supplier ${status}` })
+      .returning();
+    const [requestHeader] = await db
+      .insert(purchaseRequisitions)
+      .values({
+        requestedBy: people.inventory_custodian.userId,
+        requestReason: "reorder",
+      })
+      .returning();
+    const [requestLine] = await db
+      .insert(purchaseRequisitionLines)
+      .values({
+        purchaseRequisitionId: requestHeader.purchaseRequisitionId,
+        itemId,
+        requestedQty: "5",
+      })
+      .returning();
+    const [order] = await db
+      .insert(purchaseOrders)
+      .values({
+        supplierId: supplier.supplierId,
+        preparedBy: people.purchasing_staff.userId,
+        status,
+      })
+      .returning();
+    await db.insert(purchaseOrderLines).values({
+      purchaseOrderId: order.purchaseOrderId,
+      purchaseRequisitionLineId: requestLine.purchaseRequisitionLineId,
+      orderedQty: "5",
+      unitPrice: "10.00",
+    });
+
+    return { requestId: requestHeader.purchaseRequisitionId, orderId: order.purchaseOrderId };
   }
 
   async function purchaseChain() {
@@ -235,6 +292,85 @@ describeWithDatabase("purchasing form rows", () => {
     expect(hiddenOrders.size).toBe(0);
   });
 
+  it("caps PR rows after the access filter", async () => {
+    const chain = await purchaseChain();
+    // 100 newer PRs with no request line, which a requester may not read.
+    await db.insert(purchaseRequisitions).values(
+      Array.from({ length: 100 }, () => ({
+        requestedBy: people.inventory_custodian.userId,
+        requestReason: "reorder" as const,
+      })),
+    );
+
+    const requesterRows = await listPurchasingFormRowsService(people.requester);
+    expect(
+      requesterRows
+        .filter((row) => row.formType === "purchase_requisition")
+        .map((row) => row.key),
+    ).toEqual([`purchase_requisition:${chain.requestId}`]);
+  });
+
+  it("builds row links for each viewer", async () => {
+    const chain = await purchaseChain();
+
+    const [requesterRequest] = (await listPurchasingFormRowsService(people.requester)).filter(
+      (row) => row.formType === "purchase_requisition",
+    );
+    expect(requesterRequest.sourceReference).toMatch(/^RF-/);
+    expect(requesterRequest.sourceHref).toBe(`/requisitions/${chain.requisitionId}`);
+    expect(requesterRequest.href).toBe(`/purchasing/requisitions/${chain.requestId}/print`);
+
+    const purchasingRows = await listPurchasingFormRowsService(people.purchasing_staff);
+    const purchasingRequest = purchasingRows.find(
+      (row) => row.formType === "purchase_requisition",
+    );
+    const purchasingOrder = purchasingRows.find((row) => row.formType === "purchase_order");
+    expect(purchasingRequest?.sourceHref).toBe(`/requisitions/${chain.requisitionId}/print`);
+    expect(purchasingRequest?.href).toBe(`/purchasing/requisitions/${chain.requestId}`);
+    expect(purchasingOrder?.href).toBe(`/purchasing/orders/${chain.orderId}`);
+
+    // Accounting has no PO editor, so the order opens its print sheet.
+    const accountingOrder = (
+      await listPurchasingFormRowsService(people.accounting_associate)
+    ).find((row) => row.formType === "purchase_order");
+    expect(accountingOrder?.href).toBe(`/purchasing/orders/${chain.orderId}/print`);
+
+    const sources = await listPurchaseOrderSourcesService(people.requester, [chain.orderId]);
+    expect(sources.get(chain.orderId)?.href).toBe(`/purchasing/orders/${chain.orderId}/print`);
+  });
+
+  it("lets Delivery Operations read the POs it receives and their PRs", async () => {
+    const placed = await reorderChain("placed");
+    const pending = await reorderChain("pending_approval");
+
+    const rows = await listPurchasingFormRowsService(people.delivery_operations);
+    expect(rows.map((row) => row.key).sort()).toEqual(
+      [
+        `purchase_order:${placed.orderId}`,
+        `purchase_requisition:${placed.requestId}`,
+      ].sort(),
+    );
+
+    const visible = await canViewPurchaseOrdersService(people.delivery_operations, [
+      placed.orderId,
+      pending.orderId,
+    ]);
+    expect([...visible]).toEqual([placed.orderId]);
+
+    expect(
+      await getPurchaseOrderPrintService(people.delivery_operations, placed.orderId),
+    ).not.toBeNull();
+    expect(
+      await getPurchaseRequisitionPrintService(people.delivery_operations, placed.requestId),
+    ).not.toBeNull();
+    expect(
+      await getPurchaseRequisitionPrintService(people.delivery_operations, pending.requestId),
+    ).toBeNull();
+    expect(
+      await getPurchaseOrderPrintService(people.requester, placed.orderId),
+    ).toBeNull();
+  });
+
   it("lets Purchasing vouch for a linked request and returns both chains", async () => {
     const chain = await purchaseChain();
 
@@ -286,6 +422,7 @@ describeWithDatabase("purchasing form rows", () => {
       chain.orderId,
     );
     expect(order?.totalCents).toBe(5000);
+    expect(order?.sourceRfNumber).toMatch(/^RF-/);
     expect(
       await getPurchaseOrderPrintService(other, chain.orderId),
     ).toBeNull();

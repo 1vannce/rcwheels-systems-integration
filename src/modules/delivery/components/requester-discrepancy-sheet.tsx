@@ -28,7 +28,12 @@ export function RequesterDiscrepancySheet({
       meta={`${report.rdrNumber} · ${report.rfNumber}`}
       status={{
         label: statusLabels[report.status],
-        tone: report.status === "pending_resolution" ? "pending" : "done",
+        tone:
+          report.status === "pending_resolution"
+            ? "pending"
+            : report.status === "cancelled"
+              ? "closed"
+              : "done",
       }}
     >
       <section className="grid gap-6 border-b py-4 sm:grid-cols-2">

@@ -36,7 +36,12 @@ export function PurchaseRequisitionSheet({
       meta={`${request.prNumber} · ${reasonLabels[request.requestReason]}`}
       status={{
         label: statusLabels[request.status],
-        tone: request.status === "open" ? "pending" : "done",
+        tone:
+          request.status === "open"
+            ? "pending"
+            : request.status === "cancelled"
+              ? "closed"
+              : "done",
       }}
     >
       <section className="grid gap-6 border-b py-4 sm:grid-cols-2">
@@ -49,9 +54,9 @@ export function PurchaseRequisitionSheet({
             {dateFormat.format(request.requestedAt)}
           </p>
           <p className="mt-2 text-sm">
-            {request.sourceRequisitionId === null
+            {request.sourceRfNumber === null
               ? "Reorder request, not tied to a requisition line."
-              : `Source requisition RF #${request.sourceRequisitionId}.`}
+              : `Source requisition ${request.sourceRfNumber}.`}
           </p>
         </div>
 
