@@ -183,7 +183,7 @@ export default async function RequisitionDetailPage({
 
     return compareQuantities(inTransit, "0") > 0;
   });
-  const canCancel =
+  const approverCanCancel =
     isApprover &&
     pendingGate === null &&
     !hasInTransit &&
@@ -195,6 +195,11 @@ export default async function RequisitionDetailPage({
         | "awaiting_stock"
         | "out_for_delivery",
     );
+  const requesterCanCancel =
+    isSubmitter &&
+    user.role === "requester" &&
+    (detail.requisition.status === "pending_approval" || detail.requisition.status === "rejected");
+  const canCancel = approverCanCancel || requesterCanCancel;
   const hasAcceptedItems = detail.lines.some(
     (line) => compareQuantities(line.acceptedQty, "0") > 0,
   );

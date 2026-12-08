@@ -20,7 +20,7 @@ export async function cancelRequisitionAction(
   let nextStatus: string;
 
   try {
-    const user = await requireRole(["requisition_approver"], "requisition.cancel");
+    const user = await requireRole(["requisition_approver", "requester"], "requisition.cancel");
 
     const parsed = CancelRequisitionDto.safeParse({
       requisitionId,

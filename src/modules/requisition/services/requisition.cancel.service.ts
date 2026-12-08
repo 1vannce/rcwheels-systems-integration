@@ -25,7 +25,7 @@ import { actionBlockedUtil as blocked } from "./utils/requisition.action-blocker
 
 const CANCELLED_NOTIFICATION = "requisition_cancelled";
 
-const CANCELLABLE_STATUSES: readonly RequisitionStatus[] = [
+const APPROVER_CANCELLABLE_STATUSES: readonly RequisitionStatus[] = [
   "pending_approval",
   "rejected",
   "approved",
@@ -33,12 +33,20 @@ const CANCELLABLE_STATUSES: readonly RequisitionStatus[] = [
   "out_for_delivery",
 ];
 
+const REQUESTER_CANCELLABLE_STATUSES: readonly RequisitionStatus[] = [
+  "pending_approval",
+  "rejected",
+];
+
 /**
  * Cancels a requisition or its remaining unissued balance (BR-RQ-13).
  *
- * Releases any active stock reservations so usable stock is not trapped, and
- * sets the header to `cancelled` (or `delivered` when some items were already
- * accepted so the approver can mark it `fulfilled`, per BR-RQ-11).
+ * - The assigned Requisition Approver may cancel a request (or remaining
+ *   unissued balance), releasing any active reservations so usable stock is not
+ *   trapped.
+ * - The submitting Requester may withdraw their own Pending Approval or
+ *   Rejected request before stock is reserved or issued.
+ *
  * Cancelling a requisition never cancels a purchase order.
  */
 export async function cancelRequisitionService(
@@ -54,19 +62,26 @@ export async function cancelRequisitionService(
       throw blocked("The request no longer exists.", action, { requisitionId: dto.requisitionId });
     }
 
-    if (locked.approverId === null) {
-      throw blocked("This request has no assigned approver.", action, {
+    const isAssignedApprover =
+      actor.role === "requisition_approver" && locked.approverId === actor.userId;
+    const isSubmitter = actor.role === "requester" && locked.submittedBy === actor.userId;
+
+    if (!isAssignedApprover && !isSubmitter) {
+      throw blocked(
+        "Only the assigned approver or the submitting requester can cancel this request.",
+        action,
+        { requisitionId: dto.requisitionId },
+      );
+    }
+
+    if (isSubmitter && !REQUESTER_CANCELLABLE_STATUSES.includes(locked.status)) {
+      throw blocked("Only the assigned approver can cancel an approved request.", action, {
         requisitionId: dto.requisitionId,
+        status: locked.status,
       });
     }
 
-    if (locked.approverId !== actor.userId) {
-      throw blocked("Only the assigned approver can cancel this request.", action, {
-        requisitionId: dto.requisitionId,
-      });
-    }
-
-    if (!CANCELLABLE_STATUSES.includes(locked.status)) {
+    if (!APPROVER_CANCELLABLE_STATUSES.includes(locked.status)) {
       throw blocked("This request cannot be cancelled in its current status.", action, {
         requisitionId: dto.requisitionId,
         status: locked.status,
@@ -152,13 +167,17 @@ export async function cancelRequisitionService(
       },
     });
 
-    await notifyUsers(tx, [locked.submittedBy], {
-      type: CANCELLED_NOTIFICATION,
-      message: hasAcceptedItems
-        ? `Remaining balance on Request #${dto.requisitionId} was cancelled: ${dto.reason}`
-        : `Request #${dto.requisitionId} was cancelled: ${dto.reason}`,
-      requisitionId: dto.requisitionId,
-    });
+    const notifyRecipient = isSubmitter ? locked.approverId : locked.submittedBy;
+
+    if (notifyRecipient !== null) {
+      await notifyUsers(tx, [notifyRecipient], {
+        type: CANCELLED_NOTIFICATION,
+        message: hasAcceptedItems
+          ? `Remaining balance on Request #${dto.requisitionId} was cancelled: ${dto.reason}`
+          : `Request #${dto.requisitionId} was cancelled: ${dto.reason}`,
+        requisitionId: dto.requisitionId,
+      });
+    }
 
     return { status: toStatus };
   });
