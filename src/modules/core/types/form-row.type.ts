@@ -37,6 +37,8 @@ export type FormRow = {
   sourceReference: string | null;
   sourceHref: string | null;
   ownerName: string;
+  /** Users who submitted, prepared, or receive the form; `scope=mine` matches these. */
+  participantUserIds: readonly number[];
   occurredAt: Date;
   statusLabel: string;
   statusTone: FormStatusTone;

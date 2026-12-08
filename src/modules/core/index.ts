@@ -59,3 +59,18 @@ export type {
   TimelineRecord,
 } from "./types/timeline.type";
 export type { AppUser } from "./types/user.type";
+// Pure helpers the register, related-forms, and in-flight pages share.
+export {
+  filterFormRows,
+  formRowScopes,
+  formRowSortKeys,
+  mergeFormRows,
+  paginateRows,
+  sortFormRows,
+} from "./utils/form-row.util";
+export type {
+  FormRowFilters,
+  FormRowScope,
+  FormRowSortKey,
+  Page,
+} from "./utils/form-row.util";
