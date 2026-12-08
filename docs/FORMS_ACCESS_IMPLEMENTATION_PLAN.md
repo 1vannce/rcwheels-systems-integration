@@ -65,7 +65,7 @@ This plan makes the forms **findable**, **cross-linked**, and **readable** witho
 | Module | Existing component |
 | --- | --- |
 | Requisition | `requisition-table.tsx`, `my-requests-view.tsx`, `issue-queue.tsx`, `dispatch-queue.tsx`, `delivery-gate` list, `ar-preparation` list |
-| Inventory | `item-table.tsx`, `adjustment-table.tsx`, `sales-deduction-table.tsx`, low-stock review |
+| Inventory | `item-table.tsx`, `adjustment-table.tsx`, `sales-deduction-table.tsx`, `low-stock-table.tsx` (low-stock review, added by `feat/inventory-low-stock-reorder`) |
 | Purchasing | `purchase-requisition-queue.tsx`, `purchase-order-list.tsx`, `open-purchase-order-list.tsx`, `supplier-directory.tsx`, `accounting-review-queue.tsx`, `supplier-quote-comparison.tsx` |
 | Delivery | `receiving-queue-table.tsx`, `delivery-queue-table.tsx`, `discrepancy-table.tsx`, `return-tables.tsx` |
 | Shared | `notification-list.tsx`, dashboard launcher, requisition timeline |
@@ -934,5 +934,5 @@ If review load is high, split PR 7 into `feat/forms-in-flight` (commits 1–2) a
 - A document register or a change to `document_attachments`.
 - A dashboard work queue. The Shared sidebar group is the entry point.
 - Server-side PDF generation, email, or third-party integration.
-- Requisition header cancellation, release of unused reservations, or reorder PR creation. Those remain the accepted prototype limits recorded in `docs/BUSINESS_RULES.md`.
+- Requisition header cancellation or release of unused reservations. Those remain the accepted prototype limits recorded in `docs/BUSINESS_RULES.md`. Reorder PR creation is not a limit: it is built with the low-stock review (`feat/inventory-low-stock-reorder`, BR-IN-44 and BR-PU-02).
 - Deployed-site QA and hosted migrations. Those stay separate, as with the existing phases.
