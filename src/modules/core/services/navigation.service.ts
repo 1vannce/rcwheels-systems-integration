@@ -58,6 +58,21 @@ const screenRoutes: Record<Exclude<AppScreen, "login">, ScreenRoute> = {
     href: "/timeline",
     group: "Shared",
   },
+  "shared-forms-register": {
+    label: "Forms",
+    href: "/forms",
+    group: "Shared",
+  },
+  "shared-exceptions": {
+    label: "Exceptions",
+    href: "/exceptions",
+    group: "Shared",
+  },
+  "shared-requisitions-in-flight": {
+    label: "In flight",
+    href: "/in-flight",
+    group: "Shared",
+  },
 
   "requisition-new-rf": {
     label: "New requisition",

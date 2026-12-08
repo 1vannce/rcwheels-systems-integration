@@ -6,6 +6,10 @@ const sharedScreens: readonly AppScreen[] = [
   "dashboard",
   "notifications",
   "request-timeline",
+  // Read-only cross-module views; each page filters rows for the viewer.
+  "shared-forms-register",
+  "shared-exceptions",
+  "shared-requisitions-in-flight",
 ];
 
 const roleScreenMap: Record<AppRole, readonly AppScreen[]> = {
