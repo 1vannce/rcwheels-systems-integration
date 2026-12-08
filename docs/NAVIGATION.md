@@ -237,8 +237,6 @@ In Phase 6 (supplier receiving), the receiving core and screens, the SDR screen,
 
 - Request timeline page `/timeline` — `findScreenByPath` already maps it; build
   `src/app/(app)/timeline/page.tsx` using `audit_log` and status history.
-- Low-stock review `/inventory/low-stock` — data is already in
-  `listItemsWithStock()` (`src/modules/inventory/services/item.service.ts`).
 - Dashboard cards — `src/app/(app)/dashboard/page.tsx` currently only lists
   navigation; add counts (pending approvals, low stock, unread).
 
