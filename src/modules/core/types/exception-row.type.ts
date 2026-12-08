@@ -7,7 +7,7 @@ export const exceptionCategories = [
   "requester_discrepancy_pending",
   "return_awaiting_inspection",
   "purchase_order_pending_accounting",
-  "purchase_request_uncovered_demand",
+  "purchase_requisition_uncovered_demand",
 ] as const;
 
 export type ExceptionCategory = (typeof exceptionCategories)[number];

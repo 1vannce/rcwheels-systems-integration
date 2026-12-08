@@ -45,12 +45,16 @@ const manilaDate = new Intl.DateTimeFormat("en-CA", {
 const textCollator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
 function newestFirst(a: FormRow, b: FormRow): number {
-  return b.occurredAt.getTime() - a.occurredAt.getTime() || a.key.localeCompare(b.key);
+  return b.occurredAt.getTime() - a.occurredAt.getTime() || textCollator.compare(a.key, b.key);
 }
 
 /**
  * Joins the rows from several module services. A form reached through two
- * anchors appears once (the first copy wins), newest first.
+ * anchors appears once, newest first.
+ *
+ * The first copy of a key wins, so pass the group from the module that owns
+ * the form first: its row links to the owner's page, while another module's
+ * copy may link only to the read-only print sheet.
  */
 export function mergeFormRows(...groups: readonly (readonly FormRow[])[]): FormRow[] {
   const byKey = new Map<string, FormRow>();
@@ -125,7 +129,7 @@ export function sortFormRows(
         ? a.occurredAt.getTime() - b.occurredAt.getTime()
         : textCollator.compare(a[key], b[key]);
 
-    return order * sign || a.key.localeCompare(b.key);
+    return order * sign || textCollator.compare(a.key, b.key);
   });
 }
 

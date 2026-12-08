@@ -46,7 +46,7 @@ export function DataTable<Row>({
   return (
     <div className="overflow-x-auto rounded-lg border bg-card">
       <table className="data-table">
-        {caption && <caption className="sr-only">{caption}</caption>}
+        {caption ? <caption className="sr-only">{caption}</caption> : null}
         <thead>
           <tr>
             {columns.map((column) => (
@@ -78,7 +78,7 @@ export function DataTable<Row>({
             </tr>
           ))}
         </tbody>
-        {footer && <tfoot className="border-t">{footer}</tfoot>}
+        {footer != null && footer !== false ? <tfoot className="border-t">{footer}</tfoot> : null}
       </table>
     </div>
   );

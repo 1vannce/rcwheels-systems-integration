@@ -44,7 +44,7 @@ describe("parseTableParams", () => {
     });
   });
 
-  it.each(["0", "-2", "1.5", "abc", "", "99999999999999999999"])(
+  it.each(["0", "-2", "1.5", "abc", "", "99999999999999999999", "1e3", "0x2", "0b11"])(
     "falls back to page 1 for %j",
     (page) => {
       expect(parseTableParams({ page }, config).page).toBe(1);

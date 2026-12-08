@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
+import { buildTableHref } from "@/lib/table-params";
 
 export type TableFilterOption = { value: string; label: string };
 
@@ -33,16 +34,29 @@ export function TableFilterBar({
   /** Other params to keep across a submit, such as the sort order. */
   hidden?: Record<string, string | undefined>;
 }) {
+  const fieldNames = new Set(fields.map((field) => field.name));
+  // A visible field always wins over a hidden param of the same name, so the
+  // URL never carries the param twice.
+  const kept = Object.fromEntries(
+    Object.entries(hidden).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined && !fieldNames.has(entry[0]),
+    ),
+  );
+  // Uncontrolled inputs keep their old value when only `defaultValue` changes,
+  // so remount the form whenever the URL's filter values change.
+  const formKey = JSON.stringify([fields.map((field) => [field.name, field.value ?? ""]), kept]);
+
   return (
     <form
+      key={formKey}
       method="get"
       action={action}
       role="search"
       className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3 print:hidden"
     >
-      {Object.entries(hidden).map(([name, value]) =>
-        value === undefined ? null : <input key={name} type="hidden" name={name} value={value} />,
-      )}
+      {Object.entries(kept).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
 
       {fields.map((field) => {
         const id = `filter-${field.name}`;
@@ -84,7 +98,10 @@ export function TableFilterBar({
         <button type="submit" className={buttonVariants({ size: "default" })}>
           Apply
         </button>
-        <Link href={action} className={buttonVariants({ variant: "outline" })}>
+        <Link
+          href={buildTableHref(action, kept)}
+          className={buttonVariants({ variant: "outline" })}
+        >
           Clear
         </Link>
       </div>

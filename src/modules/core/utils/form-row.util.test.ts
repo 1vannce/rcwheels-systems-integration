@@ -54,6 +54,17 @@ describe("mergeFormRows", () => {
     ]);
   });
 
+  it("orders tied keys by their numbers", () => {
+    const at = new Date("2026-12-02T00:00:00Z");
+    const rows = [10, 9, 2].map((id) => row({ key: `requisition:${id}`, occurredAt: at }));
+
+    expect(mergeFormRows(rows).map((r) => r.key)).toEqual([
+      "requisition:2",
+      "requisition:9",
+      "requisition:10",
+    ]);
+  });
+
   it("does not change the input arrays", () => {
     const group = [row({ key: "requisition:1" }), row({ key: "requisition:1" })];
 

@@ -67,7 +67,9 @@ export function parseTableParams<SortKey extends string, FilterKey extends strin
   searchParams: SearchParamsRecord,
   config: TableParamsConfig<SortKey, FilterKey>,
 ): TableParams<SortKey, FilterKey> {
-  const pageValue = Number(firstValue(searchParams.page));
+  // Plain digits only: Number() would also accept "1e3" or "0x2".
+  const pageText = firstValue(searchParams.page);
+  const pageValue = pageText && /^\d+$/.test(pageText) ? Number(pageText) : NaN;
   const page = Number.isSafeInteger(pageValue) && pageValue > 0 ? pageValue : 1;
 
   const sortValue = firstValue(searchParams.sort);

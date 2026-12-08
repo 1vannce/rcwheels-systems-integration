@@ -17,10 +17,12 @@ export function TablePagination({
   total: number;
   hrefForPage: (page: number) => string;
 }) {
-  const pageCount = Math.max(1, Math.ceil(total / pageSize));
-  const current = Math.min(Math.max(1, page), pageCount);
-  const first = total === 0 ? 0 : (current - 1) * pageSize + 1;
-  const last = Math.min(current * pageSize, total);
+  // Same clamping as `paginateRows`, so the links and the rows agree.
+  const size = Math.max(1, Math.floor(pageSize));
+  const pageCount = Math.max(1, Math.ceil(total / size));
+  const current = Math.min(Math.max(1, Math.floor(page)), pageCount);
+  const first = total === 0 ? 0 : (current - 1) * size + 1;
+  const last = Math.min(current * size, total);
 
   return (
     <nav
