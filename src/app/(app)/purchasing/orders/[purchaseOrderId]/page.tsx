@@ -3,20 +3,25 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { DocumentAttachments } from "@/components/document-attachments";
+import { RelatedFormsTable } from "@/components/related-forms-table";
 import PageHeader from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
 import {
   canUploadAttachment,
   listAttachments,
+  mergeFormRows,
   requireScreen,
   requireUser,
 } from "@/modules/core";
 import {
   formatPoNumber,
   getPurchaseOrderEditContextService,
+  listPurchaseOrderChainRowsService,
   type PurchaseOrderStatus,
 } from "@/modules/purchasing";
+import { listDeliveryChainRowsForPurchaseOrderService } from "@/modules/delivery";
+import { listRequisitionFormRowsService } from "@/modules/requisition";
 import { EditPurchaseOrderForm } from "@/modules/purchasing/components/edit-purchase-order-form";
 import { DiscardPurchaseOrderDraftButton } from "@/modules/purchasing/components/discard-purchase-order-draft-button";
 import { PlacePurchaseOrderButton } from "@/modules/purchasing/components/place-purchase-order-button";
@@ -73,6 +78,27 @@ export default async function PurchaseOrderDetailPage({
   const sourcePr =
     order.lines.find((line) => line.purchaseRequisitionId !== null)
       ?.purchaseRequisitionId ?? null;
+
+  const [purchaseChain, deliveryChain] = await Promise.all([
+    listPurchaseOrderChainRowsService(user, purchaseOrderId),
+    listDeliveryChainRowsForPurchaseOrderService(user, purchaseOrderId),
+  ]);
+  const sourceRequisitionId =
+    purchaseChain.find((row) => row.anchorRequisitionId !== null)
+      ?.anchorRequisitionId ?? null;
+  const sourceRequisitionRows = sourceRequisitionId
+    ? (
+        await listRequisitionFormRowsService(
+          user,
+          new Set([sourceRequisitionId]),
+        )
+      ).filter((row) => row.formType === "requisition")
+    : [];
+  const relatedRows = mergeFormRows(
+    sourceRequisitionRows,
+    purchaseChain,
+    deliveryChain,
+  );
 
   return (
     <>
@@ -171,6 +197,11 @@ export default async function PurchaseOrderDetailPage({
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">Related forms</h2>
+        <RelatedFormsTable rows={relatedRows} />
       </section>
 
       <DocumentAttachments
