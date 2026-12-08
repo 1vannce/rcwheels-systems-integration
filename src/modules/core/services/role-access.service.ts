@@ -5,7 +5,6 @@ import type { AppRole, AppScreen } from "../types/role.type";
 const sharedScreens: readonly AppScreen[] = [
   "dashboard",
   "notifications",
-  "request-timeline",
   // Read-only cross-module views; each page filters rows for the viewer.
   "shared-forms-register",
   "shared-exceptions",

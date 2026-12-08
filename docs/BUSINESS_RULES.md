@@ -412,7 +412,7 @@ flowchart TD
 | BR-GN-04 | When the server blocks an action, the audit entry is written outside the cancelled transaction, so the rollback does not erase it. | Plan rule 12 | Built |
 | BR-GN-05 | Notifications are in-system only. There are no automated emails. A notification goes to specific users or to every user with a role. | Scope | Built |
 | BR-GN-06 | A document attachment belongs to exactly one record: a PO, supplier receipt, SDR, AR, or RDR. | ERD | Built |
-| BR-GN-07 | Any request can be traced end to end on a timeline that links its reservations, dispatches, ARs, discrepancies, returns, PRs, POs, and receipts. | Plan section 8, phase 7 | Built |
+| BR-GN-07 | A request is traced from its RF page, which shows its lines, status history, and acknowledgement receipts. There is no separate request timeline. | Plan section 8, phase 7 | Built |
 | BR-GN-08 | The prototype uses fictional data only. | Decision 9 | Built |
 
 ---

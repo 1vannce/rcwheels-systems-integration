@@ -15,7 +15,6 @@ import {
   FilePlusIcon,
   FileTextIcon,
   FileWarningIcon,
-  HistoryIcon,
   InboxIcon,
   LayoutDashboardIcon,
   ListChecksIcon,
@@ -46,7 +45,6 @@ import type { AppScreen, NavigationGroup } from "@/modules/core";
 const screenIcons: Partial<Record<AppScreen, LucideIcon>> = {
   dashboard: LayoutDashboardIcon,
   notifications: BellIcon,
-  "request-timeline": HistoryIcon,
   "requisition-new-rf": FilePlusIcon,
   "requisition-my-requests": ClipboardListIcon,
   "requisition-approval-queue": CheckCheckIcon,

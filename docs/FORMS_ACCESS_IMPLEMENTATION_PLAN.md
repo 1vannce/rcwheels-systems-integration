@@ -68,7 +68,7 @@ This plan makes the forms **findable**, **cross-linked**, and **readable** witho
 | Inventory | `item-table.tsx`, `adjustment-table.tsx`, `sales-deduction-table.tsx`, `low-stock-table.tsx` (low-stock review, added by `feat/inventory-low-stock-reorder`) |
 | Purchasing | `purchase-requisition-queue.tsx`, `purchase-order-list.tsx`, `open-purchase-order-list.tsx`, `supplier-directory.tsx`, `accounting-review-queue.tsx`, `supplier-quote-comparison.tsx` |
 | Delivery | `receiving-queue-table.tsx`, `delivery-queue-table.tsx`, `discrepancy-table.tsx`, `return-tables.tsx` |
-| Shared | `notification-list.tsx`, dashboard launcher, requisition timeline |
+| Shared | `notification-list.tsx`, dashboard launcher |
 
 ### 3.2 Existing services to reuse
 
@@ -80,7 +80,6 @@ This plan makes the forms **findable**, **cross-linked**, and **readable** witho
 - `listDiscrepancies(actor)`, `listReturnsToReceive()`, `listReturnLinesToInspect()`.
 - `listInternalDeliveryQueue()`, `listDeliveriesToAccept(actor)`.
 - `listAdjustments()`, `listSalesDeductions()`, `listItemsWithStock()`.
-- `getRequisitionTimeline(viewer, requisitionId)` for the existing event timeline.
 
 ### 3.3 Existing access helpers
 
@@ -423,7 +422,7 @@ app/(app)/forms/page.tsx
 
 ### 7.2 Related forms on requisition detail
 
-Add a `RelatedFormsTable` under the existing detail sections in `src/app/(app)/requisitions/[requisitionId]/page.tsx`. Keep the existing timeline.
+Add a `RelatedFormsTable` under the existing detail sections in `src/app/(app)/requisitions/[requisitionId]/page.tsx`.
 
 **Columns:** Stage | Form | Reference | Date | Owner | Status | Qty/Value | Open | Print.
 
@@ -438,7 +437,7 @@ delivery.listDeliveryChainRowsService(actor, requisitionId)
 mergeFormRows(...)
 ```
 
-The related table is a record view, not an event view. The timeline stays the event view.
+The related table is a record view, not an event view. The status history stays the event view.
 
 ### 7.3 Related forms on purchase-order detail
 

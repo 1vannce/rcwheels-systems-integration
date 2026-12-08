@@ -1081,15 +1081,15 @@ Branch IDs below are cited by the branch coverage table (section 5) and the scen
   - [ ] Exactly one target FK set; the CHECK constraint holds.
 - **Rule status:** Built.
 
-#### SC-GN-06 — End-to-end timeline of one request
+#### SC-GN-06 — Trace one request from its RF page
 
 - **Area:** GN. **Flowchart:** (all). **Proves:** BR-GN-07.
 - **Actors:** (all roles across the flow).
 - **Preconditions:** one requisition that went through the full flow.
 - **Steps / expected result:**
-  - [ ] **1 · (viewer)** — opens the timeline → it links the request's reservations, dispatches, ARs, discrepancies, returns, PRs, POs, and receipts in one traceable view.
+  - [ ] **1 · (viewer)** — opens the request's RF page → it shows the lines, status history, and acknowledgement receipts.
 - **Success-factor checks:**
-  - [ ] Every linked record for the request is reachable from the timeline.
+  - [ ] Each status change shows in the history, oldest first.
 - **Rule status:** Planned.
 
 ---
