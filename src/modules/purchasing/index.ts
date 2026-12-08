@@ -34,6 +34,7 @@ export {
   listLinkedRequisitionIdsService,
   listPurchaseChainRowsService,
   listPurchaseOrderChainRowsService,
+  listPurchasePipelineService,
   listPurchaseOrderIdsForRequisitionsService,
   listPurchaseOrderRequisitionLinksService,
   listPurchaseOrderSourcesService,
@@ -71,6 +72,10 @@ export {
   purchaseRequisitionReasons,
   purchaseRequisitionStatuses,
 } from "./types/purchasing.dto";
+export type {
+  PurchasePipelineRef,
+  PurchasePipelineRow,
+} from "./services/purchasing.form-rows.service";
 export type {
   PurchaseOrderPrintDto,
   PurchaseOrderPrintLine,

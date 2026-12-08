@@ -43,3 +43,20 @@ export async function findActiveUserIdsByRoles(
 
   return rows.map((row) => row.userId);
 }
+
+/** Names for a known set of users, so a batch view avoids one query per row. */
+export async function findUserNamesByIds(
+  tx: Tx,
+  userIds: readonly number[],
+): Promise<{ userId: number; fullName: string }[]> {
+  const ids = [...new Set(userIds)];
+
+  if (ids.length === 0) {
+    return [];
+  }
+
+  return tx
+    .select({ userId: users.userId, fullName: users.fullName })
+    .from(users)
+    .where(inArray(users.userId, ids));
+}

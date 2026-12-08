@@ -874,3 +874,29 @@ export async function addCancelledQty(
     .set({ cancelledQty: sql`${requisitionLines.cancelledQty} + ${quantity}::numeric` })
     .where(eq(requisitionLines.requisitionLineId, requisitionLineId));
 }
+
+/** The latest status change for each request, for the in-flight stage matrix. */
+export async function findLatestRequisitionHistoryFor(
+  tx: Tx,
+  requisitionIds: readonly number[],
+): Promise<{ requisitionId: number; toStatus: RequisitionStatus; changedAt: Date }[]> {
+  const ids = [...new Set(requisitionIds)];
+
+  if (ids.length === 0) {
+    return [];
+  }
+
+  return tx
+    .selectDistinctOn([requisitionStatusHistory.requisitionId], {
+      requisitionId: requisitionStatusHistory.requisitionId,
+      toStatus: requisitionStatusHistory.toStatus,
+      changedAt: requisitionStatusHistory.changedAt,
+    })
+    .from(requisitionStatusHistory)
+    .where(inArray(requisitionStatusHistory.requisitionId, ids))
+    .orderBy(
+      requisitionStatusHistory.requisitionId,
+      desc(requisitionStatusHistory.changedAt),
+      desc(requisitionStatusHistory.historyId),
+    );
+}

@@ -18,6 +18,7 @@ import {
   findAllRequisitionIdsWithPurchaseLinks,
   findPurchaseIdsForOrderStatuses,
   findPurchaseOrderForForm,
+  findPurchaseTotalsByRequisition,
   findPurchaseOrderIdsForRequisition,
   findPurchaseOrderIdsForRequisitions,
   findPurchaseOrderSourceRequisitionIds,
@@ -597,4 +598,165 @@ export async function listLinkedRequisitionIdsService(
   }
 
   return new Set(await findAllRequisitionIdsWithPurchaseLinks(db));
+}
+
+/** One purchase request or order in the in-flight pipeline. */
+export type PurchasePipelineRef = {
+  id: number;
+  reference: string;
+  status: PurchaseRequisitionStatus | PurchaseOrderStatus;
+  statusLabel: string;
+  statusTone: FormRow["statusTone"];
+  occurredAt: Date;
+  /** Set on a PO once the order is placed. */
+  orderedAt: Date | null;
+};
+
+/** The purchase side of one request for the in-flight stage matrix. */
+export type PurchasePipelineRow = {
+  requisitionId: number;
+  purchaseRequisition: PurchasePipelineRef | null;
+  purchaseOrder: PurchasePipelineRef | null;
+  orderedQty: string;
+  acceptedQty: string;
+};
+
+function betterRequisition(
+  candidate: PurchaseRequisitionDto,
+  current: PurchasePipelineRef,
+): boolean {
+  if (candidate.status !== "cancelled" && current.status === "cancelled") {
+    return true;
+  }
+
+  if (candidate.status === "cancelled" && current.status !== "cancelled") {
+    return false;
+  }
+
+  return candidate.requestedAt.getTime() > current.occurredAt.getTime();
+}
+
+function betterOrder(
+  candidate: PurchaseOrderDto & { preparedAt: Date },
+  current: PurchasePipelineRef,
+): boolean {
+  if (candidate.status !== "cancelled" && current.status === "cancelled") {
+    return true;
+  }
+
+  if (candidate.status === "cancelled" && current.status !== "cancelled") {
+    return false;
+  }
+
+  return (
+    candidate.preparedAt.getTime() > current.occurredAt.getTime() ||
+    (candidate.preparedAt.getTime() === current.occurredAt.getTime() &&
+      candidate.purchaseOrderId > current.id)
+  );
+}
+
+/**
+ * The newest PR and PO per readable request, with ordered and accepted totals.
+ * Used by the in-flight composer; the returned map omits requests with no
+ * purchase activity.
+ */
+export async function listPurchasePipelineService(
+  actor: AppUser,
+): Promise<Map<number, PurchasePipelineRow>> {
+  const readable = await readablePurchaseIds(actor);
+  const [requests, orders] = await Promise.all([
+    findPurchaseRequisitionsForForms(db, {
+      purchaseRequisitionIds: readable ? [...readable.requests] : undefined,
+      limit: FORM_ROW_LIMIT,
+    }),
+    findPurchaseOrdersForForms(db, {
+      purchaseOrderIds: readable ? [...readable.orders] : undefined,
+      limit: FORM_ROW_LIMIT,
+    }),
+  ]);
+  const orderAnchors = await firstSourceRequisitions(
+    orders.map((order) => order.purchaseOrderId),
+  );
+
+  const pipeline = new Map<number, PurchasePipelineRow>();
+  const ensure = (requisitionId: number): PurchasePipelineRow => {
+    const existing = pipeline.get(requisitionId);
+
+    if (existing) {
+      return existing;
+    }
+
+    const row: PurchasePipelineRow = {
+      requisitionId,
+      purchaseRequisition: null,
+      purchaseOrder: null,
+      orderedQty: "0.000",
+      acceptedQty: "0.000",
+    };
+    pipeline.set(requisitionId, row);
+
+    return row;
+  };
+
+  for (const request of requests) {
+    const anchor = requisitionAnchor(request);
+
+    if (anchor === null) {
+      continue;
+    }
+
+    const row = ensure(anchor);
+    const candidate: PurchasePipelineRef = {
+      id: request.purchaseRequisitionId,
+      reference: formatPrNumber(request.purchaseRequisitionId),
+      status: request.status,
+      statusLabel: purchaseRequisitionStatusLabels[request.status],
+      statusTone: purchaseRequisitionStatusTones[request.status],
+      occurredAt: request.requestedAt,
+      orderedAt: null,
+    };
+
+    if (
+      row.purchaseRequisition === null ||
+      betterRequisition(request, row.purchaseRequisition)
+    ) {
+      row.purchaseRequisition = candidate;
+    }
+  }
+
+  for (const order of orders) {
+    const anchor = orderAnchors.get(order.purchaseOrderId);
+
+    if (anchor === undefined) {
+      continue;
+    }
+
+    const row = ensure(anchor);
+    const candidate: PurchasePipelineRef = {
+      id: order.purchaseOrderId,
+      reference: formatPoNumber(order.purchaseOrderId),
+      status: order.status,
+      statusLabel: purchaseOrderStatusLabels[order.status],
+      statusTone: purchaseOrderStatusTones[order.status],
+      occurredAt: order.preparedAt,
+      orderedAt: order.orderedAt,
+    };
+
+    if (row.purchaseOrder === null || betterOrder(order, row.purchaseOrder)) {
+      row.purchaseOrder = candidate;
+    }
+  }
+
+  const totals = await findPurchaseTotalsByRequisition(db, [...pipeline.keys()]);
+
+  for (const total of totals) {
+    const row = pipeline.get(total.requisitionId);
+
+    if (row) {
+      row.orderedQty = total.orderedQty;
+      row.acceptedQty = total.acceptedQty;
+    }
+  }
+
+  return pipeline;
 }
