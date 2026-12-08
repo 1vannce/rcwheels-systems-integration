@@ -52,7 +52,11 @@ export function DiscrepancyTable({
         const open = rdr.status === "pending_resolution";
 
         return (
-          <li key={rdr.internalDiscrepancyId} className="flex flex-col gap-3 rounded-lg border p-4">
+          <li
+            key={rdr.internalDiscrepancyId}
+            id={`rdr-${rdr.internalDiscrepancyId}`}
+            className="flex flex-col gap-3 rounded-lg border p-4"
+          >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="flex flex-col gap-0.5">
                 <p className="font-medium">

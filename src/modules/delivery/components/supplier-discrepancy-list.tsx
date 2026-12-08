@@ -81,6 +81,7 @@ export function SupplierDiscrepancyList({
         return (
           <li
             key={report.supplierDiscrepancyId}
+            id={`sdr-${report.supplierDiscrepancyId}`}
             className="flex flex-col gap-3 rounded-lg border p-4"
           >
             <div className="flex flex-wrap items-start justify-between gap-2">

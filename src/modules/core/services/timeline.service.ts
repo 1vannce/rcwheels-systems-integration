@@ -29,6 +29,8 @@ const SDR_NOTE_ROLES: readonly AppRole[] = [
   "purchasing_staff",
   "accounting_associate",
 ];
+// /delivery/sdr redirects any other role (including system_administrator) to /forbidden.
+const SDR_LINK_ROLES: readonly AppRole[] = ["inventory_custodian", "purchasing_staff"];
 const PO_NOTE_ROLES: readonly AppRole[] = [
   "purchasing_staff",
   "accounting_associate",
@@ -129,11 +131,6 @@ function rejectionProblem(lines: unknown, dispatchLineId: number | undefined): s
     : undefined;
 
   return text(line?.problem);
-}
-
-/** SDRs, RDRs, and returns have no page of their own, so they are plain text. */
-function unlinked(prefix: string, id: number): TimelineRecord {
-  return { number: documentNumber(prefix, id), href: null };
 }
 
 /** Status changes that are events of their own; the rest follow a record event. */
@@ -274,6 +271,20 @@ export async function getRequisitionTimeline(
     ];
   }
 
+  function supplierDiscrepancyRecord(id: number): TimelineRecord {
+    return {
+      number: documentNumber("SDR", id),
+      href: SDR_LINK_ROLES.includes(viewer.role) ? `/delivery/sdr#sdr-${id}` : null,
+    };
+  }
+
+  function internalDiscrepancyRecord(id: number): TimelineRecord {
+    return {
+      number: documentNumber("RDR", id),
+      href: roleCanAccessScreen(viewer.role, "delivery-rdr") ? `/delivery/rdr#rdr-${id}` : null,
+    };
+  }
+
   const events: (TimelineEvent & { sequence: number })[] = [];
 
   function add(
@@ -364,7 +375,7 @@ export async function getRequisitionTimeline(
             "rdr_opened",
             "Requester discrepancy report opened",
             source,
-            [unlinked("RDR", id)],
+            [internalDiscrepancyRecord(id)],
             rejectionProblem(details.lines, report?.dispatchLineId),
           );
         }
@@ -378,13 +389,13 @@ export async function getRequisitionTimeline(
             ? "Replacement approved for rejected items"
             : "Rejected quantity cancelled",
           source,
-          [unlinked("RDR", row.entityId)],
+          [internalDiscrepancyRecord(row.entityId)],
           text(details.note),
         );
         return;
       case "delivery.receive-return":
         add("return_received", "Rejected items returned to the stockroom", source, [
-          unlinked("RDR", Number(details.internalDiscrepancyId)),
+          internalDiscrepancyRecord(Number(details.internalDiscrepancyId)),
         ]);
         return;
       case "delivery.inspect-return": {
@@ -396,7 +407,7 @@ export async function getRequisitionTimeline(
             ? "Returned items inspected and kept on hold"
             : `Returned items inspected as ${text(details.result) ?? "checked"}`,
           source,
-          returned ? [unlinked("RDR", returned.internalDiscrepancyId)] : [],
+          returned ? [internalDiscrepancyRecord(returned.internalDiscrepancyId)] : [],
         );
         return;
       }
@@ -440,7 +451,7 @@ export async function getRequisitionTimeline(
         ...SDR_EVENTS[row.action],
         source,
         [
-          unlinked("SDR", row.entityId),
+          supplierDiscrepancyRecord(row.entityId),
           ...(report ? [purchaseOrderRecord(report.purchaseOrderId)] : []),
         ],
         SDR_NOTE_ROLES.includes(viewer.role)
