@@ -169,6 +169,16 @@ describe("getNotificationHref", () => {
     ).toBe("/inventory/low-stock");
   });
 
+  it("keeps other stock notices, such as an incomplete balance, on inventory items", () => {
+    expect(
+      getNotificationHref({
+        requisitionId: null,
+        notificationType: "stock.incomplete",
+        message: "A late sales entry flagged TIRE-101 for a count.",
+      }),
+    ).toBe("/inventory/items");
+  });
+
   it("returns null for generic notifications without matching pattern", () => {
     expect(
       getNotificationHref({

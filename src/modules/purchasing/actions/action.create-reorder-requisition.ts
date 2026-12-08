@@ -10,7 +10,7 @@ import { formatPrNumber } from "../utils/pr-number.util";
 import { textField } from "./utils/purchasing-action.form-data.util";
 
 /**
- * Raises a reorder purchase request from the low-stock review. The action
+ * Raises a reorder purchase requisition from the low-stock review. The action
  * authenticates the Custodian, parses the form with the DTO, and calls exactly
  * one service.
  */
@@ -37,7 +37,7 @@ export async function createReorderPurchaseRequisitionAction(
       parsed.data,
     );
 
-    message = `Reorder purchase request ${formatPrNumber(purchaseRequisitionId)} created.`;
+    message = `Reorder purchase requisition ${formatPrNumber(purchaseRequisitionId)} created.`;
   } catch (error) {
     return actionFailure(error);
   }

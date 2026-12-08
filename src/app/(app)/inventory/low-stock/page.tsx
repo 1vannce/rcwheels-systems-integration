@@ -21,7 +21,7 @@ export default async function LowStockPage() {
     <>
       <PageHeader
         title="Low-stock review"
-        description="Items whose available stock is at or below their reorder point, with the open purchase orders and purchase requests that already cover them. The reorder point triggers this review; it is not an order quantity."
+        description="Items whose available stock is at or below their reorder point, with the open purchase orders and purchase requisitions that already cover them. The reorder point triggers this review; it is not an order quantity."
       />
       <LowStockTable items={items} />
       {isCustodian && openReorderByItem && (

@@ -50,7 +50,7 @@ export async function listOpenReorderPurchaseRequisitionsByItemService(): Promis
 }
 
 /**
- * Raises a reorder purchase request for one item at or below its reorder
+ * Raises a reorder purchase requisition for one item at or below its reorder
  * point (BR-IN-44, BR-PU-02). The Custodian enters the quantity after checking
  * the open coverage; the PR has no requisition line, changes no stock, and does
  * not approve spending. Only one open reorder PR per item is allowed; open
@@ -62,7 +62,7 @@ export async function createReorderPurchaseRequisitionService(
 ): Promise<{ purchaseRequisitionId: number }> {
   return runBusinessEvent(actor.userId, async (tx) => {
     if (actor.role !== "inventory_custodian") {
-      throw blocked("Only the Inventory Custodian can raise a purchase request.", {
+      throw blocked("Only the Inventory Custodian can raise a purchase requisition.", {
         itemId: dto.itemId,
       });
     }
@@ -93,7 +93,7 @@ export async function createReorderPurchaseRequisitionService(
 
     if (openReorderId !== null) {
       throw blocked(
-        `Reorder purchase request ${formatPrNumber(openReorderId)} is already open for ${state.itemCode}.`,
+        `Reorder purchase requisition ${formatPrNumber(openReorderId)} is already open for ${state.itemCode}.`,
         { itemId: dto.itemId, purchaseRequisitionId: openReorderId },
       );
     }
@@ -131,7 +131,7 @@ export async function createReorderPurchaseRequisitionService(
       ["purchasing_staff"],
       {
         type: "purchase_requisition_created",
-        message: `Reorder purchase request ${formatPrNumber(purchaseRequisitionId)} was raised for ${state.itemCode} (${formatQuantity(dto.requestedQty)} ${state.unit}).`,
+        message: `Reorder purchase requisition ${formatPrNumber(purchaseRequisitionId)} was raised for ${state.itemCode} (${formatQuantity(dto.requestedQty)} ${state.unit}).`,
       },
       actor.userId,
     );

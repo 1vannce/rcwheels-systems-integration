@@ -145,7 +145,7 @@ describeWithDatabase("reorder purchase requisition service", () => {
     await raise(itemId, "10");
 
     await expect(raise(itemId, "5")).rejects.toThrow(
-      "Reorder purchase request PR-0001 is already open for TIRE-LOW.",
+      "Reorder purchase requisition PR-0001 is already open for TIRE-LOW.",
     );
     expect(await db.select().from(purchaseRequisitions)).toHaveLength(1);
   });
@@ -240,7 +240,7 @@ describeWithDatabase("reorder purchase requisition service", () => {
     const itemId = await lowItem();
 
     await expect(raise(itemId, "10", users.inventory_manager)).rejects.toThrow(
-      "Only the Inventory Custodian can raise a purchase request.",
+      "Only the Inventory Custodian can raise a purchase requisition.",
     );
     expect(await db.select().from(purchaseRequisitions)).toEqual([]);
   });

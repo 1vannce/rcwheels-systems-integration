@@ -31,7 +31,7 @@ function formatQuantity(value: string): string {
 }
 
 /**
- * Raises a reorder purchase request for one low-stock item. The quantity
+ * Raises a reorder purchase requisition for one low-stock item. The quantity
  * starts empty: the reorder point triggers the review and is not an order
  * quantity. Items that already have an open reorder PR are not offered.
  */
@@ -53,9 +53,9 @@ export function ReorderPrForm({ items }: { items: ReorderPrFormItem[] }) {
   return (
     <form action={formAction} className="flex flex-col gap-4 rounded-lg border bg-card p-4 sm:p-5">
       <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold">Raise a reorder purchase request</h2>
+        <h2 className="text-lg font-semibold">Raise a reorder purchase requisition</h2>
         <p className="text-sm text-muted-foreground">
-          This raises a purchase request for review. It does not approve spending. Check the
+          This raises a purchase requisition for review. It does not approve spending. Check the
           open coverage above before entering a quantity.
         </p>
       </div>
@@ -86,12 +86,19 @@ export function ReorderPrForm({ items }: { items: ReorderPrFormItem[] }) {
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="requestedQty">Quantity to request ({selected.unit})</Label>
-            <Input id="requestedQty" name="requestedQty" required inputMode="decimal" />
+            {/* Keyed by item so a quantity checked for one item never carries to another. */}
+            <Input
+              key={selected.itemId}
+              id="requestedQty"
+              name="requestedQty"
+              required
+              inputMode="decimal"
+            />
           </div>
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">
-          Every item on this list already has an open reorder purchase request.
+          Every item on this list already has an open reorder purchase requisition.
         </p>
       )}
 
@@ -104,7 +111,7 @@ export function ReorderPrForm({ items }: { items: ReorderPrFormItem[] }) {
       <FormMessage result={result} />
       {selected && (
         <div>
-          <SubmitButton>Create reorder purchase request</SubmitButton>
+          <SubmitButton>Create reorder purchase requisition</SubmitButton>
         </div>
       )}
     </form>
