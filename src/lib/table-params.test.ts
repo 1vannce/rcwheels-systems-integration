@@ -106,6 +106,10 @@ describe("buildTableHref", () => {
     expect(buildTableHref("/forms", { q: "RF & PO" })).toBe("/forms?q=RF+%26+PO");
   });
 
+  it("appends to a path that already has a query", () => {
+    expect(buildTableHref("/forms?tab=x", { q: "po" })).toBe("/forms?tab=x&q=po");
+  });
+
   it("round-trips through parseTableParams", () => {
     const href = buildTableHref("/forms", {
       type: "purchase_order",

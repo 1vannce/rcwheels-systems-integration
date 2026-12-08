@@ -35,12 +35,13 @@ export type Page<Row> = {
   pageCount: number;
 };
 
-const manilaDate = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Asia/Manila",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
+// Manila is UTC+8 all year (no daylight saving), so shift and read the ISO
+// date. This avoids relying on a locale's date format matching `YYYY-MM-DD`.
+const MANILA_OFFSET_MS = 8 * 60 * 60 * 1000;
+
+function manilaDay(date: Date): string {
+  return new Date(date.getTime() + MANILA_OFFSET_MS).toISOString().slice(0, 10);
+}
 
 const textCollator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
@@ -90,25 +91,23 @@ export function filterFormRows(
     }
 
     if (filters.from || filters.to) {
-      const day = manilaDate.format(row.occurredAt);
+      const day = manilaDay(row.occurredAt);
 
       if (filters.from && day < filters.from) return false;
       if (filters.to && day > filters.to) return false;
     }
 
     if (query) {
-      const haystack = [
+      // Match each field on its own so a query never spans two fields.
+      const matches = [
         row.reference,
         row.title,
         row.sourceReference,
         row.ownerName,
         row.statusLabel,
-      ]
-        .filter((value): value is string => Boolean(value))
-        .join(" ")
-        .toLowerCase();
+      ].some((value) => value?.toLowerCase().includes(query));
 
-      if (!haystack.includes(query)) return false;
+      if (!matches) return false;
     }
 
     return true;

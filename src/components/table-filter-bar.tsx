@@ -39,7 +39,9 @@ export function TableFilterBar({
   // URL never carries the param twice.
   const kept = Object.fromEntries(
     Object.entries(hidden).filter(
-      (entry): entry is [string, string] => entry[1] !== undefined && !fieldNames.has(entry[0]),
+      // `page` is always dropped so a new filter starts on page 1.
+      (entry): entry is [string, string] =>
+        entry[1] !== undefined && entry[0] !== "page" && !fieldNames.has(entry[0]),
     ),
   );
   // Uncontrolled inputs keep their old value when only `defaultValue` changes,

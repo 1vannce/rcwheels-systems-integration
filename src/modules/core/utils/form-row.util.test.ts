@@ -151,6 +151,10 @@ describe("filterFormRows", () => {
     ]);
   });
 
+  it("does not match a query that spans two fields", () => {
+    expect(keys(filterFormRows(rows, { q: "0001 brake" }, requester))).toEqual([]);
+  });
+
   it("filters by an inclusive Manila date range", () => {
     expect(keys(filterFormRows(rows, { from: "2026-12-02", to: "2026-12-04" }, requester))).toEqual(
       ["requisition:1", "purchase_order:11"],

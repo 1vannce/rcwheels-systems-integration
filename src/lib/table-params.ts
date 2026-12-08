@@ -108,5 +108,9 @@ export function buildTableHref(
 
   const search = query.toString();
 
-  return search ? `${path}?${search}` : path;
+  if (!search) {
+    return path;
+  }
+
+  return `${path}${path.includes("?") ? "&" : "?"}${search}`;
 }

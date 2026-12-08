@@ -1,4 +1,5 @@
 import { cn } from "cn";
+import { isValidElement } from "react";
 
 import { EmptyState } from "@/components/ui/empty-state";
 
@@ -7,7 +8,10 @@ export type DataTableColumn<Row> = {
   header: React.ReactNode;
   cell: (row: Row) => React.ReactNode;
   align?: "left" | "right" | "center";
+  /** Classes for body cells. */
   className?: string;
+  /** Classes for the header cell, such as a width that must match the body. */
+  headerClassName?: string;
 };
 
 const alignClasses = {
@@ -37,7 +41,8 @@ export function DataTable<Row>({
   /** Read by screen readers; visually hidden. */
   caption?: string;
   getRowClassName?: (row: Row) => string | undefined;
-  footer?: React.ReactNode;
+  /** One or more <tr> elements; anything else is ignored. */
+  footer?: React.ReactElement | null | false;
 }) {
   if (rows.length === 0) {
     return typeof empty === "string" ? <EmptyState title={empty} /> : empty;
@@ -53,7 +58,11 @@ export function DataTable<Row>({
               <th
                 key={column.key}
                 scope="col"
-                className={cn("px-3 py-2", alignClasses[column.align ?? "left"])}
+                className={cn(
+                  "px-3 py-2",
+                  alignClasses[column.align ?? "left"],
+                  column.headerClassName,
+                )}
               >
                 {column.header}
               </th>
@@ -78,7 +87,7 @@ export function DataTable<Row>({
             </tr>
           ))}
         </tbody>
-        {footer != null && footer !== false ? <tfoot className="border-t">{footer}</tfoot> : null}
+        {isValidElement(footer) ? <tfoot className="border-t">{footer}</tfoot> : null}
       </table>
     </div>
   );
