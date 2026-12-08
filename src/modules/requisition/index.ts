@@ -9,6 +9,7 @@
  * Action Exports
  */
 export { approveRequisitionAction } from "./actions/action.approve-requisition";
+export { cancelRequisitionAction } from "./actions/action.cancel-requisition";
 export { dispatchRequisitionAction } from "./actions/action.dispatch-requisition";
 export { markAwaitingStockAction } from "./actions/action.mark-awaiting-stock";
 export { markRequisitionFulfilledAction } from "./actions/action.mark-requisition-fulfilled";
@@ -33,6 +34,7 @@ export {
   listRejectedRequisitionsService,
 } from "./services/requisition.lists.service";
 export { approveRequisitionService } from "./services/requisition.approve.service";
+export { cancelRequisitionService } from "./services/requisition.cancel.service";
 export { 
   dispatchRequisitionService, 
   listReadyForDispatchService 
@@ -53,10 +55,12 @@ export {
   getAcknowledgementReceiptRequisitionIdService,
   getRequisitionPrintService,
   listAcknowledgementReceiptFormRowsService,
+  listLatestRequisitionHistoryService,
   listReadableRequisitionIdsService,
   listRequisitionChainRowsService,
   listRequisitionFormRowsByIdsService,
   listRequisitionFormRowsService,
+  listRequisitionLinesForService,
   listRequisitionSourceLinksService,
   listRequisitionsForViewerService,
 } from "./services/requisition.form-rows.service";
@@ -82,6 +86,7 @@ export { submitRequisitionService } from "./services/requisition.submit.service"
  * Pure helpers shared with other modules' services
  */
 export { formatArNumber } from "./utils/ar-number.util";
+export { requisitionStatusLabels } from "./utils/requisition-status.util";
 export { formatRfNumber } from "./utils/rf-number.util";
 
 /**

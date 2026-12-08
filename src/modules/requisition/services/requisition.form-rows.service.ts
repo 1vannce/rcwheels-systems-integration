@@ -15,8 +15,10 @@ import {
   type RequisitionFormScope,
 } from "../repositories/requisition.form-row.repository";
 import {
+  findLatestRequisitionHistoryFor,
   findRequisitionById,
   findRequisitionLines,
+  findRequisitionLinesFor,
 } from "../repositories/requisition.repository";
 import type {
   AcknowledgementReceiptPrintDto,
@@ -170,13 +172,18 @@ export function toAcknowledgementReceiptFormRow(
 /** Requests the actor may read, newest first. */
 export async function listRequisitionsForViewerService(
   actor: AppUser,
+  linkedRequisitionIds: ReadonlySet<number> = new Set(),
 ): Promise<RequisitionListItemDto[]> {
   const requests = await findRequisitionFormHeaders(db, {
-    scope: readScope(actor),
+    scope: readScope(actor, linkedRequisitionIds),
     limit: FORM_ROW_LIMIT,
   });
 
-  return requests.filter((request) => canViewRequisition(actor, request));
+  return requests.filter(
+    (request) =>
+      canViewRequisition(actor, request) ||
+      linkedRequisitionIds.has(request.requisitionId),
+  );
 }
 
 /**
@@ -426,4 +433,18 @@ export async function getAcknowledgementReceiptRequisitionIdService(
   acknowledgementReceiptId: number,
 ): Promise<number | null> {
   return findAcknowledgementReceiptRequisitionId(db, acknowledgementReceiptId);
+}
+
+/** RF lines for several requests, for a batch stage view. */
+export async function listRequisitionLinesForService(
+  requisitionIds: readonly number[],
+) {
+  return findRequisitionLinesFor(db, requisitionIds);
+}
+
+/** The latest status change per request, for the in-flight stage matrix. */
+export async function listLatestRequisitionHistoryService(
+  requisitionIds: readonly number[],
+) {
+  return findLatestRequisitionHistoryFor(db, requisitionIds);
 }

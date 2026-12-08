@@ -643,6 +643,25 @@ export async function findActiveReservationForLine(
   return row ?? null;
 }
 
+/** All active reservations for one requisition line, so cancellation can release them. */
+export async function findActiveReservationsForLine(
+  tx: Tx,
+  requisitionLineId: number,
+): Promise<{ reservationId: number; reservedQty: string }[]> {
+  return tx
+    .select({
+      reservationId: stockReservations.reservationId,
+      reservedQty: stockReservations.reservedQty,
+    })
+    .from(stockReservations)
+    .where(
+      and(
+        eq(stockReservations.requisitionLineId, requisitionLineId),
+        eq(stockReservations.status, "active"),
+      ),
+    );
+}
+
 /** Moves a dispatch from prepared to dispatched (or another text status). */
 export async function updateDispatchStatus(
   tx: Tx,
@@ -864,4 +883,30 @@ export async function addCancelledQty(
     .update(requisitionLines)
     .set({ cancelledQty: sql`${requisitionLines.cancelledQty} + ${quantity}::numeric` })
     .where(eq(requisitionLines.requisitionLineId, requisitionLineId));
+}
+
+/** The latest status change for each request, for the in-flight stage matrix. */
+export async function findLatestRequisitionHistoryFor(
+  tx: Tx,
+  requisitionIds: readonly number[],
+): Promise<{ requisitionId: number; toStatus: RequisitionStatus; changedAt: Date }[]> {
+  const ids = [...new Set(requisitionIds)];
+
+  if (ids.length === 0) {
+    return [];
+  }
+
+  return tx
+    .selectDistinctOn([requisitionStatusHistory.requisitionId], {
+      requisitionId: requisitionStatusHistory.requisitionId,
+      toStatus: requisitionStatusHistory.toStatus,
+      changedAt: requisitionStatusHistory.changedAt,
+    })
+    .from(requisitionStatusHistory)
+    .where(inArray(requisitionStatusHistory.requisitionId, ids))
+    .orderBy(
+      requisitionStatusHistory.requisitionId,
+      desc(requisitionStatusHistory.changedAt),
+      desc(requisitionStatusHistory.historyId),
+    );
 }

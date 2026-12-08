@@ -31,6 +31,7 @@ export {
   notifyRoles,
   notifyUsers,
 } from "./services/notification.service";
+export { listUserNamesService } from "./services/user.service";
 export { listUsersService } from "./services/user-directory.service";
 export { getVisibleScreensForRole, roleCanAccessScreen } from "./services/role-access.service";
 export {
@@ -74,6 +75,12 @@ export type { AppNotification } from "./types/notification.type";
 export type { AppRole, AppScreen } from "./types/role.type";
 export { appRoles, appScreens, roleLabels } from "./types/role.type";
 export type { AppUser, UserDirectoryRow } from "./types/user.type";
+export type {
+  InFlightPurchaseRef,
+  InFlightRow,
+  InFlightStage,
+} from "./types/in-flight-row.type";
+export { inFlightStageLabels, inFlightStages } from "./types/in-flight-row.type";
 // Pure helpers the register, related-forms, and in-flight pages share.
 export {
   filterFormRows,

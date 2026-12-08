@@ -1,6 +1,6 @@
 import "server-only";
 
-import { asc, eq, inArray, min } from "drizzle-orm";
+import { and, asc, eq, inArray, min, sql, type SQL } from "drizzle-orm";
 
 import type { Tx } from "@/db";
 import {
@@ -9,6 +9,7 @@ import {
   purchaseOrders,
   purchaseRequisitionLines,
   requisitionLines,
+  supplierReceiptLines,
 } from "@/db/schema";
 
 import {
@@ -345,4 +346,51 @@ export async function findPurchaseIdsForOrderStatuses(
       ),
     ],
   };
+}
+
+/** Ordered and accepted quantity per request, across non-cancelled POs. */
+export async function findPurchaseTotalsByRequisition(
+  tx: Tx,
+  requisitionIds: readonly number[] | null,
+): Promise<{ requisitionId: number; orderedQty: string; acceptedQty: string }[]> {
+  if (requisitionIds !== null && requisitionIds.length === 0) {
+    return [];
+  }
+
+  const conditions: SQL[] = [sql`${purchaseOrders.status} <> 'cancelled'`];
+
+  if (requisitionIds !== null) {
+    conditions.push(inArray(requisitionLines.requisitionId, [...new Set(requisitionIds)]));
+  }
+
+  const acceptedQty = sql`coalesce((
+    select sum(${supplierReceiptLines.acceptedQty})
+    from ${supplierReceiptLines}
+    where ${supplierReceiptLines.purchaseOrderLineId} = ${purchaseOrderLines.purchaseOrderLineId}
+  ), 0)`;
+
+  return tx
+    .select({
+      requisitionId: requisitionLines.requisitionId,
+      orderedQty: sql<string>`sum(greatest(
+        ${purchaseOrderLines.orderedQty} - ${purchaseOrderLines.cancelledQty},
+        0
+      ))::numeric(14, 3)`,
+      acceptedQty: sql<string>`sum(${acceptedQty})::numeric(14, 3)`,
+    })
+    .from(purchaseOrderLines)
+    .innerJoin(purchaseOrders, eq(purchaseOrders.purchaseOrderId, purchaseOrderLines.purchaseOrderId))
+    .innerJoin(
+      purchaseRequisitionLines,
+      eq(
+        purchaseRequisitionLines.purchaseRequisitionLineId,
+        purchaseOrderLines.purchaseRequisitionLineId,
+      ),
+    )
+    .innerJoin(
+      requisitionLines,
+      eq(requisitionLines.requisitionLineId, purchaseRequisitionLines.requisitionLineId),
+    )
+    .where(and(...conditions))
+    .groupBy(requisitionLines.requisitionId);
 }

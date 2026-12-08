@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   ApproveRequisitionDto,
+  CancelRequisitionDto,
   CreateRequisitionDto,
   PrepareAcknowledgementReceiptDto,
   RejectRequisitionDto,
@@ -282,5 +283,22 @@ describe("SetForDeliveryDto", () => {
     expect(SetForDeliveryDto.parse({ requisitionId: "12" })).toEqual({ requisitionId: 12 });
     expect(SetForDeliveryDto.safeParse({ requisitionId: "0" }).success).toBe(false);
     expect(SetForDeliveryDto.safeParse({ requisitionId: "abc" }).success).toBe(false);
+  });
+});
+
+describe("CancelRequisitionDto", () => {
+  it("requires a reason and trims whitespace", () => {
+    expect(CancelRequisitionDto.safeParse({ requisitionId: 4 }).success).toBe(false);
+    expect(CancelRequisitionDto.safeParse({ requisitionId: 4, reason: "  " }).success).toBe(false);
+
+    const parsed = CancelRequisitionDto.parse({
+      requisitionId: "4",
+      reason: "  Job was cancelled by workshop.  ",
+    });
+
+    expect(parsed).toEqual({
+      requisitionId: 4,
+      reason: "Job was cancelled by workshop.",
+    });
   });
 });
