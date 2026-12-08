@@ -218,6 +218,7 @@ export async function findDiscrepancies(tx: Tx, filter: DiscrepancyFilter, limit
       problem: internalDiscrepancies.problem,
       status: internalDiscrepancies.status,
       resolutionAction: internalDiscrepancies.resolutionAction,
+      reportedBy: internalDiscrepancies.reportedBy,
       reportedByName: reporter.fullName,
       reportedAt: internalDiscrepancies.reportedAt,
     })

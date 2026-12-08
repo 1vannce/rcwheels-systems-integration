@@ -312,6 +312,7 @@ export async function findSupplierDiscrepancies(
       problem: supplierDiscrepancies.problem,
       status: supplierDiscrepancies.status,
       resolutionAction: supplierDiscrepancies.resolutionAction,
+      reportedBy: supplierDiscrepancies.reportedBy,
       reportedByName: users.fullName,
       reportedAt: supplierDiscrepancies.reportedAt,
       commitment: {

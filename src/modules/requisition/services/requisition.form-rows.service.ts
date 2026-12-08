@@ -1,0 +1,212 @@
+import "server-only";
+
+import { db } from "@/db";
+import type { AppUser, FormRow } from "@/modules/core";
+
+import {
+  findAcknowledgementReceiptFormHeaders,
+  findRequisitionFormHeadersByIds,
+  type AcknowledgementReceiptFormHeader,
+  type RequisitionFormHeader,
+} from "../repositories/requisition.form-row.repository";
+import { findRequisitions } from "../repositories/requisition.repository";
+import type { RequisitionListItemDto } from "../types/requisition.dto";
+import { formatArNumber } from "../utils/ar-number.util";
+import { formatRfNumber } from "../utils/rf-number.util";
+import {
+  requisitionFormStatusTones,
+  requisitionStatusLabels,
+  requisitionWaitingRoles,
+} from "../utils/requisition-status.util";
+import { canViewRequisitionUtil as canViewRequisition } from "./utils/requisition.can-view-requisition.util";
+
+// Read-only form rows for the register, related-forms tables, and any future
+// work list. Each row is built already filtered for the viewer; no page has to
+// re-check access (FORMS_ACCESS plan section 4).
+
+const FORM_ROW_LIMIT = 100;
+
+/** Roles that already work the delivery chain and may read every AR. */
+const ACKNOWLEDGEMENT_RECEIPT_ROLES = new Set([
+  "inventory_custodian",
+  "delivery_operations",
+  "system_administrator",
+]);
+
+function participants(...ids: readonly (number | null)[]): number[] {
+  return [...new Set(ids.filter((id): id is number => id !== null))];
+}
+
+/** One RF as a register row. */
+export function toRequisitionFormRow(row: RequisitionFormHeader): FormRow {
+  return {
+    key: `requisition:${row.requisitionId}`,
+    formType: "requisition",
+    reference: formatRfNumber(row.requisitionId, row.submittedAt),
+    title: row.purpose,
+    module: "Requisition",
+    sourceReference: null,
+    sourceHref: null,
+    ownerName: row.submittedByName,
+    participantUserIds: participants(row.submittedBy, row.requestedForUserId),
+    occurredAt: row.submittedAt,
+    statusLabel: requisitionStatusLabels[row.status],
+    statusTone: requisitionFormStatusTones[row.status],
+    quantitySummary: `${row.lineCount} line${row.lineCount === 1 ? "" : "s"}`,
+    valueCents: null,
+    href: `/requisitions/${row.requisitionId}`,
+    printHref: `/requisitions/${row.requisitionId}/print`,
+    waitingForRoles: requisitionWaitingRoles[row.status],
+    anchorRequisitionId: row.requisitionId,
+    anchorPurchaseOrderId: null,
+  };
+}
+
+/** One acknowledgement receipt as a register row. */
+export function toAcknowledgementReceiptFormRow(
+  row: AcknowledgementReceiptFormHeader,
+): FormRow {
+  const rfNumber = formatRfNumber(row.requisitionId, row.requisitionSubmittedAt);
+
+  return {
+    key: `acknowledgement_receipt:${row.acknowledgementReceiptId}`,
+    formType: "acknowledgement_receipt",
+    reference: formatArNumber(row.acknowledgementReceiptId),
+    title: `Acknowledgement receipt for ${rfNumber}`,
+    module: "Delivery",
+    sourceReference: rfNumber,
+    sourceHref: `/requisitions/${row.requisitionId}`,
+    ownerName: row.preparedByName,
+    participantUserIds: participants(
+      row.preparedBy,
+      row.submittedBy,
+      row.requestedForUserId,
+    ),
+    occurredAt: row.preparedAt,
+    statusLabel: row.signedAt === null ? "Prepared" : "Signed",
+    statusTone: row.signedAt === null ? "active" : "done",
+    quantitySummary: `${row.lineCount} line${row.lineCount === 1 ? "" : "s"}`,
+    valueCents: null,
+    href: `/requisitions/${row.requisitionId}`,
+    printHref: `/delivery/ars/${row.acknowledgementReceiptId}/print`,
+    waitingForRoles: row.signedAt === null ? ["requester"] : [],
+    anchorRequisitionId: row.requisitionId,
+    anchorPurchaseOrderId: null,
+  };
+}
+
+/** Requests the actor may read, newest first. */
+export async function listRequisitionsForViewerService(
+  actor: AppUser,
+): Promise<RequisitionListItemDto[]> {
+  const requests = await findRequisitions(db, {}, FORM_ROW_LIMIT);
+
+  return requests.filter((request) => canViewRequisition(actor, request));
+}
+
+/**
+ * RF rows for the register. `linkedRequisitionIds` is the server-computed set
+ * that purchasing and accounting may read through a linked PR/PO.
+ */
+export async function listRequisitionFormRowsService(
+  actor: AppUser,
+  linkedRequisitionIds: ReadonlySet<number> = new Set(),
+): Promise<FormRow[]> {
+  const requests = await findRequisitions(db, {}, FORM_ROW_LIMIT);
+
+  return requests
+    .filter(
+      (request) =>
+        canViewRequisition(actor, request) ||
+        linkedRequisitionIds.has(request.requisitionId),
+    )
+    .map(toRequisitionFormRow);
+}
+
+/**
+ * AR rows the actor may read. Delivery and stock staff see every AR; everyone
+ * else needs the anchor RF, or a linked PR/PO that the caller vouches for.
+ */
+export async function listAcknowledgementReceiptFormRowsService(
+  actor: AppUser,
+  linkedRequisitionIds: ReadonlySet<number> = new Set(),
+): Promise<FormRow[]> {
+  const receipts = await findAcknowledgementReceiptFormHeaders(db, {
+    limit: FORM_ROW_LIMIT,
+  });
+
+  if (receipts.length === 0) {
+    return [];
+  }
+
+  if (ACKNOWLEDGEMENT_RECEIPT_ROLES.has(actor.role)) {
+    return receipts.map(toAcknowledgementReceiptFormRow);
+  }
+
+  const requisitions = await findRequisitionFormHeadersByIds(
+    db,
+    receipts.map((receipt) => receipt.requisitionId),
+  );
+  const byId = new Map(requisitions.map((request) => [request.requisitionId, request]));
+
+  return receipts
+    .filter((receipt) => {
+      if (linkedRequisitionIds.has(receipt.requisitionId)) {
+        return true;
+      }
+
+      const request = byId.get(receipt.requisitionId);
+      return request ? canViewRequisition(actor, request) : false;
+    })
+    .map(toAcknowledgementReceiptFormRow);
+}
+
+/** Receipt ids and their request anchors, for callers that must vouch for a linked read. */
+export async function listAcknowledgementReceiptAnchorsService(): Promise<
+  { acknowledgementReceiptId: number; requisitionId: number }[]
+> {
+  const receipts = await findAcknowledgementReceiptFormHeaders(db, {
+    limit: FORM_ROW_LIMIT,
+  });
+
+  return receipts.map((receipt) => ({
+    acknowledgementReceiptId: receipt.acknowledgementReceiptId,
+    requisitionId: receipt.requisitionId,
+  }));
+}
+
+/** The RF and AR rows for one request's related-forms table. */
+export async function listRequisitionChainRowsService(
+  actor: AppUser,
+  requisitionId: number,
+): Promise<FormRow[]> {
+  const [request] = await findRequisitionFormHeadersByIds(db, [requisitionId]);
+
+  if (!request || !canViewRequisition(actor, request)) {
+    return [];
+  }
+
+  const receipts = await findAcknowledgementReceiptFormHeaders(db, {
+    requisitionId,
+    limit: FORM_ROW_LIMIT,
+  });
+
+  return [
+    toRequisitionFormRow(request),
+    ...receipts.map(toAcknowledgementReceiptFormRow),
+  ];
+}
+
+/** Batch record access for the register and in-flight composers. */
+export async function canViewRequisitionsService(
+  actor: AppUser,
+  requisitionIds: readonly number[],
+): Promise<Set<number>> {
+  const requests = await findRequisitionFormHeadersByIds(db, requisitionIds);
+
+  return new Set(
+    requests
+      .filter((request) => canViewRequisition(actor, request))
+      .map((request) => request.requisitionId),
+  );
+}

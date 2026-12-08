@@ -4,10 +4,8 @@ import { formatQuantity } from "@/modules/inventory";
 
 import type { RequisitionDetailDto } from "../types/requisition.dto";
 import { formatRfNumber } from "../utils/rf-number.util";
-import {
-  RequisitionStatusBadge,
-  requisitionStatusLabels,
-} from "./requisition-status-badge";
+import { requisitionStatusLabels } from "../utils/requisition-status.util";
+import { RequisitionStatusBadge } from "./requisition-status-badge";
 
 const dateFormat = new Intl.DateTimeFormat("en-PH", {
   dateStyle: "medium",

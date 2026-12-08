@@ -8,6 +8,11 @@ export {
 } from "./services/internal-delivery.service";
 export { listDiscrepancies, resolveDiscrepancy } from "./services/discrepancy.service";
 export {
+  listDeliveryChainRowsForPurchaseOrderService,
+  listDeliveryChainRowsService,
+  listDeliveryFormRowsService,
+} from "./services/delivery.form-rows.service";
+export {
   inspectReturnLine,
   listReturnLinesToInspect,
   listReturnsToReceive,
