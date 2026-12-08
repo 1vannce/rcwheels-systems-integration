@@ -301,7 +301,7 @@ The order delivers the in-stock path first, then the shortage path. Inventory co
 | Inventory | Item list, stock detail and movements, issue queue, AR preparation, delivery gate, dispatch, adjustments, sales deductions, low-stock review |
 | Purchasing | Supplier list, PR queue and quote workspace, PO editor, Accounting review, open PO follow-up |
 | Delivery | Receiving queue, receipt inspection and signing, SDR, internal delivery queue, acceptance and AR signing, RDR, return inspection, print sheets |
-| Admin | User list and administration |
+| Admin | User directory (read-only) |
 
 ## 9. Testing
 
