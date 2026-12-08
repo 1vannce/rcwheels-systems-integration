@@ -279,9 +279,23 @@ export async function getRequisitionTimeline(
   }
 
   function internalDiscrepancyRecord(id: number): TimelineRecord {
+    // The RDR page lists a requester's own deliveries and an approver's
+    // assigned requests; the other roles with the page see every RDR.
+    const report = discrepancies.find((item) => item.internalDiscrepancyId === id);
+    let listedForViewer = report !== undefined;
+
+    if (viewer.role === "requester") {
+      listedForViewer = viewer.userId === (report?.requestedForUserId ?? report?.submittedBy);
+    } else if (viewer.role === "requisition_approver") {
+      listedForViewer = viewer.userId === report?.approverId;
+    }
+
     return {
       number: documentNumber("RDR", id),
-      href: roleCanAccessScreen(viewer.role, "delivery-rdr") ? `/delivery/rdr#rdr-${id}` : null,
+      href:
+        listedForViewer && roleCanAccessScreen(viewer.role, "delivery-rdr")
+          ? `/delivery/rdr#rdr-${id}`
+          : null,
     };
   }
 
