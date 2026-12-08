@@ -47,6 +47,7 @@ const builtScreens: readonly AppScreen[] = [
   "delivery-acceptance-and-ar-signing",
   "delivery-rdr",
   "delivery-return-inspection",
+  "admin-users",
 ];
 
 const screenRoutes: Record<Exclude<AppScreen, "login">, ScreenRoute> = {
@@ -219,6 +220,12 @@ const screenRoutes: Record<Exclude<AppScreen, "login">, ScreenRoute> = {
     label: "Return inspection",
     href: "/delivery/return-inspection",
     group: "Delivery",
+  },
+
+  "admin-users": {
+    label: "Users",
+    href: "/admin/users",
+    group: "Admin",
   },
 };
 

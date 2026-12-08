@@ -8,6 +8,7 @@ import {
     findRequisitionById,
     findRequisitionHistory,
     findRequisitionLines,
+    findUserFullNameById,
     lockRequisition,
 } from "../repositories/requisition.repository";
 import type { RequisitionDetailDto } from "../types/requisition.dto";
@@ -41,14 +42,18 @@ export async function getRequisitionDetailService(
     return null;
   }
 
-  const [lines, history, pendingDeliveryGate, acknowledgementReceipts] = await Promise.all([
-    findRequisitionLines(db, requisitionId),
-    findRequisitionHistory(db, requisitionId),
-    findPendingDeliveryGateDetails(db, requisitionId),
-    findAcknowledgementReceiptsByRequisition(db, requisitionId),
-  ]);
+  const [lines, history, pendingDeliveryGate, acknowledgementReceipts, approverName] =
+    await Promise.all([
+      findRequisitionLines(db, requisitionId),
+      findRequisitionHistory(db, requisitionId),
+      findPendingDeliveryGateDetails(db, requisitionId),
+      findAcknowledgementReceiptsByRequisition(db, requisitionId),
+      requisition.approverId === null
+        ? null
+        : findUserFullNameById(db, requisition.approverId),
+    ]);
 
-  return { requisition, lines, history, pendingDeliveryGate, acknowledgementReceipts };
+  return { requisition, approverName, lines, history, pendingDeliveryGate, acknowledgementReceipts };
 }
 
 /**

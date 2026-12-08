@@ -75,7 +75,7 @@ const roleScreenMap: Record<AppRole, readonly AppScreen[]> = {
     "delivery-acceptance-and-ar-signing",
     "delivery-return-inspection",
   ],
-  system_administrator: ["login", ...sharedScreens],
+  system_administrator: ["login", ...sharedScreens, "admin-users"],
 };
 
 roleScreenMap.system_administrator = [...new Set(Object.values(roleScreenMap).flat())];

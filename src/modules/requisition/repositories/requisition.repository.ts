@@ -336,6 +336,16 @@ export async function findRequisitionById(
   return row ?? null;
 }
 
+/** Reads a user's full name, or null when the account no longer exists. */
+export async function findUserFullNameById(tx: Tx, userId: number): Promise<string | null> {
+  const [row] = await tx
+    .select({ fullName: users.fullName })
+    .from(users)
+    .where(eq(users.userId, userId));
+
+  return row?.fullName ?? null;
+}
+
 /**
  * Reads a request header and holds a row lock until the transaction ends, so
  * two decisions or corrections cannot both pass their status checks.
