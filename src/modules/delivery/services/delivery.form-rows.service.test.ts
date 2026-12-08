@@ -5,6 +5,7 @@ import { db } from "@/db";
 import {
   acknowledgementReceipts,
   dispatches,
+  internalDiscrepancies,
   purchaseOrderLines,
   purchaseOrders,
   purchaseRequisitionLines,
@@ -34,6 +35,8 @@ import type { InternalDiscrepancy } from "../types/delivery.type";
 import type { SupplierDiscrepancy } from "../types/supplier-discrepancy.type";
 import type { ReturnFormHeader } from "../repositories/delivery.form-row.repository";
 import {
+  getRequesterDiscrepancyPrintService,
+  getSupplierDiscrepancyPrintService,
   listDeliveryChainRowsForPurchaseOrderService,
   listDeliveryChainRowsService,
   listDeliveryFormRowsService,
@@ -232,17 +235,26 @@ describeWithDatabase("delivery form rows", () => {
       deliveredQty: "4",
       acceptedQty: "4",
     });
-    await db.insert(supplierDiscrepancies).values({
-      purchaseOrderLineId: orderLine.purchaseOrderLineId,
-      reportedBy: people.inventory_custodian.userId,
-      problem: "Short delivery",
-      affectedQty: "1",
-    });
+    const [sdr] = await db
+      .insert(supplierDiscrepancies)
+      .values({
+        purchaseOrderLineId: orderLine.purchaseOrderLineId,
+        reportedBy: people.inventory_custodian.userId,
+        problem: "Short delivery",
+        affectedQty: "1",
+      })
+      .returning();
+    const [rdr] = await db
+      .select()
+      .from(internalDiscrepancies)
+      .where(eq(internalDiscrepancies.dispatchLineId, dispatchLineId));
 
     return {
       requisitionId: request.requisitionId,
       purchaseOrderId: order.purchaseOrderId,
       acknowledgementReceiptId: receipt.acknowledgementReceiptId,
+      supplierDiscrepancyId: sdr.supplierDiscrepancyId,
+      internalDiscrepancyId: rdr.internalDiscrepancyId,
     };
   }
 
@@ -288,5 +300,36 @@ describeWithDatabase("delivery form rows", () => {
       "supplier_discrepancy",
       "supplier_receipt",
     ]);
+  });
+
+  it("serves SDR and RDR print data only to allowed readers", async () => {
+    const chain = await deliveryChain();
+    const other = await secondRequester();
+
+    const sdr = await getSupplierDiscrepancyPrintService(
+      people.requester,
+      chain.supplierDiscrepancyId,
+    );
+    expect(sdr).not.toBeNull();
+    expect(Object.keys(sdr ?? {})).not.toContain("problem");
+    expect(
+      await getSupplierDiscrepancyPrintService(other, chain.supplierDiscrepancyId),
+    ).toBeNull();
+
+    const rdr = await getRequesterDiscrepancyPrintService(
+      people.requester,
+      chain.internalDiscrepancyId,
+    );
+    expect(rdr?.problem).toBeTruthy();
+    expect(
+      await getRequesterDiscrepancyPrintService(other, chain.internalDiscrepancyId),
+    ).toBeNull();
+
+    const linkedRdr = await getRequesterDiscrepancyPrintService(
+      people.purchasing_staff,
+      chain.internalDiscrepancyId,
+    );
+    expect(linkedRdr).not.toBeNull();
+    expect(linkedRdr?.problem).toBeNull();
   });
 });

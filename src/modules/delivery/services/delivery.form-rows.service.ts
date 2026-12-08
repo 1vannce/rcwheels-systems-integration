@@ -25,6 +25,10 @@ import { findDiscrepancies } from "../repositories/delivery.repository";
 import { findSupplierDiscrepancies } from "../repositories/supplier-discrepancy.repository";
 import type { InternalDiscrepancy } from "../types/delivery.type";
 import type {
+  RequesterDiscrepancyPrintDto,
+  SupplierDiscrepancyPrintDto,
+} from "../types/delivery.print.type";
+import type {
   SupplierDiscrepancy,
   SupplierDiscrepancyStatus,
 } from "../types/supplier-discrepancy.type";
@@ -321,4 +325,110 @@ export async function listDeliveryChainRowsForPurchaseOrderService(
 
   const rows = await listDeliveryFormRowsService(actor);
   return rows.filter((row) => row.anchorPurchaseOrderId === purchaseOrderId);
+}
+
+/**
+ * The printable SDR, or null when the actor may not read it. The free-text
+ * problem is deliberately absent from this sheet (FORMS_ACCESS plan 6.0).
+ */
+export async function getSupplierDiscrepancyPrintService(
+  actor: AppUser,
+  supplierDiscrepancyId: number,
+): Promise<SupplierDiscrepancyPrintDto | null> {
+  const [sdr] = await findSupplierDiscrepancies(
+    db,
+    { supplierDiscrepancyId },
+    1,
+  );
+
+  if (!sdr) {
+    return null;
+  }
+
+  const allowed =
+    RECEIPT_AND_SDR_ROLES.has(actor.role) ||
+    (await canViewPurchaseOrdersService(actor, [sdr.purchaseOrderId])).has(
+      sdr.purchaseOrderId,
+    );
+
+  if (!allowed) {
+    return null;
+  }
+
+  return {
+    supplierDiscrepancyId: sdr.supplierDiscrepancyId,
+    sdrNumber: formatSdrNumber(sdr.supplierDiscrepancyId),
+    purchaseOrderId: sdr.purchaseOrderId,
+    poNumber: formatPoNumber(sdr.purchaseOrderId),
+    supplierName: sdr.supplierName,
+    itemCode: sdr.itemCode,
+    itemName: sdr.itemName,
+    unit: sdr.unit,
+    affectedQty: sdr.affectedQty,
+    outstandingQty: sdr.outstandingQty,
+    status: sdr.status,
+    reportedByName: sdr.reportedByName,
+    reportedAt: sdr.reportedAt,
+    resolutionAction: sdr.resolutionAction,
+    commitment: sdr.commitment
+      ? {
+          agreedAction: sdr.commitment.agreedAction,
+          committedQty: sdr.commitment.committedQty,
+          expectedDeliveryDate: sdr.commitment.expectedDeliveryDate,
+          status: sdr.commitment.status,
+        }
+      : null,
+  };
+}
+
+/**
+ * The printable RDR, or null when the actor may not read it. The free-text
+ * problem is included only for viewers who can already open the request; a
+ * linked PR/PO reader sees the summary only.
+ */
+export async function getRequesterDiscrepancyPrintService(
+  actor: AppUser,
+  internalDiscrepancyId: number,
+): Promise<RequesterDiscrepancyPrintDto | null> {
+  const [rdr] = await toDiscrepancies(
+    await findDiscrepancies(db, { internalDiscrepancyId }, 1),
+  );
+
+  if (!rdr) {
+    return null;
+  }
+
+  const [visible, linked] = await Promise.all([
+    canViewRequisitionsService(actor, [rdr.requisitionId]),
+    canReadRequisitionsThroughPurchaseService(actor, [rdr.requisitionId]),
+  ]);
+
+  if (
+    !RETURN_AND_RDR_ROLES.has(actor.role) &&
+    !visible.has(rdr.requisitionId) &&
+    !linked.has(rdr.requisitionId)
+  ) {
+    return null;
+  }
+
+  return {
+    internalDiscrepancyId: rdr.internalDiscrepancyId,
+    rdrNumber: formatRdrNumber(rdr.internalDiscrepancyId),
+    requisitionId: rdr.requisitionId,
+    rfNumber: rdr.rfNumber,
+    requesterName: rdr.requesterName,
+    itemCode: rdr.itemCode,
+    itemName: rdr.itemName,
+    unit: rdr.unit,
+    affectedQty: rdr.affectedQty,
+    returnedQty: rdr.returnedQty,
+    status: rdr.status,
+    reportedByName: rdr.reportedByName,
+    reportedAt: rdr.reportedAt,
+    resolutionAction: rdr.resolutionAction,
+    problem:
+      RETURN_AND_RDR_ROLES.has(actor.role) || visible.has(rdr.requisitionId)
+        ? rdr.problem
+        : null,
+  };
 }

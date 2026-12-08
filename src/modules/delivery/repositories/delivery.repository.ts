@@ -172,6 +172,7 @@ export async function insertInternalDiscrepancy(
 
 /** Filters the RDR list by the request's recipient, assigned approver, or status. */
 export type DiscrepancyFilter = {
+  internalDiscrepancyId?: number;
   recipientUserId?: number;
   approverId?: number;
   statuses?: readonly InternalDiscrepancyStatus[];
@@ -185,6 +186,12 @@ const reporter = alias(users, "reporter");
 /** RDRs with their item, request, and returned quantity, open ones first. */
 export async function findDiscrepancies(tx: Tx, filter: DiscrepancyFilter, limit: number) {
   const conditions: SQL[] = [];
+
+  if (filter.internalDiscrepancyId !== undefined) {
+    conditions.push(
+      eq(internalDiscrepancies.internalDiscrepancyId, filter.internalDiscrepancyId),
+    );
+  }
 
   if (filter.recipientUserId !== undefined) {
     conditions.push(sql`${recipientUserId} = ${filter.recipientUserId}`);
