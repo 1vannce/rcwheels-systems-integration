@@ -53,10 +53,12 @@ export {
   getAcknowledgementReceiptRequisitionIdService,
   getRequisitionPrintService,
   listAcknowledgementReceiptFormRowsService,
+  listLatestRequisitionHistoryService,
   listReadableRequisitionIdsService,
   listRequisitionChainRowsService,
   listRequisitionFormRowsByIdsService,
   listRequisitionFormRowsService,
+  listRequisitionLinesForService,
   listRequisitionSourceLinksService,
   listRequisitionsForViewerService,
 } from "./services/requisition.form-rows.service";
@@ -82,6 +84,7 @@ export { submitRequisitionService } from "./services/requisition.submit.service"
  * Pure helpers shared with other modules' services
  */
 export { formatArNumber } from "./utils/ar-number.util";
+export { requisitionStatusLabels } from "./utils/requisition-status.util";
 export { formatRfNumber } from "./utils/rf-number.util";
 
 /**

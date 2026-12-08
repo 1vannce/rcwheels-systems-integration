@@ -19,6 +19,7 @@ const builtScreens: readonly AppScreen[] = [
   "dashboard",
   "notifications",
   "shared-forms-register",
+  "shared-requisitions-in-flight",
   "requisition-new-rf",
   "requisition-my-requests",
   "requisition-approval-queue",

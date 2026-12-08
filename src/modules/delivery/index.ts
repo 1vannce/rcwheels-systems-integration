@@ -15,6 +15,7 @@ export {
   listDeliveryChainRowsService,
   listDeliveryFormRowsService,
 } from "./services/delivery.form-rows.service";
+export { listInFlightRowsService } from "./services/in-flight.service";
 export {
   inspectReturnLine,
   listReturnLinesToInspect,
