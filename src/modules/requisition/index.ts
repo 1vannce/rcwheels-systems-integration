@@ -64,6 +64,7 @@ export { submitRequisitionService } from "./services/requisition.submit.service"
 /**
  * Pure helpers shared with other modules' services
  */
+export { formatArNumber } from "./utils/ar-number.util";
 export { formatRfNumber } from "./utils/rf-number.util";
 
 /**

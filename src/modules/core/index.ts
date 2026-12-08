@@ -41,6 +41,14 @@ export type {
 } from "./types/attachment.type";
 export type { AuditEntry } from "./types/audit.type";
 export { BlockedActionError, ForbiddenError, InvalidInputError } from "./types/error.type";
+export type {
+  ExceptionCategory,
+  ExceptionRow,
+  ExceptionSeverity,
+} from "./types/exception-row.type";
+export { exceptionCategories, exceptionSeverities } from "./types/exception-row.type";
+export type { FormModule, FormRow, FormStatusTone, FormType } from "./types/form-row.type";
+export { formModules, formTypes } from "./types/form-row.type";
 export type { NavigationGroup, NavigationItem } from "./types/navigation.type";
 export type { AppNotification } from "./types/notification.type";
 export type { AppRole, AppScreen } from "./types/role.type";
@@ -51,3 +59,18 @@ export type {
   TimelineRecord,
 } from "./types/timeline.type";
 export type { AppUser } from "./types/user.type";
+// Pure helpers the register, related-forms, and in-flight pages share.
+export {
+  filterFormRows,
+  formRowScopes,
+  formRowSortKeys,
+  mergeFormRows,
+  paginateRows,
+  sortFormRows,
+} from "./utils/form-row.util";
+export type {
+  FormRowFilters,
+  FormRowScope,
+  FormRowSortKey,
+  Page,
+} from "./utils/form-row.util";

@@ -24,6 +24,7 @@ export {
   reverseSalesDeduction,
   todayInManila,
 } from "./services/sales-deduction.service";
+export { formatAdjustmentNumber, formatSalesDeductionNumber } from "./utils/form-number.util";
 // Stock events. Other modules call these and pass their own transaction.
 export {
   acceptDispatchedItems,
