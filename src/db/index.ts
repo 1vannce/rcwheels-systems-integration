@@ -16,6 +16,12 @@ if (!connectionString) {
 // The timeout options stop a long-lived dev server from reusing a connection
 // the pooler has already dropped: without them the query waits until
 // statement_timeout and the page never finishes loading.
+//
+// query_timeout also covers a reply the transaction pooler loses after the
+// query was sent. Without it the promise never settles and the page loads
+// forever; with it the query rejects with QUERY_TIMEOUT and the pool
+// reconnects. queue_timeout is the same guard while a query waits for a
+// connection, and cancel_timeout bounds the cancel request that follows.
 const clientOptions = {
   prepare: false,
   connect_timeout: 10,
@@ -23,7 +29,11 @@ const clientOptions = {
   max_lifetime: 60 * 5,
   // Supavisor's transaction pooler can stall when several queries are
   // pipelined onto one connection; keep one query in flight per connection.
+  // max_pipeline: 0 is not used because it breaks sql.begin() transactions.
   max_pipeline: 1,
+  query_timeout: 20,
+  queue_timeout: 15,
+  cancel_timeout: 5,
 } as const;
 
 const globalForDb = globalThis as unknown as {

@@ -424,14 +424,23 @@ export async function canReadRequisitionsThroughPurchaseService(
   return findRequisitionIdsWithPurchaseLinks(db, requisitionIds);
 }
 
-/** PR and PO rows for one request's related-forms table. */
+/**
+ * PR and PO rows for one request's related-forms table.
+ *
+ * Pass `requestVisible` when the caller already loaded the request (the
+ * request detail page has), so this does not read the header, lines, history,
+ * and receipts a second time. `false` still allows the linked PR/PO reader
+ * path; omit it to keep the original access check.
+ */
 export async function listPurchaseChainRowsService(
   actor: AppUser,
   requisitionId: number,
+  requestVisible?: boolean,
 ): Promise<FormRow[]> {
-  const detail = await getRequisitionDetailService(actor, requisitionId);
   const visible =
-    detail !== null ||
+    requestVisible === true ||
+    (requestVisible !== false &&
+      (await getRequisitionDetailService(actor, requisitionId)) !== null) ||
     (await canReadRequisitionThroughPurchaseService(actor, requisitionId));
 
   if (!visible) {

@@ -91,7 +91,7 @@ export default async function RequisitionDetailPage({
   ]);
   const [requisitionChain, purchaseChain, deliveryChain] = await Promise.all([
     listRequisitionChainRowsService(user, requisitionId),
-    listPurchaseChainRowsService(user, requisitionId),
+    listPurchaseChainRowsService(user, requisitionId, detail !== null),
     listDeliveryChainRowsService(user, requisitionId),
   ]);
   const relatedRows = mergeFormRows(requisitionChain, purchaseChain, deliveryChain);
