@@ -41,6 +41,14 @@ export type {
 } from "./types/attachment.type";
 export type { AuditEntry } from "./types/audit.type";
 export { BlockedActionError, ForbiddenError, InvalidInputError } from "./types/error.type";
+export type {
+  ExceptionCategory,
+  ExceptionRow,
+  ExceptionSeverity,
+} from "./types/exception-row.type";
+export { exceptionCategories, exceptionSeverities } from "./types/exception-row.type";
+export type { FormModule, FormRow, FormStatusTone, FormType } from "./types/form-row.type";
+export { formModules, formTypes } from "./types/form-row.type";
 export type { NavigationGroup, NavigationItem } from "./types/navigation.type";
 export type { AppNotification } from "./types/notification.type";
 export type { AppRole, AppScreen } from "./types/role.type";
