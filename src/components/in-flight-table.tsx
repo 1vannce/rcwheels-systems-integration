@@ -31,12 +31,16 @@ const columns: readonly DataTableColumn<InFlightRow>[] = [
     cell: (row) => (
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
-          <Link
-            href={row.href}
-            className="font-medium text-primary underline-offset-4 hover:underline"
-          >
-            {row.rfNumber}
-          </Link>
+          {row.href ? (
+            <Link
+              href={row.href}
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
+              {row.rfNumber}
+            </Link>
+          ) : (
+            <span className="font-medium">{row.rfNumber}</span>
+          )}
           {row.isUrgent && <UrgentBadge />}
         </div>
         <span className="text-xs text-muted-foreground">{row.requesterName}</span>

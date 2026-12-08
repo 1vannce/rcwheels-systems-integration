@@ -199,4 +199,29 @@ describeWithDatabase("in-flight stage matrix", () => {
     const custodianRows = await listInFlightRowsService(people.inventory_custodian);
     expect(custodianRows).toHaveLength(2);
   });
+
+  it("opens linked requests at the print sheet, not the request page", async () => {
+    const request = await requestFor(people.requester, "INFLIGHT-LINK");
+    await addPurchaseRequest(request);
+
+    const purchasingRows = await listInFlightRowsService(people.purchasing_staff);
+    expect(
+      purchasingRows.find((row) => row.requisitionId === request.requisitionId)
+        ?.href,
+    ).toBe(`/requisitions/${request.requisitionId}/print`);
+
+    const accountingRows = await listInFlightRowsService(
+      people.accounting_associate,
+    );
+    expect(
+      accountingRows.find((row) => row.requisitionId === request.requisitionId)
+        ?.href,
+    ).toBe(`/requisitions/${request.requisitionId}/print`);
+
+    const requesterRows = await listInFlightRowsService(people.requester);
+    expect(
+      requesterRows.find((row) => row.requisitionId === request.requisitionId)
+        ?.href,
+    ).toBe(`/requisitions/${request.requisitionId}`);
+  });
 });
