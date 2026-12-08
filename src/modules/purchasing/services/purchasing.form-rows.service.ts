@@ -1,27 +1,34 @@
 import "server-only";
 
 import { db } from "@/db";
-import type { AppRole, AppUser, FormRow } from "@/modules/core";
 import {
-  canViewRequisitionsService,
+  roleCanAccessScreen,
+  type AppRole,
+  type AppUser,
+  type FormRow,
+} from "@/modules/core";
+import {
   getRequisitionDetailService,
+  listReadableRequisitionIdsService,
+  listRequisitionSourceLinksService,
+  type RequisitionSourceLink,
 } from "@/modules/requisition";
 
 import {
   findAllRequisitionIdsWithPurchaseLinks,
+  findPurchaseIdsForOrderStatuses,
   findPurchaseOrderForForm,
   findPurchaseOrderIdsForRequisition,
+  findPurchaseOrderIdsForRequisitions,
   findPurchaseOrderSourceRequisitionIds,
   findPurchaseOrdersForForms,
   findPurchaseRequisitionIdsForRequisition,
+  findPurchaseRequisitionIdsForRequisitions,
   findPurchaseRequisitionsForForms,
   findRequisitionIdsWithPurchaseLinks,
   findSourcePurchaseRequisitionIdsForOrder,
 } from "../repositories/purchasing.form-row.repository";
-import {
-  findPurchaseRequisitionById,
-  findPurchaseRequisitions,
-} from "../repositories/purchase-requisition.repository";
+import { findPurchaseRequisitionById } from "../repositories/purchase-requisition.repository";
 import type {
   PurchaseOrderPrintDto,
   PurchaseRequisitionPrintDto,
@@ -39,7 +46,8 @@ import { formatPrNumber } from "../utils/pr-number.util";
 
 // Read-only form rows for purchase requests and purchase orders. Purchasing
 // and Accounting see the procurement rows they work; every other role reads a
-// PR/PO only through a requisition it may already open (FORMS_ACCESS plan
+// PR/PO only through a requisition it may already open, and Delivery
+// Operations also through the POs it receives goods for (FORMS_ACCESS plan
 // section 4.2).
 
 const FORM_ROW_LIMIT = 100;
@@ -52,6 +60,16 @@ const PROCUREMENT_ROLES = new Set<AppRole>([
   "accounting_associate",
   "system_administrator",
 ]);
+
+/**
+ * POs already sent to the supplier. Delivery Operations receives goods against
+ * them, so it reads them and their source PRs ("V via PO" in section 4.2).
+ */
+const DELIVERY_READABLE_ORDER_STATUSES: readonly PurchaseOrderStatus[] = [
+  "placed",
+  "partially_received",
+  "closed",
+];
 
 const purchaseRequisitionStatusLabels: Record<PurchaseRequisitionStatus, string> = {
   open: "Open",
@@ -100,26 +118,33 @@ const purchaseOrderWaitingRoles: Record<PurchaseOrderStatus, readonly AppRole[]>
   cancelled: [],
 };
 
-function sourceRequisition(requisitionId: number | null): {
-  sourceReference: string | null;
-  sourceHref: string | null;
-} {
-  return requisitionId === null
-    ? { sourceReference: null, sourceHref: null }
-    : {
-        sourceReference: `RF #${requisitionId}`,
-        sourceHref: `/requisitions/${requisitionId}`,
-      };
-}
+/** A PO reference with the link this viewer may follow, if any. */
+export type PurchaseOrderSourceLink = { reference: string; href: string | null };
+
+/**
+ * The links one viewer may follow from a PR or PO row: the source RF (its
+ * page, its print sheet, or none) and whether the record's own page opens.
+ * Without the page, the row opens the read-only print sheet.
+ */
+export type PurchaseRowLinks = {
+  source: RequisitionSourceLink | null;
+  canOpenPage: boolean;
+};
 
 /** The first non-null requisition line anchor on a PR. */
 function requisitionAnchor(pr: PurchaseRequisitionDto): number | null {
   return pr.lines.find((line) => line.requisitionId !== null)?.requisitionId ?? null;
 }
 
-export function toPurchaseRequisitionFormRow(pr: PurchaseRequisitionDto): FormRow {
-  const anchorRequisitionId = requisitionAnchor(pr);
-  const options = sourceRequisition(anchorRequisitionId);
+function lineCount(count: number): string {
+  return `${count} line${count === 1 ? "" : "s"}`;
+}
+
+export function toPurchaseRequisitionFormRow(
+  pr: PurchaseRequisitionDto,
+  links: PurchaseRowLinks,
+): FormRow {
+  const printHref = `/purchasing/requisitions/${pr.purchaseRequisitionId}/print`;
 
   return {
     key: `purchase_requisition:${pr.purchaseRequisitionId}`,
@@ -127,40 +152,44 @@ export function toPurchaseRequisitionFormRow(pr: PurchaseRequisitionDto): FormRo
     reference: formatPrNumber(pr.purchaseRequisitionId),
     title: `${purchaseRequisitionReasonLabels[pr.requestReason]} purchase request`,
     module: "Purchasing",
-    sourceReference: options.sourceReference,
-    sourceHref: options.sourceHref,
+    sourceReference: links.source?.reference ?? null,
+    sourceHref: links.source?.href ?? null,
     ownerName: pr.requestedByName,
     participantUserIds: [pr.requestedBy],
     occurredAt: pr.requestedAt,
     statusLabel: purchaseRequisitionStatusLabels[pr.status],
     statusTone: purchaseRequisitionStatusTones[pr.status],
-    quantitySummary: `${pr.lines.length} line${pr.lines.length === 1 ? "" : "s"}`,
+    quantitySummary: lineCount(pr.lines.length),
     valueCents: null,
-    href: `/purchasing/requisitions/${pr.purchaseRequisitionId}`,
-    printHref: `/purchasing/requisitions/${pr.purchaseRequisitionId}/print`,
+    href: links.canOpenPage
+      ? `/purchasing/requisitions/${pr.purchaseRequisitionId}`
+      : printHref,
+    printHref,
     waitingForRoles: pr.status === "open" ? ["purchasing_staff"] : [],
-    anchorRequisitionId,
+    anchorRequisitionId: requisitionAnchor(pr),
     anchorPurchaseOrderId: null,
   };
 }
 
+/** One PO row. Its value matches the printed total, delivery fee included. */
 export function toPurchaseOrderFormRow(
   order: PurchaseOrderDto & { preparedAt: Date },
   anchorRequisitionId: number | null,
+  links: PurchaseRowLinks,
 ): FormRow {
-  const options = sourceRequisition(anchorRequisitionId);
-  const valueCents = sumCents(
-    order.lines.map((line) => lineTotalCents(line.orderedQty, line.unitPrice)),
-  );
+  const printHref = `/purchasing/orders/${order.purchaseOrderId}/print`;
+  const valueCents =
+    sumCents(order.lines.map((line) => lineTotalCents(line.orderedQty, line.unitPrice))) +
+    moneyToCents(order.deliveryFee);
 
   return {
     key: `purchase_order:${order.purchaseOrderId}`,
     formType: "purchase_order",
     reference: formatPoNumber(order.purchaseOrderId),
-    title: `${order.supplierName} · ${order.lines.length} line${order.lines.length === 1 ? "" : "s"}`,
+    title: `${order.supplierName} · ${lineCount(order.lines.length)}`,
     module: "Purchasing",
-    sourceReference: options.sourceReference,
-    sourceHref: options.sourceHref,
+    sourceReference: links.source?.reference ?? null,
+    sourceHref: links.source?.href ?? null,
     ownerName: order.preparedByName,
     participantUserIds: [
       ...new Set(
@@ -172,61 +201,47 @@ export function toPurchaseOrderFormRow(
     occurredAt: order.preparedAt,
     statusLabel: purchaseOrderStatusLabels[order.status],
     statusTone: purchaseOrderStatusTones[order.status],
-    quantitySummary: `${order.lines.length} line${order.lines.length === 1 ? "" : "s"}`,
+    quantitySummary: lineCount(order.lines.length),
     valueCents,
-    href: `/purchasing/orders/${order.purchaseOrderId}`,
-    printHref: `/purchasing/orders/${order.purchaseOrderId}/print`,
+    href: links.canOpenPage ? `/purchasing/orders/${order.purchaseOrderId}` : printHref,
+    printHref,
     waitingForRoles: purchaseOrderWaitingRoles[order.status],
     anchorRequisitionId,
     anchorPurchaseOrderId: order.purchaseOrderId,
   };
 }
 
-/** PR and PO rows the actor may read. */
-export async function listPurchasingFormRowsService(actor: AppUser): Promise<FormRow[]> {
-  const [requests, orders] = await Promise.all([
-    findPurchaseRequisitionsForForms(db, FORM_ROW_LIMIT),
-    findPurchaseOrdersForForms(db, FORM_ROW_LIMIT),
-  ]);
-
-  const orderLinks = await findPurchaseOrderSourceRequisitionIds(
-    db,
-    orders.map((order) => order.purchaseOrderId),
-  );
-  const sourceByOrder = new Map(
-    orderLinks.map((link) => [link.purchaseOrderId, link.requisitionId]),
-  );
-
-  const rows = [
-    ...requests.map(toPurchaseRequisitionFormRow),
-    ...orders.map((order) =>
-      toPurchaseOrderFormRow(order, sourceByOrder.get(order.purchaseOrderId) ?? null),
-    ),
-  ];
-
+/**
+ * The PR and PO ids a reader outside procurement may read, or null when the
+ * actor reads every one. Row lists, chains, print sheets, and batch checks all
+ * use it, so a row is shown exactly when its sheet opens.
+ */
+async function readablePurchaseIds(
+  actor: AppUser,
+): Promise<{ requests: Set<number>; orders: Set<number> } | null> {
   if (PROCUREMENT_ROLES.has(actor.role)) {
-    return rows;
+    return null;
   }
 
-  const anchors = [
-    ...new Set(
-      rows
-        .map((row) => row.anchorRequisitionId)
-        .filter((id): id is number => id !== null),
-    ),
-  ];
-  const visible = await canViewRequisitionsService(actor, anchors);
+  const readableRequisitions = await listReadableRequisitionIdsService(actor);
+  const requisitionIds = readableRequisitions === null ? null : [...readableRequisitions];
 
-  return rows.filter(
-    (row) => row.anchorRequisitionId !== null && visible.has(row.anchorRequisitionId),
-  );
+  const [requestIds, orderIds, received] = await Promise.all([
+    findPurchaseRequisitionIdsForRequisitions(db, requisitionIds),
+    findPurchaseOrderIdsForRequisitions(db, requisitionIds),
+    actor.role === "delivery_operations"
+      ? findPurchaseIdsForOrderStatuses(db, DELIVERY_READABLE_ORDER_STATUSES)
+      : { purchaseOrderIds: [], purchaseRequisitionIds: [] },
+  ]);
+
+  return {
+    requests: new Set([...requestIds, ...received.purchaseRequisitionIds]),
+    orders: new Set([...orderIds, ...received.purchaseOrderIds]),
+  };
 }
 
-/**
- * The first source requisition per PO, for rows that anchor on a purchase
- * order. Delivery uses it to show the RF behind a receipt or SDR.
- */
-export async function listPurchaseOrderRequisitionLinksService(
+/** The first source requisition per PO. */
+async function firstSourceRequisitions(
   purchaseOrderIds: readonly number[],
 ): Promise<Map<number, number>> {
   const links = await findPurchaseOrderSourceRequisitionIds(db, purchaseOrderIds);
@@ -241,9 +256,83 @@ export async function listPurchaseOrderRequisitionLinksService(
   return byOrder;
 }
 
+/** PR and PO rows with the links this viewer may follow. */
+async function toPurchaseRows(
+  actor: AppUser,
+  requests: readonly PurchaseRequisitionDto[],
+  orders: readonly (PurchaseOrderDto & { preparedAt: Date })[],
+  orderAnchors: ReadonlyMap<number, number>,
+): Promise<FormRow[]> {
+  const anchors = [
+    ...requests.map(requisitionAnchor),
+    ...orders.map((order) => orderAnchors.get(order.purchaseOrderId) ?? null),
+  ].filter((id): id is number => id !== null);
+  const sources = await listRequisitionSourcesService(actor, anchors);
+  const sourceFor = (anchor: number | null) =>
+    anchor === null ? null : (sources.get(anchor) ?? null);
+
+  const canOpenRequest = roleCanAccessScreen(actor.role, "purchasing-pr-detail");
+  const canOpenOrder = roleCanAccessScreen(actor.role, "purchasing-po-editor");
+
+  return [
+    ...requests.map((pr) =>
+      toPurchaseRequisitionFormRow(pr, {
+        source: sourceFor(requisitionAnchor(pr)),
+        canOpenPage: canOpenRequest,
+      }),
+    ),
+    ...orders.map((order) => {
+      const anchor = orderAnchors.get(order.purchaseOrderId) ?? null;
+
+      return toPurchaseOrderFormRow(order, anchor, {
+        source: sourceFor(anchor),
+        canOpenPage: canOpenOrder,
+      });
+    }),
+  ];
+}
+
+/** PR and PO rows the actor may read, newest first, scoped before the cap. */
+export async function listPurchasingFormRowsService(actor: AppUser): Promise<FormRow[]> {
+  const readable = await readablePurchaseIds(actor);
+  const [requests, orders] = await Promise.all([
+    findPurchaseRequisitionsForForms(db, {
+      purchaseRequisitionIds: readable ? [...readable.requests] : undefined,
+      limit: FORM_ROW_LIMIT,
+    }),
+    findPurchaseOrdersForForms(db, {
+      purchaseOrderIds: readable ? [...readable.orders] : undefined,
+      limit: FORM_ROW_LIMIT,
+    }),
+  ]);
+  const orderAnchors = await firstSourceRequisitions(
+    orders.map((order) => order.purchaseOrderId),
+  );
+
+  return toPurchaseRows(actor, requests, orders, orderAnchors);
+}
+
+/**
+ * The first source requisition per PO, for rows that anchor on a purchase
+ * order. Delivery uses it to show the RF behind a receipt or SDR.
+ */
+export async function listPurchaseOrderRequisitionLinksService(
+  purchaseOrderIds: readonly number[],
+): Promise<Map<number, number>> {
+  return firstSourceRequisitions(purchaseOrderIds);
+}
+
+/** PO ids answering any of these requests; null means any request. */
+export async function listPurchaseOrderIdsForRequisitionsService(
+  requisitionIds: readonly number[] | null,
+): Promise<number[]> {
+  return findPurchaseOrderIdsForRequisitions(db, requisitionIds);
+}
+
 /**
  * Batch PO record access. Procurement roles read their rows; every other role
- * reads a PO only while the source requisition is readable.
+ * reads a PO only while a source requisition is readable, and Delivery
+ * Operations also reads the POs it receives goods for.
  */
 export async function canViewPurchaseOrdersService(
   actor: AppUser,
@@ -255,21 +344,54 @@ export async function canViewPurchaseOrdersService(
     return new Set();
   }
 
-  if (PROCUREMENT_ROLES.has(actor.role)) {
-    return new Set(ids);
-  }
+  const readable = await readablePurchaseIds(actor);
 
-  const links = await findPurchaseOrderSourceRequisitionIds(db, ids);
-  const visible = await canViewRequisitionsService(
-    actor,
-    links.map((link) => link.requisitionId),
-  );
+  return readable === null
+    ? new Set(ids)
+    : new Set(ids.filter((id) => readable.orders.has(id)));
+}
 
-  return new Set(
-    links
-      .filter((link) => visible.has(link.requisitionId))
-      .map((link) => link.purchaseOrderId),
+/**
+ * The PO number and the link this viewer may follow for each PO: the editor
+ * for Purchasing, the print sheet for other readers, or none.
+ */
+export async function listPurchaseOrderSourcesService(
+  actor: AppUser,
+  purchaseOrderIds: readonly number[],
+): Promise<Map<number, PurchaseOrderSourceLink>> {
+  const ids = [...new Set(purchaseOrderIds)];
+  const canOpenEditor = roleCanAccessScreen(actor.role, "purchasing-po-editor");
+  const visible = canOpenEditor
+    ? new Set(ids)
+    : await canViewPurchaseOrdersService(actor, ids);
+
+  return new Map(
+    ids.map((id) => [
+      id,
+      {
+        reference: formatPoNumber(id),
+        href: canOpenEditor
+          ? `/purchasing/orders/${id}`
+          : visible.has(id)
+            ? `/purchasing/orders/${id}/print`
+            : null,
+      },
+    ]),
   );
+}
+
+/**
+ * The RF number and the link this viewer may follow for each request,
+ * counting the read-only print sheet Purchasing and Accounting reach through
+ * a linked PR/PO.
+ */
+export async function listRequisitionSourcesService(
+  actor: AppUser,
+  requisitionIds: readonly number[],
+): Promise<Map<number, RequisitionSourceLink>> {
+  const linked = await canReadRequisitionsThroughPurchaseService(actor, requisitionIds);
+
+  return listRequisitionSourceLinksService(actor, requisitionIds, linked);
 }
 
 /**
@@ -321,18 +443,19 @@ export async function listPurchaseChainRowsService(
   ]);
 
   const [requests, orders] = await Promise.all([
-    Promise.all(
-      requestIds.map((id) => findPurchaseRequisitions(db, { purchaseRequisitionId: id, limit: 1 })),
-    ),
-    Promise.all(orderIds.map((id) => findPurchaseOrderForForm(db, id))),
+    findPurchaseRequisitionsForForms(db, {
+      purchaseRequisitionIds: requestIds,
+      limit: FORM_ROW_LIMIT,
+    }),
+    findPurchaseOrdersForForms(db, { purchaseOrderIds: orderIds, limit: FORM_ROW_LIMIT }),
   ]);
 
-  return [
-    ...requests.flat().map(toPurchaseRequisitionFormRow),
-    ...orders
-      .filter((order): order is NonNullable<typeof order> => order !== null)
-      .map((order) => toPurchaseOrderFormRow(order, requisitionId)),
-  ];
+  return toPurchaseRows(
+    actor,
+    requests,
+    orders,
+    new Map(orders.map((order) => [order.purchaseOrderId, requisitionId])),
+  );
 }
 
 /** The source PR rows and the PO row for one purchase order's chain. */
@@ -346,25 +469,22 @@ export async function listPurchaseOrderChainRowsService(
     return [];
   }
 
-  const [order, requestIds, links] = await Promise.all([
-    findPurchaseOrderForForm(db, purchaseOrderId),
+  const [orders, requestIds, orderAnchors] = await Promise.all([
+    findPurchaseOrdersForForms(db, { purchaseOrderIds: [purchaseOrderId], limit: 1 }),
     findSourcePurchaseRequisitionIdsForOrder(db, purchaseOrderId),
-    findPurchaseOrderSourceRequisitionIds(db, [purchaseOrderId]),
+    firstSourceRequisitions([purchaseOrderId]),
   ]);
 
-  if (!order) {
+  if (orders.length === 0) {
     return [];
   }
 
-  const requests = await Promise.all(
-    requestIds.map((id) => findPurchaseRequisitions(db, { purchaseRequisitionId: id, limit: 1 })),
-  );
-  const sourceRequisitionId = links[0]?.requisitionId ?? null;
+  const requests = await findPurchaseRequisitionsForForms(db, {
+    purchaseRequisitionIds: requestIds,
+    limit: FORM_ROW_LIMIT,
+  });
 
-  return [
-    ...requests.flat().map(toPurchaseRequisitionFormRow),
-    toPurchaseOrderFormRow(order, sourceRequisitionId),
-  ];
+  return toPurchaseRows(actor, requests, orders, orderAnchors);
 }
 
 /** The printable Purchase Request, or null when the actor may not read it. */
@@ -378,15 +498,15 @@ export async function getPurchaseRequisitionPrintService(
     return null;
   }
 
-  const anchor = requisitionAnchor(request);
-  const visible =
-    PROCUREMENT_ROLES.has(actor.role) ||
-    (anchor !== null &&
-      (await canViewRequisitionsService(actor, [anchor])).has(anchor));
+  const readable = await readablePurchaseIds(actor);
 
-  if (!visible) {
+  if (readable !== null && !readable.requests.has(purchaseRequisitionId)) {
     return null;
   }
+
+  const anchor = requisitionAnchor(request);
+  const source =
+    anchor === null ? null : (await listRequisitionSourcesService(actor, [anchor])).get(anchor);
 
   return {
     purchaseRequisitionId: request.purchaseRequisitionId,
@@ -396,6 +516,7 @@ export async function getPurchaseRequisitionPrintService(
     requestReason: request.requestReason,
     status: request.status,
     sourceRequisitionId: anchor,
+    sourceRfNumber: source?.reference ?? null,
     lines: request.lines.map((line) => ({
       purchaseRequisitionLineId: line.purchaseRequisitionLineId,
       itemCode: line.itemCode,
@@ -425,7 +546,14 @@ export async function getPurchaseOrderPrintService(
     return null;
   }
 
-  const links = await findPurchaseOrderSourceRequisitionIds(db, [purchaseOrderId]);
+  const sourceRequisitionId =
+    (await firstSourceRequisitions([purchaseOrderId])).get(purchaseOrderId) ?? null;
+  const source =
+    sourceRequisitionId === null
+      ? undefined
+      : (await listRequisitionSourcesService(actor, [sourceRequisitionId])).get(
+          sourceRequisitionId,
+        );
   const linesTotalCents = sumCents(
     order.lines.map((line) => lineTotalCents(line.orderedQty, line.unitPrice)),
   );
@@ -442,7 +570,8 @@ export async function getPurchaseOrderPrintService(
     approvedAt: order.approvedAt,
     deliveryTerms: order.deliveryTerms,
     deliveryFee: order.deliveryFee,
-    sourceRequisitionId: links[0]?.requisitionId ?? null,
+    sourceRequisitionId,
+    sourceRfNumber: source?.reference ?? null,
     lines: order.lines.map((line) => ({
       purchaseOrderLineId: line.purchaseOrderLineId,
       itemCode: line.itemCode,

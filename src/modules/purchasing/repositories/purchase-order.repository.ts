@@ -516,6 +516,8 @@ export async function findPurchaseOrders(
   tx: Tx,
   options: {
     statuses?: readonly PurchaseOrderStatus[];
+    /** Only these POs; an empty list returns none. */
+    purchaseOrderIds?: readonly number[];
     limit: number;
   },
 ): Promise<PurchaseOrderDto[]> {
@@ -523,6 +525,16 @@ export async function findPurchaseOrders(
     options.statuses && options.statuses.length > 0
       ? [inArray(purchaseOrders.status, [...options.statuses])]
       : [];
+
+  if (options.purchaseOrderIds !== undefined) {
+    if (options.purchaseOrderIds.length === 0) {
+      return [];
+    }
+
+    conditions.push(
+      inArray(purchaseOrders.purchaseOrderId, [...new Set(options.purchaseOrderIds)]),
+    );
+  }
 
   const headers = await selectPurchaseOrderHeaders(tx)
     .where(conditions.length > 0 ? and(...conditions) : undefined)

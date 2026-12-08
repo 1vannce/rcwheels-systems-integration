@@ -1,6 +1,6 @@
 import "server-only";
 
-import { desc, eq, sql } from "drizzle-orm";
+import { desc, eq, inArray, sql } from "drizzle-orm";
 
 import type { Tx } from "@/db";
 import {
@@ -52,11 +52,18 @@ export type ReturnFormHeader = {
   pendingInspectionCount: number;
 };
 
-/** Supplier receipts across every status, newest first. */
+/**
+ * Supplier receipts across every status, newest first. PO ids narrow it before
+ * the cap; an empty list returns none.
+ */
 export async function findSupplierReceiptFormHeaders(
   tx: Tx,
-  limit: number,
+  options: { purchaseOrderIds?: readonly number[]; limit: number },
 ): Promise<SupplierReceiptFormHeader[]> {
+  if (options.purchaseOrderIds?.length === 0) {
+    return [];
+  }
+
   return tx
     .select({
       supplierReceiptId: supplierReceipts.supplierReceiptId,
@@ -77,19 +84,31 @@ export async function findSupplierReceiptFormHeaders(
     .innerJoin(purchaseOrders, eq(purchaseOrders.purchaseOrderId, supplierReceipts.purchaseOrderId))
     .innerJoin(suppliers, eq(suppliers.supplierId, purchaseOrders.supplierId))
     .innerJoin(users, eq(users.userId, supplierReceipts.receivedBy))
+    .where(
+      options.purchaseOrderIds === undefined
+        ? undefined
+        : inArray(supplierReceipts.purchaseOrderId, [...new Set(options.purchaseOrderIds)]),
+    )
     .orderBy(desc(supplierReceipts.receivedAt), desc(supplierReceipts.supplierReceiptId))
-    .limit(limit);
+    .limit(options.limit);
 }
 
-/** Returns across every inspection state, one row per return document. */
+/**
+ * Returns across every inspection state, one row per return document, newest
+ * first. Request ids narrow it before the cap; an empty list returns none.
+ */
 export async function findReturnFormHeaders(
   tx: Tx,
-  options: { requisitionId?: number; limit: number },
+  options: { requisitionIds?: readonly number[]; limit: number },
 ): Promise<ReturnFormHeader[]> {
+  if (options.requisitionIds?.length === 0) {
+    return [];
+  }
+
   const condition =
-    options.requisitionId === undefined
+    options.requisitionIds === undefined
       ? undefined
-      : eq(requisitions.requisitionId, options.requisitionId);
+      : inArray(requisitions.requisitionId, [...new Set(options.requisitionIds)]);
 
   return tx
     .select({

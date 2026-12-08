@@ -35,6 +35,7 @@ import type { InternalDiscrepancy } from "../types/delivery.type";
 import type { SupplierDiscrepancy } from "../types/supplier-discrepancy.type";
 import type { ReturnFormHeader } from "../repositories/delivery.form-row.repository";
 import {
+  getLinkedSupplierReceiptService,
   getRequesterDiscrepancyPrintService,
   getSupplierDiscrepancyPrintService,
   listDeliveryChainRowsForPurchaseOrderService,
@@ -43,7 +44,14 @@ import {
   toInternalDiscrepancyFormRow,
   toReturnFormRow,
   toSupplierDiscrepancyFormRow,
+  type DeliveryOrderLinks,
 } from "./delivery.form-rows.service";
+
+const orderLinks: DeliveryOrderLinks = {
+  anchorRequisitionId: 42,
+  order: { reference: "PO-0007", href: "/purchasing/orders/7/print" },
+  rfReference: "RF-2026-12-0042",
+};
 
 it("maps an SDR to a register row", () => {
   const sdr: SupplierDiscrepancy = {
@@ -66,9 +74,13 @@ it("maps an SDR to a register row", () => {
     commitment: null,
   };
 
-  const row = toSupplierDiscrepancyFormRow(sdr, 42);
+  const row = toSupplierDiscrepancyFormRow(sdr, orderLinks);
 
   expect(row.key).toBe("supplier_discrepancy:4");
+  // The row names its source RF, so searching by RF number finds it.
+  expect(row.title).toContain("RF-2026-12-0042");
+  expect(row.sourceHref).toBe("/purchasing/orders/7/print");
+  expect(row.href).toBe("/delivery/sdr/4/print");
   expect(row.reference).toBe("SDR-0004");
   expect(row.anchorRequisitionId).toBe(42);
   expect(row.anchorPurchaseOrderId).toBe(7);
@@ -96,9 +108,15 @@ it("maps an RDR to a register row", () => {
     reportedAt: new Date("2026-12-06T02:00:00Z"),
   };
 
-  const row = toInternalDiscrepancyFormRow(rdr);
+  const row = toInternalDiscrepancyFormRow(rdr, {
+    reference: "RF-202612-042",
+    href: "/requisitions/42/print",
+  });
 
   expect(row.reference).toBe("RDR-0006");
+  expect(row.href).toBe("/delivery/rdr/6/print");
+  expect(row.sourceHref).toBe("/requisitions/42/print");
+  expect(toInternalDiscrepancyFormRow(rdr, null).sourceHref).toBeNull();
   expect(row.module).toBe("Delivery");
   expect(row.waitingForRoles).toEqual(["requisition_approver"]);
   expect(row.anchorRequisitionId).toBe(42);
@@ -121,11 +139,15 @@ it("maps a return to a register row", () => {
     pendingInspectionCount: 1,
   };
 
-  const row = toReturnFormRow(header);
+  const row = toReturnFormRow(header, null, true);
 
   expect(row.reference).toBe("RT-0002");
   expect(row.statusLabel).toBe("Awaiting inspection");
   expect(row.waitingForRoles).toEqual(["inventory_custodian"]);
+  expect(row.href).toBe("/delivery/return-inspection");
+
+  // Returns have no sheet, so a reader without the inspection queue gets no link.
+  expect(toReturnFormRow(header, null, false).href).toBeNull();
 });
 
 describeWithDatabase("delivery form rows", () => {
@@ -252,6 +274,9 @@ describeWithDatabase("delivery form rows", () => {
     return {
       requisitionId: request.requisitionId,
       purchaseOrderId: order.purchaseOrderId,
+      supplierReceiptId: supplierReceipt.supplierReceiptId,
+      itemId,
+      supplierId: supplier.supplierId,
       acknowledgementReceiptId: receipt.acknowledgementReceiptId,
       supplierDiscrepancyId: sdr.supplierDiscrepancyId,
       internalDiscrepancyId: rdr.internalDiscrepancyId,
@@ -300,6 +325,134 @@ describeWithDatabase("delivery form rows", () => {
       "supplier_discrepancy",
       "supplier_receipt",
     ]);
+  });
+
+  it("caps delivery rows after the access filter", async () => {
+    const chain = await deliveryChain();
+    // 100 newer SDRs on a reorder PO the requester has no link to.
+    const [requestHeader] = await db
+      .insert(purchaseRequisitions)
+      .values({ requestedBy: people.inventory_custodian.userId, requestReason: "reorder" })
+      .returning();
+    const [requestLine] = await db
+      .insert(purchaseRequisitionLines)
+      .values({
+        purchaseRequisitionId: requestHeader.purchaseRequisitionId,
+        itemId: chain.itemId,
+        requestedQty: "5",
+      })
+      .returning();
+    const [order] = await db
+      .insert(purchaseOrders)
+      .values({ supplierId: chain.supplierId, preparedBy: people.purchasing_staff.userId })
+      .returning();
+    const [orderLine] = await db
+      .insert(purchaseOrderLines)
+      .values({
+        purchaseOrderId: order.purchaseOrderId,
+        purchaseRequisitionLineId: requestLine.purchaseRequisitionLineId,
+        orderedQty: "5",
+        unitPrice: "10.00",
+      })
+      .returning();
+    await db.insert(supplierDiscrepancies).values(
+      Array.from({ length: 100 }, () => ({
+        purchaseOrderLineId: orderLine.purchaseOrderLineId,
+        reportedBy: people.inventory_custodian.userId,
+        problem: "Damaged",
+        affectedQty: "1",
+      })),
+    );
+
+    const requesterRows = await listDeliveryFormRowsService(people.requester);
+    expect(requesterRows.map((row) => row.key)).toContain(
+      `supplier_discrepancy:${chain.supplierDiscrepancyId}`,
+    );
+
+    const requestChain = await listDeliveryChainRowsService(
+      people.inventory_custodian,
+      chain.requisitionId,
+    );
+    expect(requestChain.map((row) => row.key)).toContain(
+      `supplier_discrepancy:${chain.supplierDiscrepancyId}`,
+    );
+  });
+
+  it("builds row links for each viewer and opens linked receipts read-only", async () => {
+    const chain = await deliveryChain();
+    const other = await secondRequester();
+
+    const requesterRows = await listDeliveryFormRowsService(people.requester);
+    const receiptRow = requesterRows.find((row) => row.formType === "supplier_receipt");
+    expect(receiptRow?.sourceHref).toBe(`/purchasing/orders/${chain.purchaseOrderId}/print`);
+    expect(receiptRow?.href).toBe(`/delivery/receipts/${chain.supplierReceiptId}`);
+    expect(receiptRow?.title).toMatch(/RF-/);
+    expect(requesterRows.find((row) => row.formType === "return")?.href).toBeNull();
+    expect(
+      requesterRows.find((row) => row.formType === "internal_discrepancy")?.sourceHref,
+    ).toBe(`/requisitions/${chain.requisitionId}`);
+
+    const custodianRows = await listDeliveryFormRowsService(people.inventory_custodian);
+    expect(custodianRows.find((row) => row.formType === "return")?.href).toBe(
+      "/delivery/return-inspection",
+    );
+
+    const purchasingRows = await listDeliveryFormRowsService(people.purchasing_staff);
+    expect(
+      purchasingRows.find((row) => row.formType === "supplier_receipt")?.sourceHref,
+    ).toBe(`/purchasing/orders/${chain.purchaseOrderId}`);
+    expect(
+      purchasingRows.find((row) => row.formType === "internal_discrepancy")?.sourceHref,
+    ).toBe(`/requisitions/${chain.requisitionId}/print`);
+
+    expect(
+      await getLinkedSupplierReceiptService(people.requester, chain.supplierReceiptId),
+    ).not.toBeNull();
+    expect(
+      await getLinkedSupplierReceiptService(
+        people.inventory_manager,
+        chain.supplierReceiptId,
+      ),
+    ).not.toBeNull();
+    expect(await getLinkedSupplierReceiptService(other, chain.supplierReceiptId)).toBeNull();
+  });
+
+  it("keeps staff resolution notes off linked readers' sheets", async () => {
+    const chain = await deliveryChain();
+    await db
+      .update(supplierDiscrepancies)
+      .set({ resolutionAction: "Supplier credit note" })
+      .where(eq(supplierDiscrepancies.supplierDiscrepancyId, chain.supplierDiscrepancyId));
+    await db
+      .update(internalDiscrepancies)
+      .set({ resolutionAction: "Replace from stock" })
+      .where(eq(internalDiscrepancies.internalDiscrepancyId, chain.internalDiscrepancyId));
+
+    const requesterSdr = await getSupplierDiscrepancyPrintService(
+      people.requester,
+      chain.supplierDiscrepancyId,
+    );
+    expect(requesterSdr).not.toBeNull();
+    expect(requesterSdr?.resolutionAction).toBeNull();
+
+    const purchasingSdr = await getSupplierDiscrepancyPrintService(
+      people.purchasing_staff,
+      chain.supplierDiscrepancyId,
+    );
+    expect(purchasingSdr?.resolutionAction).toBe("Supplier credit note");
+
+    const requesterRdr = await getRequesterDiscrepancyPrintService(
+      people.requester,
+      chain.internalDiscrepancyId,
+    );
+    expect(requesterRdr?.resolutionAction).toBe("Replace from stock");
+
+    const linkedRdr = await getRequesterDiscrepancyPrintService(
+      people.purchasing_staff,
+      chain.internalDiscrepancyId,
+    );
+    expect(linkedRdr).not.toBeNull();
+    expect(linkedRdr?.resolutionAction).toBeNull();
   });
 
   it("serves SDR and RDR print data only to allowed readers", async () => {

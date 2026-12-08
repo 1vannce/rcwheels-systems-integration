@@ -29,7 +29,12 @@ export function PurchaseOrderSheet({ order }: { order: PurchaseOrderPrintDto }) 
       meta={`${order.poNumber} · version ${order.currentVersion}`}
       status={{
         label: statusLabels[order.status],
-        tone: order.status === "closed" ? "done" : "pending",
+        tone:
+          order.status === "closed"
+            ? "done"
+            : order.status === "cancelled"
+              ? "closed"
+              : "pending",
       }}
     >
       <section className="grid gap-6 border-b py-4 sm:grid-cols-2">
@@ -39,9 +44,9 @@ export function PurchaseOrderSheet({ order }: { order: PurchaseOrderPrintDto }) 
           </h2>
           <p className="mt-1 font-medium">{order.supplierName}</p>
           <p className="mt-2 text-sm text-muted-foreground">
-            {order.sourceRequisitionId === null
+            {order.sourceRfNumber === null
               ? "Reorder purchase, not tied to a requisition."
-              : `Source requisition RF #${order.sourceRequisitionId}.`}
+              : `Source requisition ${order.sourceRfNumber}.`}
           </p>
         </div>
 

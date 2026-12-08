@@ -1,6 +1,6 @@
 import "server-only";
 
-import { asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import type { Tx } from "@/db";
@@ -15,7 +15,7 @@ import {
   users,
 } from "@/db/schema";
 
-import type { RequisitionDto } from "../types/requisition.dto";
+import type { RequisitionDto, RequisitionStatus } from "../types/requisition.dto";
 
 // Read-only projections for the shared form register and related-forms tables.
 // They return every status, unlike the queue readers, and hold no business
@@ -64,24 +64,50 @@ export type AcknowledgementReceiptPrintHeader = {
   lines: AcknowledgementReceiptPrintLine[];
 };
 
-/** Headers for a known set of ids, so batch visibility is one query. */
-export async function findRequisitionFormHeadersByIds(
-  tx: Tx,
-  requisitionIds: readonly number[],
-): Promise<RequisitionFormHeader[]> {
-  const ids = [...new Set(requisitionIds)];
+/**
+ * The requests a viewer without oversight may reach, as query filters: their
+ * own, the ones their approver link covers, some statuses, and ids another
+ * module vouched for. The service builds it from the access rule; the query
+ * only applies it, so the row cap counts readable rows only.
+ */
+export type RequisitionFormScope = {
+  userId: number;
+  statuses: readonly RequisitionStatus[];
+  requisitionIds: readonly number[];
+};
 
-  if (ids.length === 0) {
-    return [];
+const submitter = alias(users, "form_submitter");
+
+function scopeCondition(scope: RequisitionFormScope | null): SQL | undefined {
+  if (scope === null) {
+    return undefined;
   }
 
+  const conditions: SQL[] = [
+    eq(requisitions.submittedBy, scope.userId),
+    eq(requisitions.requestedForUserId, scope.userId),
+    eq(submitter.approverId, scope.userId),
+  ];
+
+  if (scope.statuses.length > 0) {
+    conditions.push(inArray(requisitions.status, [...scope.statuses]));
+  }
+
+  if (scope.requisitionIds.length > 0) {
+    conditions.push(inArray(requisitions.requisitionId, [...new Set(scope.requisitionIds)]));
+  }
+
+  return or(...conditions);
+}
+
+function selectRequisitionFormHeaders(tx: Tx) {
   return tx
     .select({
       requisitionId: requisitions.requisitionId,
       submittedBy: requisitions.submittedBy,
       requestedForUserId: requisitions.requestedForUserId,
-      submittedByName: users.fullName,
-      approverId: users.approverId,
+      submittedByName: submitter.fullName,
+      approverId: submitter.approverId,
       requesterName: requisitions.requesterName,
       submittedAt: requisitions.submittedAt,
       isUrgent: requisitions.isUrgent,
@@ -96,22 +122,67 @@ export async function findRequisitionFormHeadersByIds(
       )`,
     })
     .from(requisitions)
-    .innerJoin(users, eq(users.userId, requisitions.submittedBy))
-    .where(inArray(requisitions.requisitionId, ids));
+    .innerJoin(submitter, eq(submitter.userId, requisitions.submittedBy));
+}
+
+/** Headers for a known set of ids, so batch visibility is one query. */
+export async function findRequisitionFormHeadersByIds(
+  tx: Tx,
+  requisitionIds: readonly number[],
+): Promise<RequisitionFormHeader[]> {
+  const ids = [...new Set(requisitionIds)];
+
+  if (ids.length === 0) {
+    return [];
+  }
+
+  return selectRequisitionFormHeaders(tx).where(inArray(requisitions.requisitionId, ids));
+}
+
+/** Requests within the scope (every request when null), newest first. */
+export async function findRequisitionFormHeaders(
+  tx: Tx,
+  options: { scope: RequisitionFormScope | null; limit: number },
+): Promise<RequisitionFormHeader[]> {
+  return selectRequisitionFormHeaders(tx)
+    .where(scopeCondition(options.scope))
+    .orderBy(desc(requisitions.submittedAt), desc(requisitions.requisitionId))
+    .limit(options.limit);
+}
+
+/** Every request id within the scope, uncapped, for other modules' filters. */
+export async function findRequisitionIdsInScope(
+  tx: Tx,
+  scope: RequisitionFormScope,
+): Promise<number[]> {
+  const rows = await tx
+    .select({ requisitionId: requisitions.requisitionId })
+    .from(requisitions)
+    .innerJoin(submitter, eq(submitter.userId, requisitions.submittedBy))
+    .where(scopeCondition(scope));
+
+  return rows.map((row) => row.requisitionId);
 }
 
 /**
- * Acknowledgement receipts across every status, newest first. Passing a
- * requisition id narrows it to that request's chain.
+ * Acknowledgement receipts across every status, newest first. A requisition id
+ * narrows it to that request's chain; a scope keeps only readable requests.
  */
 export async function findAcknowledgementReceiptFormHeaders(
   tx: Tx,
-  options: { requisitionId?: number; limit: number },
+  options: { requisitionId?: number; scope?: RequisitionFormScope | null; limit: number },
 ): Promise<AcknowledgementReceiptFormHeader[]> {
-  const condition =
-    options.requisitionId === undefined
-      ? undefined
-      : eq(dispatches.requisitionId, options.requisitionId);
+  const conditions: SQL[] = [];
+
+  if (options.requisitionId !== undefined) {
+    conditions.push(eq(dispatches.requisitionId, options.requisitionId));
+  }
+
+  const scoped = scopeCondition(options.scope ?? null);
+
+  if (scoped) {
+    conditions.push(scoped);
+  }
 
   return tx
     .select({
@@ -135,7 +206,8 @@ export async function findAcknowledgementReceiptFormHeaders(
     .innerJoin(dispatches, eq(dispatches.dispatchId, acknowledgementReceipts.dispatchId))
     .innerJoin(requisitions, eq(requisitions.requisitionId, dispatches.requisitionId))
     .innerJoin(users, eq(users.userId, acknowledgementReceipts.preparedBy))
-    .where(condition)
+    .innerJoin(submitter, eq(submitter.userId, requisitions.submittedBy))
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
     .orderBy(
       desc(acknowledgementReceipts.preparedAt),
       desc(acknowledgementReceipts.acknowledgementReceiptId),

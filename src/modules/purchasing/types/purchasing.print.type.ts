@@ -24,6 +24,8 @@ export type PurchaseRequisitionPrintDto = {
   requestReason: PurchaseRequisitionReason;
   status: PurchaseRequisitionStatus;
   sourceRequisitionId: number | null;
+  /** The source RF number, so the sheet names the request as the register does. */
+  sourceRfNumber: string | null;
   lines: PurchaseRequisitionPrintLine[];
 };
 
@@ -52,6 +54,8 @@ export type PurchaseOrderPrintDto = {
   deliveryTerms: string | null;
   deliveryFee: string;
   sourceRequisitionId: number | null;
+  /** The source RF number, so the sheet names the request as the register does. */
+  sourceRfNumber: string | null;
   lines: PurchaseOrderPrintLine[];
   totalCents: number;
 };

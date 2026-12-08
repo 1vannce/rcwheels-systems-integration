@@ -6,6 +6,7 @@ import type { Tx } from "@/db";
 import {
   purchaseOrderLines,
   purchaseOrderRevisions,
+  purchaseOrders,
   purchaseRequisitionLines,
   requisitionLines,
 } from "@/db/schema";
@@ -18,6 +19,7 @@ import { findPurchaseRequisitions } from "./purchase-requisition.repository";
 import type {
   PurchaseOrderDetailDto,
   PurchaseOrderDto,
+  PurchaseOrderStatus,
   PurchaseRequisitionDto,
 } from "../types/purchasing.dto";
 
@@ -25,20 +27,30 @@ import type {
 // They return every status and carry the source requisition ids the service
 // needs to apply the anchor rule (FORMS_ACCESS plan section 4).
 
-/** PRs across every status, newest first. */
+/** PRs across every status, newest first; ids narrow it before the cap. */
 export async function findPurchaseRequisitionsForForms(
   tx: Tx,
-  limit: number,
+  options: { purchaseRequisitionIds?: readonly number[]; limit: number },
 ): Promise<PurchaseRequisitionDto[]> {
-  return findPurchaseRequisitions(tx, { newestFirst: true, limit });
+  return findPurchaseRequisitions(tx, {
+    purchaseRequisitionIds: options.purchaseRequisitionIds,
+    newestFirst: true,
+    limit: options.limit,
+  });
 }
 
-/** POs across every status, newest first, with the earliest version time. */
+/**
+ * POs across every status, newest first, with the earliest version time. Ids
+ * narrow it before the cap.
+ */
 export async function findPurchaseOrdersForForms(
   tx: Tx,
-  limit: number,
+  options: { purchaseOrderIds?: readonly number[]; limit: number },
 ): Promise<(PurchaseOrderDto & { preparedAt: Date })[]> {
-  const orders = await findPurchaseOrders(tx, { limit });
+  const orders = await findPurchaseOrders(tx, {
+    purchaseOrderIds: options.purchaseOrderIds,
+    limit: options.limit,
+  });
 
   if (orders.length === 0) {
     return [];
@@ -235,4 +247,100 @@ export async function findAllRequisitionIdsWithPurchaseLinks(
     .orderBy(asc(requisitionLines.requisitionId));
 
   return rows.map((row) => row.requisitionId);
+}
+
+/**
+ * PR ids carrying a line from any of these requests. Null means any request,
+ * which leaves out reorder PRs that have no request line.
+ */
+export async function findPurchaseRequisitionIdsForRequisitions(
+  tx: Tx,
+  requisitionIds: readonly number[] | null,
+): Promise<number[]> {
+  if (requisitionIds !== null && requisitionIds.length === 0) {
+    return [];
+  }
+
+  const rows = await tx
+    .selectDistinct({ purchaseRequisitionId: purchaseRequisitionLines.purchaseRequisitionId })
+    .from(purchaseRequisitionLines)
+    .innerJoin(
+      requisitionLines,
+      eq(requisitionLines.requisitionLineId, purchaseRequisitionLines.requisitionLineId),
+    )
+    .where(
+      requisitionIds === null
+        ? undefined
+        : inArray(requisitionLines.requisitionId, [...new Set(requisitionIds)]),
+    );
+
+  return rows.map((row) => row.purchaseRequisitionId);
+}
+
+/** PO ids answering a line from any of these requests (null: any request). */
+export async function findPurchaseOrderIdsForRequisitions(
+  tx: Tx,
+  requisitionIds: readonly number[] | null,
+): Promise<number[]> {
+  if (requisitionIds !== null && requisitionIds.length === 0) {
+    return [];
+  }
+
+  const rows = await tx
+    .selectDistinct({ purchaseOrderId: purchaseOrderLines.purchaseOrderId })
+    .from(purchaseOrderLines)
+    .innerJoin(
+      purchaseRequisitionLines,
+      eq(
+        purchaseRequisitionLines.purchaseRequisitionLineId,
+        purchaseOrderLines.purchaseRequisitionLineId,
+      ),
+    )
+    .innerJoin(
+      requisitionLines,
+      eq(requisitionLines.requisitionLineId, purchaseRequisitionLines.requisitionLineId),
+    )
+    .where(
+      requisitionIds === null
+        ? undefined
+        : inArray(requisitionLines.requisitionId, [...new Set(requisitionIds)]),
+    );
+
+  return rows.map((row) => row.purchaseOrderId);
+}
+
+/** PO ids in these statuses, and the PR ids those POs were prepared from. */
+export async function findPurchaseIdsForOrderStatuses(
+  tx: Tx,
+  statuses: readonly PurchaseOrderStatus[],
+): Promise<{ purchaseOrderIds: number[]; purchaseRequisitionIds: number[] }> {
+  const rows = await tx
+    .selectDistinct({
+      purchaseOrderId: purchaseOrders.purchaseOrderId,
+      purchaseRequisitionId: purchaseRequisitionLines.purchaseRequisitionId,
+    })
+    .from(purchaseOrders)
+    .leftJoin(
+      purchaseOrderLines,
+      eq(purchaseOrderLines.purchaseOrderId, purchaseOrders.purchaseOrderId),
+    )
+    .leftJoin(
+      purchaseRequisitionLines,
+      eq(
+        purchaseRequisitionLines.purchaseRequisitionLineId,
+        purchaseOrderLines.purchaseRequisitionLineId,
+      ),
+    )
+    .where(inArray(purchaseOrders.status, [...statuses]));
+
+  return {
+    purchaseOrderIds: [...new Set(rows.map((row) => row.purchaseOrderId))],
+    purchaseRequisitionIds: [
+      ...new Set(
+        rows
+          .map((row) => row.purchaseRequisitionId)
+          .filter((id): id is number => id !== null),
+      ),
+    ],
+  };
 }

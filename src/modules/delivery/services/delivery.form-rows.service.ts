@@ -1,18 +1,31 @@
 import "server-only";
 
 import { db } from "@/db";
-import type { AppRole, AppUser, FormRow } from "@/modules/core";
+import {
+  roleCanAccessScreen,
+  type AppRole,
+  type AppUser,
+  type FormRow,
+} from "@/modules/core";
 import {
   canReadRequisitionsThroughPurchaseService,
   canViewPurchaseOrdersService,
   formatPoNumber,
+  lineTotalCents,
+  listLinkedRequisitionIdsService,
+  listPurchaseOrderIdsForRequisitionsService,
   listPurchaseOrderRequisitionLinksService,
+  listPurchaseOrderSourcesService,
+  listRequisitionSourcesService,
+  sumCents,
+  type PurchaseOrderSourceLink,
 } from "@/modules/purchasing";
 import {
   canViewRequisitionsService,
   formatRfNumber,
-  listAcknowledgementReceiptAnchorsService,
   listAcknowledgementReceiptFormRowsService,
+  listReadableRequisitionIdsService,
+  type RequisitionSourceLink,
 } from "@/modules/requisition";
 
 import {
@@ -23,7 +36,8 @@ import {
 } from "../repositories/delivery.form-row.repository";
 import { findDiscrepancies } from "../repositories/delivery.repository";
 import { findSupplierDiscrepancies } from "../repositories/supplier-discrepancy.repository";
-import type { InternalDiscrepancy } from "../types/delivery.type";
+import { findSupplierReceiptDetail } from "../repositories/supplier-receipt.repository";
+import type { InternalDiscrepancy, SupplierReceiptDetail } from "../types/delivery.type";
 import type {
   RequesterDiscrepancyPrintDto,
   SupplierDiscrepancyPrintDto,
@@ -63,6 +77,18 @@ const RETURN_AND_RDR_ROLES = new Set<AppRole>([
   "system_administrator",
 ]);
 
+/**
+ * Roles that read the full SDR: the SDR screen's viewers plus the
+ * administrator. Every other reader gets the summary without the staff notes
+ * (FORMS_ACCESS plan section 6.0).
+ */
+const SDR_FULL_REPORT_ROLES = new Set<AppRole>([
+  "inventory_custodian",
+  "purchasing_staff",
+  "accounting_associate",
+  "system_administrator",
+]);
+
 const supplierDiscrepancyStatusLabels: Record<SupplierDiscrepancyStatus, string> = {
   open: "Open",
   agreed: "Agreed",
@@ -93,18 +119,36 @@ const internalDiscrepancyStatusTones: Record<
   cancelled: "closed",
 };
 
+/**
+ * What a receipt or SDR row links to for one viewer: the PO (editor, print
+ * sheet, or none) and the source RF number, so searching by RF finds the row.
+ */
+export type DeliveryOrderLinks = {
+  anchorRequisitionId: number | null;
+  order: PurchaseOrderSourceLink;
+  rfReference: string | null;
+};
+
+function withRf(text: string, rfReference: string | null): string {
+  return rfReference === null ? text : `${text} · ${rfReference}`;
+}
+
+/**
+ * One supplier receipt row. The receipt page opens for its working roles and,
+ * read-only, for anyone who may read its PO, which is everyone who sees the row.
+ */
 export function toSupplierReceiptFormRow(
   receipt: SupplierReceiptFormHeader,
-  anchorRequisitionId: number | null,
+  links: DeliveryOrderLinks,
 ): FormRow {
   return {
     key: `supplier_receipt:${receipt.supplierReceiptId}`,
     formType: "supplier_receipt",
     reference: formatSupplierReceiptNumber(receipt.supplierReceiptId),
-    title: `${receipt.supplierName} receipt for ${formatPoNumber(receipt.purchaseOrderId)}`,
+    title: withRf(`${receipt.supplierName} receipt for ${links.order.reference}`, links.rfReference),
     module: "Delivery",
-    sourceReference: formatPoNumber(receipt.purchaseOrderId),
-    sourceHref: `/purchasing/orders/${receipt.purchaseOrderId}`,
+    sourceReference: links.order.reference,
+    sourceHref: links.order.href,
     ownerName: receipt.receivedByName,
     participantUserIds: [receipt.receivedBy],
     occurredAt: receipt.receivedAt,
@@ -115,23 +159,26 @@ export function toSupplierReceiptFormRow(
     href: `/delivery/receipts/${receipt.supplierReceiptId}`,
     printHref: `/delivery/receipts/${receipt.supplierReceiptId}`,
     waitingForRoles: receipt.signedAt === null ? ["inventory_custodian"] : [],
-    anchorRequisitionId,
+    anchorRequisitionId: links.anchorRequisitionId,
     anchorPurchaseOrderId: receipt.purchaseOrderId,
   };
 }
 
+/** One SDR row. It opens the read-only SDR sheet, which every row reader may open. */
 export function toSupplierDiscrepancyFormRow(
   sdr: SupplierDiscrepancy,
-  anchorRequisitionId: number | null,
+  links: DeliveryOrderLinks,
 ): FormRow {
+  const printHref = `/delivery/sdr/${sdr.supplierDiscrepancyId}/print`;
+
   return {
     key: `supplier_discrepancy:${sdr.supplierDiscrepancyId}`,
     formType: "supplier_discrepancy",
     reference: formatSdrNumber(sdr.supplierDiscrepancyId),
-    title: `${sdr.supplierName} · ${sdr.itemCode} ${sdr.itemName}`,
+    title: withRf(`${sdr.supplierName} · ${sdr.itemCode} ${sdr.itemName}`, links.rfReference),
     module: "Delivery",
-    sourceReference: formatPoNumber(sdr.purchaseOrderId),
-    sourceHref: `/purchasing/orders/${sdr.purchaseOrderId}`,
+    sourceReference: links.order.reference,
+    sourceHref: links.order.href,
     ownerName: sdr.reportedByName,
     participantUserIds: [sdr.reportedBy],
     occurredAt: sdr.reportedAt,
@@ -139,15 +186,21 @@ export function toSupplierDiscrepancyFormRow(
     statusTone: supplierDiscrepancyStatusTones[sdr.status],
     quantitySummary: `${formatQuantity(sdr.affectedQty)} ${sdr.unit}`,
     valueCents: null,
-    href: "/delivery/sdr",
-    printHref: `/delivery/sdr/${sdr.supplierDiscrepancyId}/print`,
+    href: printHref,
+    printHref,
     waitingForRoles: sdr.status === "open" ? ["inventory_custodian", "purchasing_staff"] : [],
-    anchorRequisitionId,
+    anchorRequisitionId: links.anchorRequisitionId,
     anchorPurchaseOrderId: sdr.purchaseOrderId,
   };
 }
 
-export function toInternalDiscrepancyFormRow(rdr: InternalDiscrepancy): FormRow {
+/** One RDR row. It opens the read-only RDR sheet; the RF link follows the viewer. */
+export function toInternalDiscrepancyFormRow(
+  rdr: InternalDiscrepancy,
+  source: RequisitionSourceLink | null,
+): FormRow {
+  const printHref = `/delivery/rdr/${rdr.internalDiscrepancyId}/print`;
+
   return {
     key: `internal_discrepancy:${rdr.internalDiscrepancyId}`,
     formType: "internal_discrepancy",
@@ -155,7 +208,7 @@ export function toInternalDiscrepancyFormRow(rdr: InternalDiscrepancy): FormRow 
     title: `${rdr.itemCode} ${rdr.itemName}`,
     module: "Delivery",
     sourceReference: rdr.rfNumber,
-    sourceHref: `/requisitions/${rdr.requisitionId}`,
+    sourceHref: source?.href ?? null,
     ownerName: rdr.reportedByName,
     participantUserIds: [rdr.reportedBy],
     occurredAt: rdr.reportedAt,
@@ -163,25 +216,34 @@ export function toInternalDiscrepancyFormRow(rdr: InternalDiscrepancy): FormRow 
     statusTone: internalDiscrepancyStatusTones[rdr.status],
     quantitySummary: `${formatQuantity(rdr.affectedQty)} ${rdr.unit}`,
     valueCents: null,
-    href: "/delivery/rdr",
-    printHref: `/delivery/rdr/${rdr.internalDiscrepancyId}/print`,
+    href: printHref,
+    printHref,
     waitingForRoles: rdr.status === "pending_resolution" ? ["requisition_approver"] : [],
     anchorRequisitionId: rdr.requisitionId,
     anchorPurchaseOrderId: null,
   };
 }
 
-export function toReturnFormRow(header: ReturnFormHeader): FormRow {
+/**
+ * One return row. Returns have no sheet, so only the inspection queue's roles
+ * get a link.
+ */
+export function toReturnFormRow(
+  header: ReturnFormHeader,
+  source: RequisitionSourceLink | null,
+  canOpenQueue: boolean,
+): FormRow {
   const awaitingInspection = header.pendingInspectionCount > 0;
+  const rfNumber = formatRfNumber(header.requisitionId, header.requisitionSubmittedAt);
 
   return {
     key: `return:${header.returnId}`,
     formType: "return",
     reference: formatReturnNumber(header.returnId),
-    title: `Return for ${formatRfNumber(header.requisitionId, header.requisitionSubmittedAt)} · ${header.itemCodes}`,
+    title: `Return for ${rfNumber} · ${header.itemCodes}`,
     module: "Delivery",
-    sourceReference: formatRfNumber(header.requisitionId, header.requisitionSubmittedAt),
-    sourceHref: `/requisitions/${header.requisitionId}`,
+    sourceReference: rfNumber,
+    sourceHref: source?.href ?? null,
     ownerName: header.receivedByName,
     participantUserIds: [header.receivedBy],
     occurredAt: header.returnedAt,
@@ -189,7 +251,7 @@ export function toReturnFormRow(header: ReturnFormHeader): FormRow {
     statusTone: awaitingInspection ? "waiting" : "done",
     quantitySummary: `${formatQuantity(header.returnedQty)} ${header.units}`,
     valueCents: null,
-    href: "/delivery/return-inspection",
+    href: canOpenQueue ? "/delivery/return-inspection" : null,
     printHref: null,
     waitingForRoles: awaitingInspection ? ["inventory_custodian"] : [],
     anchorRequisitionId: header.requisitionId,
@@ -198,103 +260,119 @@ export function toReturnFormRow(header: ReturnFormHeader): FormRow {
 }
 
 /**
- * RF ids the actor may read, including the server-computed linked-purchase set
- * for Purchasing and Accounting.
+ * Query filters for the delivery rows: PO ids for receipts and SDRs, request
+ * ids for RDRs and returns. Undefined reads every row of that kind; the cap
+ * then applies to readable rows only.
  */
-async function visibleRequisitionIds(
-  actor: AppUser,
-  requisitionIds: readonly number[],
-): Promise<Set<number>> {
-  const [anchored, linked] = await Promise.all([
-    canViewRequisitionsService(actor, requisitionIds),
-    canReadRequisitionsThroughPurchaseService(actor, requisitionIds),
-  ]);
+type DeliveryRowScope = {
+  purchaseOrderIds?: readonly number[];
+  requisitionIds?: readonly number[];
+};
 
-  for (const id of linked) {
-    anchored.add(id);
+async function deliveryRowScope(
+  actor: AppUser,
+  linkedRequisitionIds: ReadonlySet<number>,
+): Promise<DeliveryRowScope> {
+  const everyReceipt = RECEIPT_AND_SDR_ROLES.has(actor.role);
+  const everyReturn = RETURN_AND_RDR_ROLES.has(actor.role);
+
+  if (everyReceipt && everyReturn) {
+    return {};
   }
 
-  return anchored;
+  const own = await listReadableRequisitionIdsService(actor);
+  const requisitionIds = own === null ? null : [...new Set([...own, ...linkedRequisitionIds])];
+
+  return {
+    purchaseOrderIds: everyReceipt
+      ? undefined
+      : await listPurchaseOrderIdsForRequisitionsService(requisitionIds),
+    requisitionIds: everyReturn || requisitionIds === null ? undefined : requisitionIds,
+  };
+}
+
+/** Receipt, SDR, RDR, and return rows in the scope, with this viewer's links. */
+async function listScopedDeliveryRows(
+  actor: AppUser,
+  scope: DeliveryRowScope,
+): Promise<FormRow[]> {
+  const [receipts, discrepancies, discrepancyRows, returns] = await Promise.all([
+    findSupplierReceiptFormHeaders(db, {
+      purchaseOrderIds: scope.purchaseOrderIds,
+      limit: FORM_ROW_LIMIT,
+    }),
+    findSupplierDiscrepancies(db, { purchaseOrderIds: scope.purchaseOrderIds }, FORM_ROW_LIMIT),
+    findDiscrepancies(
+      db,
+      { requisitionIds: scope.requisitionIds, newestFirst: true },
+      FORM_ROW_LIMIT,
+    ),
+    findReturnFormHeaders(db, { requisitionIds: scope.requisitionIds, limit: FORM_ROW_LIMIT }),
+  ]);
+  const rdrs = await toDiscrepancies(discrepancyRows);
+
+  const orderIds = [
+    ...receipts.map((receipt) => receipt.purchaseOrderId),
+    ...discrepancies.map((sdr) => sdr.purchaseOrderId),
+  ];
+  const [anchors, orderSources] = await Promise.all([
+    listPurchaseOrderRequisitionLinksService(orderIds),
+    listPurchaseOrderSourcesService(actor, orderIds),
+  ]);
+  const requestSources = await listRequisitionSourcesService(actor, [
+    ...anchors.values(),
+    ...rdrs.map((rdr) => rdr.requisitionId),
+    ...returns.map((header) => header.requisitionId),
+  ]);
+
+  const orderLinks = (purchaseOrderId: number): DeliveryOrderLinks => {
+    const anchor = anchors.get(purchaseOrderId) ?? null;
+
+    return {
+      anchorRequisitionId: anchor,
+      order: orderSources.get(purchaseOrderId) ?? {
+        reference: formatPoNumber(purchaseOrderId),
+        href: null,
+      },
+      rfReference: anchor === null ? null : (requestSources.get(anchor)?.reference ?? null),
+    };
+  };
+  const canOpenReturnQueue = roleCanAccessScreen(actor.role, "delivery-return-inspection");
+
+  return [
+    ...receipts.map((receipt) =>
+      toSupplierReceiptFormRow(receipt, orderLinks(receipt.purchaseOrderId)),
+    ),
+    ...discrepancies.map((sdr) =>
+      toSupplierDiscrepancyFormRow(sdr, orderLinks(sdr.purchaseOrderId)),
+    ),
+    ...rdrs.map((rdr) =>
+      toInternalDiscrepancyFormRow(rdr, requestSources.get(rdr.requisitionId) ?? null),
+    ),
+    ...returns.map((header) =>
+      toReturnFormRow(
+        header,
+        requestSources.get(header.requisitionId) ?? null,
+        canOpenReturnQueue,
+      ),
+    ),
+  ];
 }
 
 /** Every delivery form row the actor may read. */
 export async function listDeliveryFormRowsService(actor: AppUser): Promise<FormRow[]> {
-  const [receipts, discrepancies, discrepancyRows, returns] = await Promise.all([
-    findSupplierReceiptFormHeaders(db, FORM_ROW_LIMIT),
-    findSupplierDiscrepancies(db, {}, FORM_ROW_LIMIT),
-    findDiscrepancies(db, {}, FORM_ROW_LIMIT),
-    findReturnFormHeaders(db, { limit: FORM_ROW_LIMIT }),
-  ]);
-  const rdrRows = await toDiscrepancies(discrepancyRows);
+  const linkedRequisitionIds = await listLinkedRequisitionIdsService(actor);
+  const scope = await deliveryRowScope(actor, linkedRequisitionIds);
 
-  const purchases = await listPurchaseOrderRequisitionLinksService([
-    ...receipts.map((receipt) => receipt.purchaseOrderId),
-    ...discrepancies.map((sdr) => sdr.purchaseOrderId),
+  const [rows, acknowledgementRows] = await Promise.all([
+    listScopedDeliveryRows(actor, scope),
+    listAcknowledgementReceiptFormRowsService(actor, linkedRequisitionIds),
   ]);
 
-  const receiptRows = receipts.map((receipt) =>
-    toSupplierReceiptFormRow(receipt, purchases.get(receipt.purchaseOrderId) ?? null),
-  );
-  const sdrRows = discrepancies.map((sdr) =>
-    toSupplierDiscrepancyFormRow(sdr, purchases.get(sdr.purchaseOrderId) ?? null),
-  );
-  const rdrFormRows = rdrRows.map(toInternalDiscrepancyFormRow);
-  const returnRows = returns.map(toReturnFormRow);
-
-  const anchors = [
-    ...new Set(
-      [...receiptRows, ...sdrRows, ...rdrFormRows, ...returnRows]
-        .map((row) => row.anchorRequisitionId)
-        .filter((id): id is number => id !== null),
-    ),
-  ];
-  const visible = await visibleRequisitionIds(actor, anchors);
-
-  const receiptAndSdrVisible = RECEIPT_AND_SDR_ROLES.has(actor.role);
-  const returnAndRdrVisible = RETURN_AND_RDR_ROLES.has(actor.role);
-
-  const visibleReceiptRows = receiptAndSdrVisible
-    ? receiptRows
-    : receiptRows.filter(
-        (row) => row.anchorRequisitionId !== null && visible.has(row.anchorRequisitionId),
-      );
-  const visibleSdrRows = receiptAndSdrVisible
-    ? sdrRows
-    : sdrRows.filter(
-        (row) => row.anchorRequisitionId !== null && visible.has(row.anchorRequisitionId),
-      );
-  const visibleRdrRows = returnAndRdrVisible
-    ? rdrFormRows
-    : rdrFormRows.filter(
-        (row) => row.anchorRequisitionId !== null && visible.has(row.anchorRequisitionId),
-      );
-  const visibleReturnRows = returnAndRdrVisible
-    ? returnRows
-    : returnRows.filter(
-        (row) => row.anchorRequisitionId !== null && visible.has(row.anchorRequisitionId),
-      );
-
-  const acknowledgementAnchors = await listAcknowledgementReceiptAnchorsService();
-  const linkedAcknowledgementRequisitions =
-    await canReadRequisitionsThroughPurchaseService(
-      actor,
-      acknowledgementAnchors.map((anchor) => anchor.requisitionId),
-    );
-  const acknowledgementRows = await listAcknowledgementReceiptFormRowsService(
-    actor,
-    linkedAcknowledgementRequisitions,
-  );
-
-  return [
-    ...visibleReceiptRows,
-    ...visibleSdrRows,
-    ...visibleRdrRows,
-    ...visibleReturnRows,
-    ...acknowledgementRows,
-  ];
+  return [...rows, ...acknowledgementRows];
 }
 
-/** Delivery rows for one request's related-forms table. */
+/** Receipt, SDR, AR, RDR, and return rows for one request's related-forms table. */
 export async function listDeliveryChainRowsService(
   actor: AppUser,
   requisitionId: number,
@@ -308,8 +386,14 @@ export async function listDeliveryChainRowsService(
     return [];
   }
 
-  const rows = await listDeliveryFormRowsService(actor);
-  return rows.filter((row) => row.anchorRequisitionId === requisitionId);
+  const [rows, acknowledgementRows] = await Promise.all([
+    listPurchaseOrderIdsForRequisitionsService([requisitionId]).then((purchaseOrderIds) =>
+      listScopedDeliveryRows(actor, { purchaseOrderIds, requisitionIds: [requisitionId] }),
+    ),
+    listAcknowledgementReceiptFormRowsService(actor, linked, requisitionId),
+  ]);
+
+  return [...rows, ...acknowledgementRows];
 }
 
 /** Supplier receipt and SDR rows for one purchase order's chain. */
@@ -323,13 +407,47 @@ export async function listDeliveryChainRowsForPurchaseOrderService(
     return [];
   }
 
-  const rows = await listDeliveryFormRowsService(actor);
-  return rows.filter((row) => row.anchorPurchaseOrderId === purchaseOrderId);
+  return listScopedDeliveryRows(actor, {
+    purchaseOrderIds: [purchaseOrderId],
+    requisitionIds: [],
+  });
+}
+
+/**
+ * A supplier receipt for a linked reader outside the receipt's working roles:
+ * anyone who may read its PO (FORMS_ACCESS plan section 4.2) opens it
+ * read-only. Null when the receipt is missing or its PO is not readable.
+ */
+export async function getLinkedSupplierReceiptService(
+  actor: AppUser,
+  supplierReceiptId: number,
+): Promise<SupplierReceiptDetail | null> {
+  const detail = await db.transaction((tx) =>
+    findSupplierReceiptDetail(tx, supplierReceiptId),
+  );
+
+  if (!detail) {
+    return null;
+  }
+
+  const visible = await canViewPurchaseOrdersService(actor, [detail.purchaseOrderId]);
+
+  if (!visible.has(detail.purchaseOrderId)) {
+    return null;
+  }
+
+  return {
+    ...detail,
+    acceptedTotalCents: sumCents(
+      detail.lines.map((line) => lineTotalCents(line.acceptedQty, line.unitPrice)),
+    ),
+  };
 }
 
 /**
  * The printable SDR, or null when the actor may not read it. The free-text
- * problem is deliberately absent from this sheet (FORMS_ACCESS plan 6.0).
+ * problem is deliberately absent from this sheet, and the resolution note is
+ * shown only to the full-report roles (FORMS_ACCESS plan 6.0).
  */
 export async function getSupplierDiscrepancyPrintService(
   actor: AppUser,
@@ -369,7 +487,7 @@ export async function getSupplierDiscrepancyPrintService(
     status: sdr.status,
     reportedByName: sdr.reportedByName,
     reportedAt: sdr.reportedAt,
-    resolutionAction: sdr.resolutionAction,
+    resolutionAction: SDR_FULL_REPORT_ROLES.has(actor.role) ? sdr.resolutionAction : null,
     commitment: sdr.commitment
       ? {
           agreedAction: sdr.commitment.agreedAction,
@@ -383,8 +501,8 @@ export async function getSupplierDiscrepancyPrintService(
 
 /**
  * The printable RDR, or null when the actor may not read it. The free-text
- * problem is included only for viewers who can already open the request; a
- * linked PR/PO reader sees the summary only.
+ * problem and resolution are included only for viewers who can already open
+ * the request; a linked PR/PO reader sees the summary only.
  */
 export async function getRequesterDiscrepancyPrintService(
   actor: AppUser,
@@ -411,6 +529,10 @@ export async function getRequesterDiscrepancyPrintService(
     return null;
   }
 
+  // Staff notes (the problem and the resolution) stay with readers who may
+  // open the request; a linked PR/PO reader sees the summary only.
+  const fullReport = RETURN_AND_RDR_ROLES.has(actor.role) || visible.has(rdr.requisitionId);
+
   return {
     internalDiscrepancyId: rdr.internalDiscrepancyId,
     rdrNumber: formatRdrNumber(rdr.internalDiscrepancyId),
@@ -425,10 +547,7 @@ export async function getRequesterDiscrepancyPrintService(
     status: rdr.status,
     reportedByName: rdr.reportedByName,
     reportedAt: rdr.reportedAt,
-    resolutionAction: rdr.resolutionAction,
-    problem:
-      RETURN_AND_RDR_ROLES.has(actor.role) || visible.has(rdr.requisitionId)
-        ? rdr.problem
-        : null,
+    resolutionAction: fullReport ? rdr.resolutionAction : null,
+    problem: fullReport ? rdr.problem : null,
   };
 }
