@@ -46,6 +46,19 @@ export type CreateShortagePurchaseRequisitionDto = z.infer<
   typeof CreateShortagePurchaseRequisitionDto
 >;
 
+/**
+ * Create DTO for a reorder purchase requisition: one item, no source request.
+ * The Custodian enters the quantity; the reorder point is never used as one.
+ */
+export const CreateReorderPurchaseRequisitionDto = z.object({
+  itemId: id,
+  requestedQty: quantity,
+});
+
+export type CreateReorderPurchaseRequisitionDto = z.infer<
+  typeof CreateReorderPurchaseRequisitionDto
+>;
+
 /** Purchasing Staff close an open PR whose demand no longer needs buying. */
 export const CancelPurchaseRequisitionDto = z.object({
   purchaseRequisitionId: id,

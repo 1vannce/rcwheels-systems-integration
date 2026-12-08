@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, inArray, max, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, max, sql } from "drizzle-orm";
 
 import type { Tx } from "@/db";
 import {
@@ -247,12 +247,15 @@ export async function insertPurchaseRequisition(
   return row.purchaseRequisitionId;
 }
 
-/** Inserts the lines of one purchase requisition. */
+/**
+ * Inserts the lines of one purchase requisition. A reorder PR line has no
+ * requisition line.
+ */
 export async function insertPurchaseRequisitionLines(
   tx: Tx,
   purchaseRequisitionId: number,
   lines: readonly {
-    requisitionLineId: number;
+    requisitionLineId: number | null;
     itemId: number;
     requestedQty: string;
   }[],
@@ -269,6 +272,66 @@ export async function insertPurchaseRequisitionLines(
       requestedQty: line.requestedQty,
     })),
   );
+}
+
+/**
+ * An open reorder PR for the item, if any. A second one would raise the same
+ * demand twice from the same review. Shortage PRs and POs are coverage, not
+ * duplicates, so they are not matched here.
+ */
+export async function findOpenReorderPurchaseRequisitionForItem(
+  tx: Tx,
+  itemId: number,
+): Promise<number | null> {
+  const [row] = await tx
+    .select({ purchaseRequisitionId: purchaseRequisitions.purchaseRequisitionId })
+    .from(purchaseRequisitionLines)
+    .innerJoin(
+      purchaseRequisitions,
+      eq(
+        purchaseRequisitions.purchaseRequisitionId,
+        purchaseRequisitionLines.purchaseRequisitionId,
+      ),
+    )
+    .where(
+      and(
+        eq(purchaseRequisitionLines.itemId, itemId),
+        isNull(purchaseRequisitionLines.requisitionLineId),
+        eq(purchaseRequisitions.requestReason, "reorder"),
+        eq(purchaseRequisitions.status, "open"),
+      ),
+    )
+    .orderBy(asc(purchaseRequisitions.purchaseRequisitionId))
+    .limit(1);
+
+  return row?.purchaseRequisitionId ?? null;
+}
+
+/** Every item with an open reorder PR, with that PR's ID. */
+export async function findOpenReorderPurchaseRequisitions(
+  tx: Tx,
+): Promise<{ itemId: number; purchaseRequisitionId: number }[]> {
+  return tx
+    .selectDistinct({
+      itemId: purchaseRequisitionLines.itemId,
+      purchaseRequisitionId: purchaseRequisitions.purchaseRequisitionId,
+    })
+    .from(purchaseRequisitionLines)
+    .innerJoin(
+      purchaseRequisitions,
+      eq(
+        purchaseRequisitions.purchaseRequisitionId,
+        purchaseRequisitionLines.purchaseRequisitionId,
+      ),
+    )
+    .where(
+      and(
+        isNull(purchaseRequisitionLines.requisitionLineId),
+        eq(purchaseRequisitions.requestReason, "reorder"),
+        eq(purchaseRequisitions.status, "open"),
+      ),
+    )
+    .orderBy(asc(purchaseRequisitions.purchaseRequisitionId));
 }
 
 /**

@@ -12,6 +12,8 @@ export {
   updateReorderPoint,
 } from "./services/item.service";
 export { listLowStockItems } from "./services/low-stock.service";
+// Purchasing calls this inside its own transaction when raising a reorder PR.
+export { lockReorderState } from "./services/reorder.service";
 export {
   addQuantities,
   compareQuantities,
@@ -43,6 +45,7 @@ export type {
   PurchaseOrderCoverage,
   PurchaseRequisitionCoverage,
   ReorderCoverage,
+  ReorderState,
 } from "./types/reorder.type";
 export type {
   AdjustmentStatus,

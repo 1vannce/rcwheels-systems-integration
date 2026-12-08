@@ -36,3 +36,13 @@ export type LowStockItem = {
   isIncomplete: boolean;
   coverage: ReorderCoverage;
 };
+
+/** An item's reorder figures, read while its items row is locked. */
+export type ReorderState = {
+  itemCode: string;
+  itemName: string;
+  unit: string;
+  reorderPoint: string;
+  available: string;
+  coverage: ReorderCoverage;
+};

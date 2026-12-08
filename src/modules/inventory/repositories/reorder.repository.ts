@@ -43,6 +43,29 @@ export async function findItemForReorder(
   return row ?? null;
 }
 
+/**
+ * Same as `findItemForReorder`, but holds a row lock on the item until the
+ * transaction ends. The items row always exists, unlike a balance row, so two
+ * reorder purchase requests for one item are serialised even with no stock.
+ */
+export async function lockItemForReorder(
+  tx: Tx,
+  itemId: number,
+): Promise<{ itemCode: string; itemName: string; unit: string; reorderPoint: string } | null> {
+  const [row] = await tx
+    .select({
+      itemCode: items.itemCode,
+      itemName: items.itemName,
+      unit: items.unit,
+      reorderPoint: items.reorderPoint,
+    })
+    .from(items)
+    .where(eq(items.itemId, itemId))
+    .for("update");
+
+  return row ?? null;
+}
+
 export const REORDER_ALERT_ACTION = "inventory.reorder-alert";
 
 /** True once any reorder alert has been recorded for the item. */

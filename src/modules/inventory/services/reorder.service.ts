@@ -9,10 +9,11 @@ import {
   findOpenPurchaseOrderCoverage,
   findOpenPurchaseRequisitionCoverage,
   hasReorderAlert,
+  lockItemForReorder,
   REORDER_ALERT_ACTION,
 } from "../repositories/reorder.repository";
 import { lockBalance } from "../repositories/stock.repository";
-import type { ReorderCheckResult, ReorderCoverage } from "../types/reorder.type";
+import type { ReorderCheckResult, ReorderCoverage, ReorderState } from "../types/reorder.type";
 import { addQuantities, compareQuantities, formatQuantity } from "./quantity.service";
 
 // Reorder alert (PLAN section 7 "Reorder check", BR-IN-43 and BR-IN-44).
@@ -160,4 +161,25 @@ export async function checkReorderAfterPointChange(
     availableAfter: available,
     previousReorderPoint: input.previousReorderPoint,
   });
+}
+
+/**
+ * Reads an item's reorder figures for a reorder purchase request, holding a row
+ * lock on the item until the transaction ends. Two Custodians raising a reorder
+ * PR for the same item wait for each other, so the second one sees the first
+ * one's PR. Locks the items row rather than the usable balance because the item
+ * always exists; a missing usable balance counts as zero available. Returns
+ * null when the item does not exist.
+ */
+export async function lockReorderState(tx: Tx, itemId: number): Promise<ReorderState | null> {
+  const item = await lockItemForReorder(tx, itemId);
+
+  if (!item) {
+    return null;
+  }
+
+  const available = await findAvailableQuantity(tx, itemId);
+  const coverage = await getReorderCoverage(tx, itemId);
+
+  return { ...item, available, coverage };
 }
