@@ -15,7 +15,6 @@ export const appScreens = [
   "login",
   "dashboard",
   "notifications",
-  "request-timeline",
   "shared-forms-register",
   "shared-exceptions",
   "shared-requisitions-in-flight",

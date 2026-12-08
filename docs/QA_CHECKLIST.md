@@ -137,7 +137,7 @@ item has 6 available, not 8.
 - [ ] **QA-SMOKE-06** — An unknown URL returns the Next.js not-found page, not a
       stack trace or a blank screen.
 - [ ] **QA-SMOKE-07** — A known but unbuilt menu route (for example
-      `/timeline` or `/inventory/low-stock`) shows "This screen isn't built yet"
+      `/forms` or `/exceptions`) shows "This screen isn't built yet"
       after the role check, not a 404.
 - [ ] **QA-SMOKE-08** — A signed-in Supabase account with no active app user is
       sent to `/no-access` and can sign out. (Optional: create a throwaway Auth
@@ -151,9 +151,7 @@ item has 6 available, not 8.
 
 ### 3.1 Expected menus
 
-Every role also sees the shared **Dashboard**, **Notifications**, and **Request
-timeline** entries. The Request timeline menu page is still a placeholder (each
-request shows its own timeline on its detail page). All other expected
+Every role also sees the shared **Dashboard** and **Notifications** entries. All other expected
 entries are listed below; entries marked "(placeholder)" are visible but open
 the later-phase screen.
 
@@ -779,10 +777,9 @@ to a receipt or report.
       survives a refresh.
 - [ ] **QA-SH-05** — A notification for a requisition opens the correct request
       detail. A notification for a Purchase Order opens the correct order.
-- [ ] **QA-SH-06** — A request's detail page shows its timeline, oldest first,
-      including the Manager's **Set For Delivery** step and every linked record.
-      A record number is a link only where the viewer can open its page. The
-      `/timeline` menu page is still a placeholder.
+- [ ] **QA-SH-06** — A request's detail page shows its status history, including
+      the Manager's **Set For Delivery** step. No Timeline section or **Request
+      timeline** menu entry appears.
 - [ ] **QA-SH-07** — Document attachment upload and download work on Purchase
       Orders (`/purchasing/orders/[id]` and `/purchasing/accounting-review/[id]`),
       Supplier Receipts (`/delivery/receiving/[id]`), Supplier Discrepancy
@@ -862,7 +859,7 @@ built, move its checks into the relevant section and update the baseline.
 | --- | --- |
 | Supplier return to the supplier (service only; no screen or action) | CONFLICTS C17; BR-SR-12 |
 | Low-stock review screen (reorder alerts are built) | PLAN phase 7; PHASE_CHECKLIST |
-| `/timeline` menu page and dashboard count cards | PLAN phase 7; NAVIGATION |
+| Dashboard count cards | PLAN phase 7; NAVIGATION |
 | System administrator account and role management screen | BUSINESS_RULES BR-AC-08 |
 | Running scenarios on the deployed site; Phase 5 migrations on hosted Supabase | PHASE_CHECKLIST 2026-11-24 note |
 

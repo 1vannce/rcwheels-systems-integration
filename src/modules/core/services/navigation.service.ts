@@ -54,11 +54,6 @@ const screenRoutes: Record<Exclude<AppScreen, "login">, ScreenRoute> = {
     href: "/notifications",
     group: "Shared",
   },
-  "request-timeline": {
-    label: "Request timeline",
-    href: "/timeline",
-    group: "Shared",
-  },
   "shared-forms-register": {
     label: "Forms",
     href: "/forms",

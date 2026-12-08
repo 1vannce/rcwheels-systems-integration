@@ -106,7 +106,7 @@ One `modules/` folder, one sub-folder per module, the same shape in every module
 src/
   app/                          routes only; pages import from modules
   modules/
-    core/                       users, roles, audit log, notifications, attachments, dashboard, timeline
+    core/                       users, roles, audit log, notifications, attachments, dashboard
     inventory/                  items, stock events, adjustments, sales deductions, reorder alerts
     requisition/                RFs, approval, reservations, AR preparation, dispatch (the "issue" step)
     purchasing/                 suppliers, PRs, POs, Accounting review, revisions
@@ -289,14 +289,14 @@ The order delivers the in-stock path first, then the shortage path. Inventory co
 | **4. Internal delivery** | Connector C, inspection, signed AR, partial acceptance, RDR, returns, inspection results, replacement or cancellation, connector F, Fulfilled | Scenarios 1 to 3 in section 9 pass | M |
 | **5. Purchasing** | Connector B, shortfall calculation, suppliers, supplier quotes and comparison, delivery fee, PO creation from a selected quote, Accounting review with quote context, revision loop, placing orders, connector E | A shortage produces one approved PO from a selected quote and no duplicate demand | L |
 | **6. Supplier receiving** | Inspection against PO balances, partial acceptance, single posting, connector D, SDR, follow-up deliveries, cancellation, connector G | Scenarios 4 to 7 pass | L |
-| **7. Visibility** | Reorder alerts, dashboard, and a timeline showing every linked record for one requisition | Scenario 9 passes, and one request can be traced end to end | M |
+| **7. Visibility** | Reorder alerts, and dashboard | Scenario 9 passes, and one request can be followed from its RF page | M |
 | **8. Finish** | Full scenario run, opening balance setup, bug fixes, demo script, user guide | All section 9 scenarios pass on the deployed site | M |
 
 **Main screens**
 
 | Module | Screens |
 | --- | --- |
-| Shared | Login, role-based dashboard, notifications, request timeline |
+| Shared | Login, role-based dashboard, notifications |
 | Requisition | New RF, my requests, approval queue |
 | Inventory | Item list, stock detail and movements, issue queue, AR preparation, dispatch, adjustments, sales deductions, low-stock review |
 | Purchasing | Supplier list, PR queue, PR quote workspace, PO editor, Accounting review, open PO follow-up |
@@ -333,7 +333,7 @@ Before the project is called done, each scenario must pass on the deployed versi
 | Requests lost or forgotten | Digital RFs, role queues, status history, notifications |
 | Wrong items or quantities ordered | Linked PR to PO, shortfall calculation, Accounting review |
 | Stock records do not match actual stock | Movement history, physical verification, sales deductions, approved adjustments |
-| Poor communication between departments | Connector handoffs, in-system notifications, shared request timeline |
+| Poor communication between departments | Connector handoffs, in-system notifications, request status history |
 | Lost documents | Document attachments linked to their source records |
 
 The proposal claims no measured time savings. The prototype can show these controls working, but not a measured business improvement.
