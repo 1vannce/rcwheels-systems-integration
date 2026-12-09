@@ -225,7 +225,19 @@ function DeactivateForm({
   const isCurrentUser = user.userId === currentUserId;
 
   return (
-    <form action={formAction} className="flex flex-col items-start gap-2">
+    <form
+      action={formAction}
+      className="flex flex-col items-start gap-2"
+      onSubmit={(event) => {
+        const confirmed = window.confirm(
+          `Deactivate the account for ${user.fullName}? They will not be able to sign in.`,
+        );
+
+        if (!confirmed) {
+          event.preventDefault();
+        }
+      }}
+    >
       <input type="hidden" name="userId" value={user.userId} />
       <SubmitButton disabled={isCurrentUser} size="sm" variant="destructive">
         Deactivate account

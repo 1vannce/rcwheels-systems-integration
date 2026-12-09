@@ -113,7 +113,7 @@ describe("user management actions", () => {
 
     expect(requireRole).toHaveBeenCalledWith(
       ["system_administrator"],
-      "users.approver.update",
+      "users.approver.clear",
     );
     expect(setUserApproverService).toHaveBeenCalledWith(administrator, 12, null);
     expect(result).toEqual({
@@ -129,7 +129,11 @@ describe("user management actions", () => {
       form({ userId: "0", approverId: "2" }),
     );
 
-    expect(result.ok).toBe(false);
+    expect(requireRole).toHaveBeenCalledWith(
+      ["system_administrator"],
+      "users.approver.set",
+    );
+    expect(result).toEqual({ ok: false, error: "Choose a user." });
     expect(setUserApproverService).not.toHaveBeenCalled();
     expect(revalidatePath).not.toHaveBeenCalled();
   });

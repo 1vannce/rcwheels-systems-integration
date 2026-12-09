@@ -55,7 +55,10 @@ export async function setUserApproverAction(
   _previous: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
-  const actor = await requireRole(adminRoles, "users.approver.update");
+  const actor = await requireRole(
+    adminRoles,
+    formData.get("approverId") ? "users.approver.set" : "users.approver.clear",
+  );
   const parsed = setUserApproverSchema.safeParse({
     userId: formData.get("userId"),
     approverId: formData.get("approverId"),

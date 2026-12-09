@@ -3,21 +3,27 @@ import { z } from "zod";
 import { appRoles } from "../types/role.type";
 import { temporaryPasswordSchema } from "./auth.schema";
 
-const userId = z.coerce.number().int().positive();
+function positiveId(message: string) {
+  return z.coerce.number({ message }).int({ message }).positive({ message });
+}
+
+const userId = positiveId("Choose a user.");
+const role = z.enum(appRoles, { message: "Choose a valid role." });
+const approverId = z.union([
+  z.literal("").transform(() => null),
+  positiveId("Choose a valid Requisition Approver."),
+]);
 
 export const setUserApproverSchema = z.object({
   userId,
-  approverId: z.union([
-    z.literal("").transform(() => null),
-    z.coerce.number().int().positive(),
-  ]),
+  approverId,
 });
 
 export const userManagementSchema = z.object({ userId });
 
 export const changeUserRoleSchema = z.object({
   userId,
-  role: z.enum(appRoles),
+  role,
 });
 
 export const resetUserPasswordSchema = z.object({
@@ -32,18 +38,12 @@ export const createUserSchema = z.object({
     .trim()
     .toLowerCase()
     .pipe(z.email("Enter a valid email address.")),
-  role: z.enum(appRoles),
+  role,
   temporaryPassword: temporaryPasswordSchema,
   isMechanic: z
     .union([z.literal("on"), z.null()])
     .transform((value) => value === "on"),
-  approverId: z
-    .union([
-      z.literal("").transform(() => null),
-      z.coerce.number().int().positive(),
-    ])
-    .optional()
-    .transform((value) => value ?? null),
+  approverId: approverId.optional().transform((value) => value ?? null),
 });
 
 export type CreateUserInput = z.infer<typeof createUserSchema>;
