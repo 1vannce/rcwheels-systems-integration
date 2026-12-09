@@ -59,6 +59,10 @@ import { checkReorder } from "./reorder.service";
 const ZERO = "0.000";
 const ALREADY_POSTED = "This stock event has already been posted.";
 
+type DispatchStockInput =
+  | { dispatchLineId: number; reservationId: number }
+  | { dispatchLineId: number; reservationIds: number[] };
+
 function blocked(
   message: string,
   action: string,
@@ -306,14 +310,14 @@ export async function releaseReservation(
 
 /**
  * Dispatch: usable -q, reserved -q, in transit +q. The quantity is the sent
- * quantity on the dispatch line, taken from that line's own reservation, so
- * stock reserved for one request cannot go to another (rule 8). A reservation
- * larger than the sent quantity keeps the rest reserved. Posts once per
- * dispatch line. Stock is deducted here and nowhere else (rule 3).
+ * quantity on the dispatch line, taken from that line's active reservations,
+ * so stock reserved for one request cannot go to another (rule 8). Partial
+ * reservations keep their remainder active. Posts once per dispatch line. Stock
+ * is deducted here and nowhere else (rule 3).
  */
 export async function dispatchStock(
   tx: Tx,
-  input: { dispatchLineId: number; reservationId: number },
+  input: DispatchStockInput,
 ): Promise<{ movementId: number }> {
   const action = "dispatch";
   const line = await findDispatchLine(tx, input.dispatchLineId);
@@ -325,15 +329,30 @@ export async function dispatchStock(
   assertPositiveQuantity(line.sentQty, action);
 
   const usable = await lockItemBalance(tx, line.itemId, "usable", action);
-  const reservation = await findReservation(tx, input.reservationId);
+  const reservationIds = [
+    ...new Set("reservationIds" in input ? input.reservationIds : [input.reservationId]),
+  ].sort((a, b) => a - b);
+  // One at a time: pipelined queries on a transaction can stall the pooler.
+  const foundReservations: Awaited<ReturnType<typeof findReservation>>[] = [];
+  for (const reservationId of reservationIds) {
+    foundReservations.push(await findReservation(tx, reservationId));
+  }
 
   await assertNotPosted(tx, action, `dispatch:${line.dispatchLineId}`);
 
+  const reservations = foundReservations.filter(
+    (reservation): reservation is NonNullable<typeof reservation> => reservation !== null,
+  );
+
   if (
-    !reservation ||
-    reservation.status !== "active" ||
-    reservation.requisitionLineId !== line.requisitionLineId ||
-    reservation.stockBalanceId !== usable.stockBalanceId
+    reservations.length === 0 ||
+    reservations.length !== foundReservations.length ||
+    reservations.some(
+      (reservation) =>
+        reservation.status !== "active" ||
+        reservation.requisitionLineId !== line.requisitionLineId ||
+        reservation.stockBalanceId !== usable.stockBalanceId,
+    )
   ) {
     throw blocked(
       "Dispatch needs an active reservation for the same requisition line.",
@@ -342,11 +361,16 @@ export async function dispatchStock(
     );
   }
 
-  if (compareQuantities(line.sentQty, reservation.reservedQty) > 0) {
+  const reservedQty = reservations.reduce(
+    (total, reservation) => addQuantities(total, reservation.reservedQty),
+    ZERO,
+  );
+
+  if (compareQuantities(line.sentQty, reservedQty) > 0) {
     throw blocked(
-      `Only ${formatQuantity(reservation.reservedQty)} is reserved for this line.`,
+      `Only ${formatQuantity(reservedQty)} is reserved for this line.`,
       action,
-      { ...input, sentQty: line.sentQty, reservedQty: reservation.reservedQty },
+      { ...input, sentQty: line.sentQty, reservedQty },
     );
   }
 
@@ -368,19 +392,34 @@ export async function dispatchStock(
   });
 
   await addToBalance(tx, usable.stockBalanceId, negateQuantity(line.sentQty));
-  await updateReservation(tx, reservation.reservationId, {
-    status: "consumed",
-    reservedQty: line.sentQty,
-  });
 
-  const stillReserved = subtractQuantities(reservation.reservedQty, line.sentQty);
+  let remainingQty = line.sentQty;
 
-  if (compareQuantities(stillReserved, ZERO) > 0) {
-    await insertReservation(tx, {
-      requisitionLineId: reservation.requisitionLineId,
-      stockBalanceId: reservation.stockBalanceId,
-      reservedQty: stillReserved,
+  for (const reservation of reservations) {
+    if (compareQuantities(remainingQty, ZERO) <= 0) {
+      break;
+    }
+
+    const consumedQty =
+      compareQuantities(reservation.reservedQty, remainingQty) > 0
+        ? remainingQty
+        : reservation.reservedQty;
+    const stillReserved = subtractQuantities(reservation.reservedQty, consumedQty);
+
+    await updateReservation(tx, reservation.reservationId, {
+      status: "consumed",
+      reservedQty: consumedQty,
     });
+
+    if (compareQuantities(stillReserved, ZERO) > 0) {
+      await insertReservation(tx, {
+        requisitionLineId: reservation.requisitionLineId,
+        stockBalanceId: reservation.stockBalanceId,
+        reservedQty: stillReserved,
+      });
+    }
+
+    remainingQty = subtractQuantities(remainingQty, consumedQty);
   }
 
   return { movementId };
@@ -389,7 +428,7 @@ export async function dispatchStock(
 /** Dispatches several lines in one event, locking balances in item ID order. */
 export async function dispatchStockLines(
   tx: Tx,
-  lines: { dispatchLineId: number; reservationId: number }[],
+  lines: DispatchStockInput[],
 ): Promise<{ movementId: number }[]> {
   const action = "dispatch";
   const itemIds: number[] = [];

@@ -10,6 +10,13 @@ describe("role access service", () => {
     }
   });
 
+  it("lets every role open the dashboard and notifications", () => {
+    for (const role of appRoles) {
+      expect(roleCanAccessScreen(role, "dashboard")).toBe(true);
+      expect(roleCanAccessScreen(role, "notifications")).toBe(true);
+    }
+  });
+
   it("restricts requesters from inventory screens", () => {
     expect(roleCanAccessScreen("requester", "inventory-item-list")).toBe(false);
     expect(roleCanAccessScreen("requester", "requisition-new-rf")).toBe(true);

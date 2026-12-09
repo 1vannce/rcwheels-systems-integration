@@ -278,6 +278,23 @@ describe("PrepareAcknowledgementReceiptDto", () => {
   });
 });
 
+describe("PrepareAcknowledgementReceiptDto duplicate lines", () => {
+  it("refuses the same requisition line twice", () => {
+    const result = PrepareAcknowledgementReceiptDto.safeParse({
+      requisitionId: 4,
+      deliveryPersonnel: "Driver",
+      lines: [
+        { requisitionLineId: 2, sentQty: "1" },
+        { requisitionLineId: 2, sentQty: "1" },
+      ],
+    });
+
+    expect(result.success ? null : result.error.issues[0].message).toBe(
+      "Each line may appear only once on a receipt.",
+    );
+  });
+});
+
 describe("SetForDeliveryDto", () => {
   it("coerces positive requisitionId strings and rejects zero or non-numeric values", () => {
     expect(SetForDeliveryDto.parse({ requisitionId: "12" })).toEqual({ requisitionId: 12 });

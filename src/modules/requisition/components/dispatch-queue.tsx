@@ -187,9 +187,9 @@ export function DispatchQueue({
                       ) : (
                         <div className="flex flex-wrap items-center gap-1.5">
                           {lines.map((l) => {
-                            const qty = formatQuantity(l.reservedQty);
+                            const qty = formatQuantity(l.preparedQty);
                             const reqQty = formatQuantity(l.requestedQty);
-                            const hasQty = compareQuantities(l.reservedQty, "0") > 0;
+                            const hasQty = compareQuantities(l.preparedQty, "0") > 0;
 
                             return (
                               <span

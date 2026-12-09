@@ -10,11 +10,11 @@ import {
     updateDispatchStatus, 
     updateRequisitionStatus, 
     insertRequisitionStatusHistory, 
-    findActiveReservationForLine, 
+    findActiveReservationsForLine,
     findRequisitions 
 } from "../repositories/requisition.repository";
 import { dispatchStockLines } from "@/modules/inventory";
-import { compareQuantities, formatQuantity } from "@/modules/inventory";
+import { addQuantities, compareQuantities, formatQuantity } from "@/modules/inventory";
 import { notifyUsers } from "@/modules/core";
 import { actionBlockedUtil as blocked } from "./utils/requisition.action-blocker.util";
 import { db } from "@/db";
@@ -65,18 +65,23 @@ export async function dispatchRequisitionService(
       throw blocked("The dispatch has no lines.", "requisition.dispatch", dto);
     }
 
-    const inputs: { dispatchLineId: number; reservationId: number }[] = [];
+    const inputs: { dispatchLineId: number; reservationIds: number[] }[] = [];
 
     for (const line of lines) {
-      const reservation = await findActiveReservationForLine(tx, line.requisitionLineId);
+      const reservations = await findActiveReservationsForLine(tx, line.requisitionLineId);
 
-      if (!reservation) {
+      if (reservations.length === 0) {
         throw blocked("A dispatch line has no active reservation.", "requisition.dispatch", dto);
       }
 
-      if (compareQuantities(line.sentQty, reservation.reservedQty) > 0) {
+      const reservedQty = reservations.reduce(
+        (total, reservation) => addQuantities(total, reservation.reservedQty),
+        "0.000",
+      );
+
+      if (compareQuantities(line.sentQty, reservedQty) > 0) {
         throw blocked(
-          `Only ${formatQuantity(reservation.reservedQty)} is reserved for dispatch on this line.`,
+          `Only ${formatQuantity(reservedQty)} is reserved for dispatch on this line.`,
           "requisition.dispatch",
           dto,
         );
@@ -84,7 +89,7 @@ export async function dispatchRequisitionService(
 
       inputs.push({
         dispatchLineId: line.dispatchLineId,
-        reservationId: reservation.reservationId,
+        reservationIds: reservations.map((reservation) => reservation.reservationId),
       });
     }
 

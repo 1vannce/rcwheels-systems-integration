@@ -99,6 +99,15 @@ const dispatchedQty = sql<string>`coalesce((
     and ${dispatches.status} = 'dispatched'
 ), 0)::numeric(14, 3)`;
 
+/** Quantity on this line's prepared dispatches that have not been released yet. */
+const preparedQty = sql<string>`coalesce((
+  select sum(${dispatchLines.sentQty})
+  from ${dispatchLines}
+  inner join ${dispatches} on ${dispatches.dispatchId} = ${dispatchLines.dispatchId}
+  where ${dispatchLines.requisitionLineId} = ${requisitionLines.requisitionLineId}
+    and ${dispatches.status} in ('prepared', 'for_delivery')
+), 0)::numeric(14, 3)`;
+
 /** Quantity the requester has accepted from this line's dispatches. */
 const acceptedQty = sql<string>`coalesce((
   select sum(${dispatchLines.acceptedQty})
@@ -181,6 +190,7 @@ const lineColumns = {
   cancelledQty: requisitionLines.cancelledQty,
   reservedQty,
   dispatchedQty,
+  preparedQty,
   acceptedQty,
   returnedQty,
   outstandingQty,
@@ -616,34 +626,7 @@ export async function findDispatchLines(
     .orderBy(asc(dispatchLines.dispatchLineId));
 }
 
-/**
- * The active reservation for one line with the largest quantity, so a dispatch
- * can consume it. A line with several split reservations is refused by the
- * service when none is large enough.
- */
-export async function findActiveReservationForLine(
-  tx: Tx,
-  requisitionLineId: number,
-): Promise<{ reservationId: number; reservedQty: string } | null> {
-  const [row] = await tx
-    .select({
-      reservationId: stockReservations.reservationId,
-      reservedQty: stockReservations.reservedQty,
-    })
-    .from(stockReservations)
-    .where(
-      and(
-        eq(stockReservations.requisitionLineId, requisitionLineId),
-        eq(stockReservations.status, "active"),
-      ),
-    )
-    .orderBy(desc(stockReservations.reservedQty))
-    .limit(1);
-
-  return row ?? null;
-}
-
-/** All active reservations for one requisition line, so cancellation can release them. */
+/** Active reservations for one requisition line, in stable order. */
 export async function findActiveReservationsForLine(
   tx: Tx,
   requisitionLineId: number,
@@ -659,7 +642,8 @@ export async function findActiveReservationsForLine(
         eq(stockReservations.requisitionLineId, requisitionLineId),
         eq(stockReservations.status, "active"),
       ),
-    );
+    )
+    .orderBy(asc(stockReservations.reservationId));
 }
 
 /** Moves a dispatch from prepared to dispatched (or another text status). */

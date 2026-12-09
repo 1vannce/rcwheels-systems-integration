@@ -228,9 +228,9 @@ describeWithDatabase("internal delivery", () => {
       requisitionId,
       lines: [{ requisitionLineId, quantity: "2" }],
     });
-    // Each dispatch line draws on one reservation, so the reserved 4 and the
-    // new 2 go out as two deliveries; each acceptance sends the rest back
-    // through connector F until nothing is left to issue.
+    // The reserved 4 and the new 2 go out as two partial deliveries; each
+    // acceptance sends the rest back through connector F until nothing is left
+    // to issue.
     for (const sentQty of ["4", "2"]) {
       const next = await dispatch(requisitionId, requisitionLineId, sentQty);
       await acceptDelivery(people.requester, {
@@ -244,6 +244,67 @@ describeWithDatabase("internal delivery", () => {
     // 6 + 6 left usable stock; the 2 returned items are still held.
     expect(await onHand(itemId)).toBe("88.000");
     expect(await onHand(itemId, "hold")).toBe("2.000");
+  });
+
+  it("dispatches a prepared quantity across multiple active reservations (issue #115)", async () => {
+    const { requisitionId } = await submitRequisitionService(people.requester, {
+      purpose: "Follow-up dispatch test",
+      deliveryDate: todayInManila(),
+      deliveryLocation: "Bay 2",
+      isUrgent: false,
+      lines: [{ itemId, requestedQty: "4" }],
+    });
+    const detail = (await getRequisitionDetailService(people.requester, requisitionId))!;
+    const requisitionLineId = detail.lines[0].requisitionLineId;
+
+    await approveRequisitionService(people.requisition_approver, {
+      requisitionId,
+      lines: [{ requisitionLineId, approvedQty: "4" }],
+    });
+    await reserveRequisitionService(people.inventory_custodian, {
+      requisitionId,
+      lines: [{ requisitionLineId, quantity: "3" }],
+    });
+
+    const first = await dispatch(requisitionId, requisitionLineId, "2");
+    await acceptDelivery(people.requester, {
+      dispatchId: first.dispatchId,
+      lines: [
+        { dispatchLineId: first.dispatchLineId, acceptedQty: "2", rejectedQty: "0", problem: "" },
+      ],
+    });
+
+    await reserveRequisitionService(people.inventory_custodian, {
+      requisitionId,
+      lines: [{ requisitionLineId, quantity: "1" }],
+    });
+
+    const queued = (await getRequisitionDetailService(people.requisition_approver, requisitionId))!;
+    expect(queued.lines[0].reservedQty).toBe("2.000");
+
+    const second = await dispatch(requisitionId, requisitionLineId, "2");
+
+    expect(second.dispatchId).not.toBe(first.dispatchId);
+    expect(await onHand(itemId)).toBe("96.000");
+  });
+
+  it("reports the prepared quantity apart from the reserved quantity until dispatch", async () => {
+    const { requisitionId, requisitionLineId } = await reservedRequest("4");
+
+    await prepareAcknowledgementReceiptService(people.inventory_custodian, {
+      requisitionId,
+      deliveryPersonnel: "Test Driver",
+      lines: [{ requisitionLineId, sentQty: "2" }],
+    });
+
+    const prepared = (await getRequisitionDetailService(people.requisition_approver, requisitionId))!;
+    expect(prepared.lines[0]).toMatchObject({ reservedQty: "4.000", preparedQty: "2.000" });
+
+    await setForDeliveryService(people.inventory_manager, { requisitionId });
+    await dispatchRequisitionService(people.inventory_custodian, { requisitionId });
+
+    const sent = (await getRequisitionDetailService(people.requisition_approver, requisitionId))!;
+    expect(sent.lines[0]).toMatchObject({ reservedQty: "2.000", preparedQty: "0.000" });
   });
 
   it("scenario 3: rejected items go to the right balance after inspection, once each", async () => {
