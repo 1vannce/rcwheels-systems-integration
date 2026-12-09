@@ -9,6 +9,7 @@ import {
 } from "@/modules/core";
 import {
   getRequisitionDetailService,
+  getRequisitionPrintService,
   listReadableRequisitionIdsService,
   listRequisitionSourceLinksService,
   type RequisitionSourceLink,
@@ -30,6 +31,8 @@ import {
   findSourcePurchaseRequisitionIdsForOrder,
 } from "../repositories/purchasing.form-row.repository";
 import { findPurchaseRequisitionById } from "../repositories/purchase-requisition.repository";
+import { findQuoteForPo } from "../repositories/supplier-quote.repository";
+import { findSupplierById } from "../repositories/supplier.repository";
 import type {
   PurchaseOrderPrintDto,
   PurchaseRequisitionPrintDto,
@@ -558,12 +561,28 @@ export async function getPurchaseOrderPrintService(
 
   const sourceRequisitionId =
     (await firstSourceRequisitions([purchaseOrderId])).get(purchaseOrderId) ?? null;
-  const source =
+  const linkedPurchaseAccess =
     sourceRequisitionId === null
-      ? undefined
-      : (await listRequisitionSourcesService(actor, [sourceRequisitionId])).get(
-          sourceRequisitionId,
-        );
+      ? false
+      : await canReadRequisitionThroughPurchaseService(actor, sourceRequisitionId);
+  const currentRevision =
+    order.revisions.find(
+      (revision) => revision.versionNo === order.currentVersion,
+    ) ?? null;
+  const [supplier, source, sourceRequest, sourceQuote] = await Promise.all([
+    findSupplierById(db, order.supplierId),
+    sourceRequisitionId === null
+      ? Promise.resolve(undefined)
+      : listRequisitionSourcesService(actor, [sourceRequisitionId]).then(
+          (links) => links.get(sourceRequisitionId),
+        ),
+    sourceRequisitionId === null
+      ? Promise.resolve(null)
+      : getRequisitionPrintService(actor, sourceRequisitionId, linkedPurchaseAccess),
+    currentRevision?.sourceQuoteId == null
+      ? Promise.resolve(null)
+      : findQuoteForPo(db, currentRevision.sourceQuoteId),
+  ]);
   const linesTotalCents = sumCents(
     order.lines.map((line) => lineTotalCents(line.orderedQty, line.unitPrice)),
   );
@@ -572,6 +591,9 @@ export async function getPurchaseOrderPrintService(
     purchaseOrderId: order.purchaseOrderId,
     poNumber: formatPoNumber(order.purchaseOrderId),
     supplierName: order.supplierName,
+    supplierContactPerson: supplier?.contactPerson ?? null,
+    supplierContactDetails: supplier?.contactDetails ?? null,
+    supplierAddress: supplier?.address ?? null,
     status: order.status,
     currentVersion: order.currentVersion,
     preparedByName: order.preparedByName,
@@ -579,6 +601,8 @@ export async function getPurchaseOrderPrintService(
     orderedAt: order.orderedAt,
     approvedAt: order.approvedAt,
     deliveryTerms: order.deliveryTerms,
+    deliveryAddress: sourceRequest?.deliveryLocation ?? null,
+    expectedDeliveryDate: sourceQuote?.expectedDeliveryDate ?? null,
     deliveryFee: order.deliveryFee,
     sourceRequisitionId,
     sourceRfNumber: source?.reference ?? null,

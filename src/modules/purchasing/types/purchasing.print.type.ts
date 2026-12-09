@@ -45,6 +45,9 @@ export type PurchaseOrderPrintDto = {
   purchaseOrderId: number;
   poNumber: string;
   supplierName: string;
+  supplierContactPerson: string | null;
+  supplierContactDetails: string | null;
+  supplierAddress: string | null;
   status: PurchaseOrderStatus;
   currentVersion: number;
   preparedByName: string;
@@ -52,6 +55,10 @@ export type PurchaseOrderPrintDto = {
   orderedAt: Date | null;
   approvedAt: Date | null;
   deliveryTerms: string | null;
+  /** The source RF's delivery location; null for reorder POs. */
+  deliveryAddress: string | null;
+  /** The source quote's expected delivery date; null without a quote. */
+  expectedDeliveryDate: Date | null;
   deliveryFee: string;
   sourceRequisitionId: number | null;
   /** The source RF number, so the sheet names the request as the register does. */

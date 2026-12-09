@@ -11,6 +11,11 @@ const dateFormat = new Intl.DateTimeFormat("en-PH", {
   timeZone: "Asia/Manila",
 });
 
+const deliveryDateFormat = new Intl.DateTimeFormat("en-PH", {
+  dateStyle: "medium",
+  timeZone: "Asia/Manila",
+});
+
 const statusLabels: Record<PurchaseOrderStatus, string> = {
   pending_approval: "Pending Approval",
   for_revision: "For Revision",
@@ -43,6 +48,17 @@ export function PurchaseOrderSheet({ order }: { order: PurchaseOrderPrintDto }) 
             Supplier
           </h2>
           <p className="mt-1 font-medium">{order.supplierName}</p>
+          {order.supplierContactPerson && (
+            <p className="text-sm">{order.supplierContactPerson}</p>
+          )}
+          {order.supplierContactDetails && (
+            <p className="text-sm text-muted-foreground">
+              {order.supplierContactDetails}
+            </p>
+          )}
+          {order.supplierAddress && (
+            <p className="text-sm text-muted-foreground">{order.supplierAddress}</p>
+          )}
           <p className="mt-2 text-sm text-muted-foreground">
             {order.sourceRfNumber === null
               ? "Reorder purchase, not tied to a requisition."
@@ -59,6 +75,18 @@ export function PurchaseOrderSheet({ order }: { order: PurchaseOrderPrintDto }) 
           <dd>{order.orderedAt ? dateFormat.format(order.orderedAt) : "—"}</dd>
           <dt className="text-muted-foreground">Approved</dt>
           <dd>{order.approvedAt ? dateFormat.format(order.approvedAt) : "—"}</dd>
+          {order.deliveryAddress && (
+            <>
+              <dt className="text-muted-foreground">Delivery address</dt>
+              <dd>{order.deliveryAddress}</dd>
+            </>
+          )}
+          {order.expectedDeliveryDate && (
+            <>
+              <dt className="text-muted-foreground">Expected delivery</dt>
+              <dd>{deliveryDateFormat.format(order.expectedDeliveryDate)}</dd>
+            </>
+          )}
           <dt className="text-muted-foreground">Delivery terms</dt>
           <dd>{order.deliveryTerms ?? "—"}</dd>
         </dl>

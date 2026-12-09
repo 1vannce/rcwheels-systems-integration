@@ -10,6 +10,7 @@ import {
   purchaseRequisitions,
   roles,
   suppliers,
+  supplierQuotes,
   users,
 } from "@/db/schema";
 import type { AppRole, AppUser } from "@/modules/core";
@@ -219,7 +220,12 @@ describeWithDatabase("purchasing form rows", () => {
     const request = await createRequisitionLine(people.requester.userId, itemId, "5");
     const [supplier] = await db
       .insert(suppliers)
-      .values({ supplierName: "Form Supplier" })
+      .values({
+        supplierName: "Form Supplier",
+        contactPerson: "Form Contact",
+        contactDetails: "form@supplier.test",
+        address: "Mandaue City, Cebu",
+      })
       .returning();
     const [requestHeader] = await db
       .insert(purchaseRequisitions)
@@ -253,10 +259,22 @@ describeWithDatabase("purchasing form rows", () => {
         unitPrice: "10.00",
       })
       .returning();
+    const [quote] = await db
+      .insert(supplierQuotes)
+      .values({
+        purchaseRequisitionId: requestHeader.purchaseRequisitionId,
+        supplierId: supplier.supplierId,
+        versionNo: 1,
+        deliveryTerms: "Quote delivery terms",
+        expectedDeliveryDate: new Date("2026-12-20"),
+        recordedBy: people.purchasing_staff.userId,
+      })
+      .returning();
     await db.insert(purchaseOrderRevisions).values({
       purchaseOrderId: order.purchaseOrderId,
       versionNo: 1,
       changedBy: people.purchasing_staff.userId,
+      sourceQuoteId: quote.quoteId,
       snapshot: "{}",
     });
 
@@ -423,11 +441,34 @@ describeWithDatabase("purchasing form rows", () => {
     );
     expect(order?.totalCents).toBe(5000);
     expect(order?.sourceRfNumber).toMatch(/^RF-/);
+    expect(order?.supplierContactPerson).toBe("Form Contact");
+    expect(order?.supplierContactDetails).toBe("form@supplier.test");
+    expect(order?.supplierAddress).toBe("Mandaue City, Cebu");
+    expect(order?.deliveryAddress).toBe("Test workshop");
+    expect(order?.expectedDeliveryDate?.toISOString().slice(0, 10)).toBe(
+      "2026-12-20",
+    );
     expect(
       await getPurchaseOrderPrintService(other, chain.orderId),
     ).toBeNull();
     expect(
       await getPurchaseOrderPrintService(people.purchasing_staff, chain.orderId),
     ).not.toBeNull();
+  });
+
+  it("omits details the purchase order does not have", async () => {
+    const placed = await reorderChain("placed");
+
+    const order = await getPurchaseOrderPrintService(
+      people.purchasing_staff,
+      placed.orderId,
+    );
+
+    expect(order).not.toBeNull();
+    expect(order?.supplierContactPerson).toBeNull();
+    expect(order?.supplierContactDetails).toBeNull();
+    expect(order?.supplierAddress).toBeNull();
+    expect(order?.deliveryAddress).toBeNull();
+    expect(order?.expectedDeliveryDate).toBeNull();
   });
 });
