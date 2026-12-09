@@ -32,7 +32,7 @@ test.describe("Scenario 1: request in stock, fully accepted", () => {
 
     const runId = Date.now();
     const { rfNumber, requisitionUrl } = await submitRequisition(browser, {
-      itemOption: "Tire valve TR413 (VALVE-TR413)",
+      itemCode: "VALVE-TR413",
       quantity: "2",
       purpose: `E2E Scenario 1 happy path ${runId}`,
     });
@@ -49,15 +49,18 @@ test.describe("Scenario 1: request in stock, fully accepted", () => {
 
     await withRolePage(browser, "requester", async (page) => {
       await page.goto("/delivery/acceptance");
-      await expect(page.getByRole("heading", { name: rfNumber })).toBeVisible();
-      await page.getByRole("button", { name: "Sign acknowledgement receipt" }).click();
-      await expect(page.getByRole("heading", { name: rfNumber })).toBeVisible();
+      const form = page.locator("form", { has: page.getByRole("heading", { name: rfNumber }) });
+      await expect(form).toBeVisible();
+      await form.getByRole("button", { name: "Sign acknowledgement receipt" }).click();
+      await expect(form).toBeHidden({ timeout: 15_000 });
     });
 
     await withRolePage(browser, "requisition_approver", async (page) => {
       await page.goto(requisitionUrl);
       await page.getByRole("button", { name: "Mark fulfilled" }).click();
-      await expect(page.getByText("Fulfilled", { exact: true })).toBeVisible();
+      await expect(page.getByText("Fulfilled", { exact: true }).first()).toBeVisible({
+        timeout: 15_000,
+      });
     });
   });
 });

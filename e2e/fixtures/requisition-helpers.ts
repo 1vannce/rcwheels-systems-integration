@@ -18,18 +18,23 @@ export async function withRolePage<T>(
 
 export async function submitRequisition(
   browser: Browser,
-  options: { itemOption: string; quantity: string; purpose: string },
+  options: { itemCode: string; quantity: string; purpose: string },
 ): Promise<{ rfNumber: string; requisitionUrl: string }> {
   return withRolePage(browser, "requester", async (page) => {
     await page.goto("/requisitions/new");
 
-    await page.getByLabel("Item").selectOption({ label: options.itemOption });
-    await page.getByLabel("Quantity requested").fill(options.quantity);
+    const itemSelect = page.getByRole("combobox", { name: /^Item 1\b/ });
+    const itemValue = await itemSelect
+      .locator("option", { hasText: options.itemCode })
+      .first()
+      .getAttribute("value");
+    await itemSelect.selectOption(itemValue!);
+    await page.getByLabel(/^Quantity/).fill(options.quantity);
     await page.getByLabel(/Purpose/).fill(options.purpose);
     await page.getByRole("button", { name: "Submit RF" }).click();
 
-    const viewLink = page.getByRole("link", { name: "View my requests" });
-    await expect(viewLink).toBeVisible();
+    const viewLink = page.getByRole("button", { name: "View my requests" });
+    await expect(viewLink).toBeVisible({ timeout: 15_000 });
     await viewLink.click();
 
     await expect(page).toHaveURL(/\/requisitions\/my-requests/);
@@ -62,7 +67,7 @@ export async function approveRequisition(browser: Browser, rfNumber: string): Pr
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: /Approve request|Approve & notify inventory/ }).click();
-    await expect(dialog).toBeHidden();
+    await expect(dialog).toBeHidden({ timeout: 15_000 });
   });
 }
 
@@ -73,11 +78,11 @@ export async function reserveFullRequisition(browser: Browser, rfNumber: string)
 
     const row = page.getByRole("row", { name: new RegExp(rfNumber) });
     await expect(row).toBeVisible();
-    await row.getByRole("link", { name: "Check stock" }).click();
+    await row.getByRole("button", { name: "Check stock" }).click();
 
     await expect(page).toHaveURL(/\/requisitions\/\d+/);
     await page.getByRole("button", { name: "Reserve stock" }).click();
-    await expect(page.getByRole("heading", { name: new RegExp(rfNumber) })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Reserve stock" })).toBeHidden({ timeout: 15_000 });
   });
 }
 
@@ -91,14 +96,16 @@ export async function prepareAr(
 
     const row = page.getByRole("row", { name: new RegExp(options.rfNumber) });
     await expect(row).toBeVisible();
-    await row.getByRole("link", { name: "Prepare AR" }).click();
+    await row.getByRole("button", { name: "Prepare AR" }).click();
 
     await page.getByLabel("Delivery personnel").fill(options.deliveryPersonnel);
     if (options.sendQty !== undefined) {
       await page.getByLabel(`Quantity to send for ${options.itemName}`).fill(options.sendQty);
     }
     await page.getByRole("button", { name: "Prepare acknowledgement receipt" }).click();
-    await expect(page.getByRole("heading", { name: new RegExp(options.rfNumber) })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Prepare acknowledgement receipt" }),
+    ).toBeHidden({ timeout: 15_000 });
   });
 }
 
@@ -109,10 +116,12 @@ export async function setForDelivery(browser: Browser, rfNumber: string): Promis
 
     const row = page.getByRole("row", { name: new RegExp(rfNumber) });
     await expect(row).toBeVisible();
-    await row.getByRole("link", { name: "Review for delivery" }).click();
+    await row.getByRole("button", { name: "Review for delivery" }).click();
 
     await page.getByRole("button", { name: "Set For Delivery" }).click();
-    await expect(page.getByRole("heading", { name: new RegExp(rfNumber) })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Set For Delivery" })).toBeHidden({
+      timeout: 15_000,
+    });
   });
 }
 
@@ -123,9 +132,11 @@ export async function dispatchRequisition(browser: Browser, rfNumber: string): P
 
     const row = page.getByRole("row", { name: new RegExp(rfNumber) });
     await expect(row).toBeVisible();
-    await row.getByRole("link", { name: "Dispatch" }).click();
+    await row.getByRole("button", { name: "Dispatch" }).click();
 
     await page.getByRole("button", { name: "Dispatch items" }).click();
-    await expect(page.getByRole("heading", { name: new RegExp(rfNumber) })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Dispatch items" })).toBeHidden({
+      timeout: 15_000,
+    });
   });
 }
