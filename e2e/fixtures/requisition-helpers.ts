@@ -19,16 +19,20 @@ export async function withRolePage<T>(
 export async function submitRequisition(
   browser: Browser,
   options: { itemCode: string; quantity: string; purpose: string },
+  requester: SeededRole = "requester",
 ): Promise<{ rfNumber: string; requisitionUrl: string }> {
-  return withRolePage(browser, "requester", async (page) => {
+  return withRolePage(browser, requester, async (page) => {
     await page.goto("/requisitions/new");
 
     const itemSelect = page.getByRole("combobox", { name: /^Item 1\b/ });
-    const itemValue = await itemSelect
-      .locator("option", { hasText: options.itemCode })
-      .first()
-      .getAttribute("value");
-    await itemSelect.selectOption(itemValue!);
+    const itemOption = itemSelect.getByRole("option", {
+      name: new RegExp(`^${options.itemCode}\\b`),
+    });
+    const itemValue = await itemOption.getAttribute("value");
+    if (!itemValue) {
+      throw new Error(`Could not find item option for ${options.itemCode}`);
+    }
+    await itemSelect.selectOption(itemValue);
     await page.getByLabel(/^Quantity/).fill(options.quantity);
     await page.getByLabel(/Purpose/).fill(options.purpose);
     await page.getByRole("button", { name: "Submit RF" }).click();

@@ -4,7 +4,10 @@ import { test as base } from "@playwright/test";
 
 export const roleEmails = {
   requester: "requester@rcwheels.test",
+  mechanic1: "mechanic1@rcwheels.test",
+  mechanic2: "mechanic2@rcwheels.test",
   requisition_approver: "approver@rcwheels.test",
+  depthead: "depthead@rcwheels.test",
   inventory_custodian: "custodian@rcwheels.test",
   inventory_manager: "invmanager@rcwheels.test",
   purchasing_staff: "purchasing@rcwheels.test",

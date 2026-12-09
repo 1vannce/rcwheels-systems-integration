@@ -166,15 +166,17 @@ the later-phase screen.
 | `delivery@` | Delivery: Receiving queue, Internal delivery queue, Acceptance and AR signing, Return inspection. |
 | `admin@` | Every screen above, including every placeholder. |
 
-- [ ] **QA-ACL-01** — Each seeded account sees exactly the menus in the table,
-      with no items from another role.
+- [!] **QA-ACL-01** — Each seeded account sees exactly the menus in the table,
+      with no items from another role. Failed: navigation also exposes Forms,
+      Exceptions, and In flight to every role. The expected-menu mismatch is
+      tracked in [QA section 3 issue #79](https://github.com/1vannce/rcwheels-systems-integration/issues/79).
 - [ ] **QA-ACL-02** — Unbuilt screens are labelled "Later phase" on the dashboard
       and open the placeholder page.
-- [ ] **QA-ACL-03** — For every role, open three screens it must not have by
+- [x] **QA-ACL-03** — For every role, open three screens it must not have by
       typing the URL (for example a requester opens `/inventory/items`,
       `/requisitions/approvals`, and `/purchasing/accounting-review`). Each ends
       at `/forbidden` and shows no record data.
-- [ ] **QA-ACL-04** — The refused screen attempts create `audit_log` rows whose
+- [x] **QA-ACL-04** — The refused screen attempts create `audit_log` rows whose
       action is `blocked:open-screen:<screen>` with the right actor and role.
       Use the query in section 4.4.
 - [ ] **QA-ACL-05** — Replaying a server action from the wrong role is refused on
@@ -183,12 +185,13 @@ the later-phase screen.
 - [ ] **QA-ACL-06** — `admin@` can open every screen but cannot perform a role
       action it does not own (for example dispatch or Accounting approval); the
       service must refuse even though the screen opens.
-- [ ] **QA-ACL-07** — A requester sees only their own requests. Another
+- [x] **QA-ACL-07** — A requester sees only their own requests. Another
       requester's request returns "not found" when opened by ID.
-- [ ] **QA-ACL-08** — An approver sees only requests assigned to them. Another
+- [!] **QA-ACL-08** — An approver sees only requests assigned to them. Another
       approver's queue item is not visible, and a direct detail/decision attempt
-      is refused.
-- [ ] **QA-ACL-09** — A user with an inactive `users` row cannot sign in, or is
+      is refused. Failed: a direct detail URL exposed another approver's RF;
+      see [bug #162](https://github.com/1vannce/rcwheels-systems-integration/issues/162).
+- [x] **QA-ACL-09** — A user with an inactive `users` row cannot sign in, or is
       refused by `requireUser`, while their history remains. (Requires a manual
       `is_active = false` update until account administration is built.)
 
@@ -926,6 +929,22 @@ Run this section on the exact URL that will be demonstrated.
 - Evidence: screenshot / log / audit row / request ID
 - Suspected area:
 ```
+
+## Bug: An approver can open another approver's requisition
+
+- ID: QA-ACL-08 — [issue #162](https://github.com/1vannce/rcwheels-systems-integration/issues/162)
+- Severity: S1 — another user's request data is exposed.
+- Environment and commit: Local Next.js dev server on port 3100, disposable Supabase E2E project; commit `1eb9596` on branch `test/e2e-qa-section-3`.
+- Account and role: `approver@rcwheels.test` (Requisition Approver) opened an RF submitted by `mechanic1@rcwheels.test` (Requester assigned to `depthead@rcwheels.test`).
+- Rule / scenario: BR-AC-07; SC-AC-04; QA-ACL-08.
+- Preconditions: A new RF was submitted by a requester assigned to the other approver.
+- Steps to reproduce:
+  1. Submit an RF while signed in as `mechanic1@rcwheels.test`.
+  2. Sign in as `approver@rcwheels.test` and open the generated RF URL directly.
+- Expected: The other approver's RF is not found, with no record data shown.
+- Actual: The detail page rendered with HTTP 200 and showed the RF, requester, item line, history, and related forms.
+- Evidence: QA-ACL-08 fails in `e2e/role-based-access.spec.ts` at the not-found assertion; the observed accessible page contained the RF detail.
+- Suspected area: Access filtering in `src/modules/requisition/services/requisition.get-details.service.ts`, called by the requisition detail page.
 
 ### Sign-off
 
