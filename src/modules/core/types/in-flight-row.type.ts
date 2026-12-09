@@ -57,5 +57,6 @@ export type InFlightRow = {
   currentOwnerRole: AppRole | null;
   nextAction: string;
   daysInStage: number;
-  href: string;
+  /** The request page, its read-only print sheet, or null when unreadable. */
+  href: string | null;
 };

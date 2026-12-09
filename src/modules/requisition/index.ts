@@ -63,6 +63,7 @@ export {
   listRequisitionLinesForService,
   listRequisitionSourceLinksService,
   listRequisitionsForViewerService,
+  requisitionHrefFor,
 } from "./services/requisition.form-rows.service";
 export type {
   RequisitionReadAccess,

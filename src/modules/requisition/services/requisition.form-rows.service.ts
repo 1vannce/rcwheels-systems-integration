@@ -26,6 +26,7 @@ import type {
 } from "../types/requisition.print.type";
 import {
   DELIVERY_VISIBLE_STATUSES,
+  type RequisitionDto,
   type RequisitionListItemDto,
 } from "../types/requisition.dto";
 import { formatArNumber } from "../utils/ar-number.util";
@@ -91,6 +92,23 @@ function requestHref(requisitionId: number, access: RequisitionReadAccess): stri
   }
 
   return access.linked ? `/requisitions/${requisitionId}/print` : null;
+}
+
+/**
+ * The link this viewer may follow for one request: its own page, its read-only
+ * print sheet when access comes through a linked PR/PO, or null. This is the
+ * one rule the register, related-forms tables, and in-flight table use, so a
+ * linked reader never lands on a request page they cannot open.
+ */
+export function requisitionHrefFor(
+  actor: AppUser,
+  request: RequisitionDto,
+  linkedRequisitionIds: ReadonlySet<number> = new Set(),
+): string | null {
+  return requestHref(request.requisitionId, {
+    canView: canViewRequisition(actor, request),
+    linked: linkedRequisitionIds.has(request.requisitionId),
+  });
 }
 
 function participants(...ids: readonly (number | null)[]): number[] {
@@ -325,10 +343,7 @@ export async function listRequisitionSourceLinksService(
       request.requisitionId,
       {
         reference: formatRfNumber(request.requisitionId, request.submittedAt),
-        href: requestHref(request.requisitionId, {
-          canView: canViewRequisition(actor, request),
-          linked: linkedRequisitionIds.has(request.requisitionId),
-        }),
+        href: requisitionHrefFor(actor, request, linkedRequisitionIds),
       },
     ]),
   );

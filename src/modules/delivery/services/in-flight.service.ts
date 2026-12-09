@@ -16,12 +16,13 @@ import {
   type PurchasePipelineRow,
 } from "@/modules/purchasing";
 import {
+  formatRfNumber,
   listLatestRequisitionHistoryService,
   listRequisitionLinesForService,
   listRequisitionsForViewerService,
+  requisitionHrefFor,
   requisitionStatusLabels,
 } from "@/modules/requisition";
-import { formatRfNumber } from "@/modules/requisition";
 import type { RequisitionLineDto, RequisitionStatus } from "@/modules/requisition";
 
 import { formatQuantity } from "../utils/quantity.util";
@@ -328,7 +329,7 @@ export async function listInFlightRowsService(actor: AppUser): Promise<InFlightR
       currentOwnerRole: role,
       nextAction: action,
       daysInStage: daysSince(stageDate, now),
-      href: `/requisitions/${request.requisitionId}`,
+      href: requisitionHrefFor(actor, request, linkedRequisitionIds),
     };
   });
 }

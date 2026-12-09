@@ -296,11 +296,12 @@ The order delivers the in-stock path first, then the shortage path. Inventory co
 
 | Module | Screens |
 | --- | --- |
-| Shared | Login, role-based dashboard, notifications |
-| Requisition | New RF, my requests, approval queue |
-| Inventory | Item list, stock detail and movements, issue queue, AR preparation, dispatch, adjustments, sales deductions, low-stock review |
-| Purchasing | Supplier list, PR queue, PR quote workspace, PO editor, Accounting review, open PO follow-up |
-| Delivery | Receiving queue, receipt inspection, SDR, internal delivery queue, acceptance and AR signing, RDR, return inspection |
+| Shared | Login, role-based dashboard, notifications, forms register, exceptions, requests in flight |
+| Requisition | New RF, my requests, approval queue, rejected reviews, all requisitions, completed requests, request detail and print sheet |
+| Inventory | Item list, stock detail and movements, issue queue, AR preparation, delivery gate, dispatch, adjustments, sales deductions, low-stock review |
+| Purchasing | Supplier list, PR queue and quote workspace, PO editor, Accounting review, open PO follow-up |
+| Delivery | Receiving queue, receipt inspection and signing, SDR, internal delivery queue, acceptance and AR signing, RDR, return inspection, print sheets |
+| Admin | User directory (read-only) |
 
 ## 9. Testing
 
