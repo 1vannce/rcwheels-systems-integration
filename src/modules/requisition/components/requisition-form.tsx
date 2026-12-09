@@ -141,9 +141,7 @@ export function RequisitionForm({
   }
 
   function removeLine(key: number) {
-    setLines((current) =>
-      current.length === 1 ? current : current.filter((line) => line.key !== key),
-    );
+    setLines((current) => current.filter((line) => line.key !== key));
   }
 
   if (items.length === 0) {
@@ -314,85 +312,96 @@ export function RequisitionForm({
           </Button>
         </div>
 
-        <ul className="flex flex-col gap-3">
-          {lines.map((line, index) => {
-            const item = itemMap.get(line.itemId);
-            const itemFieldId = `line-item-${line.key}`;
-            const qtyFieldId = `line-qty-${line.key}`;
+        {lines.length === 0 ? (
+          <div
+            role="status"
+            className="rounded-lg border border-dashed bg-muted/30 px-4 py-6 text-center"
+          >
+            <p className="text-sm font-medium">No items added yet</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Select Add item to add an item before submitting.
+            </p>
+          </div>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {lines.map((line, index) => {
+              const item = itemMap.get(line.itemId);
+              const itemFieldId = `line-item-${line.key}`;
+              const qtyFieldId = `line-qty-${line.key}`;
 
-            return (
-              <li key={line.key} className="rounded-lg border bg-card p-3 sm:p-4">
-                <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
-                  <div className="flex min-w-0 flex-col gap-1.5">
-                    <Label
-                      htmlFor={itemFieldId}
-                      className="text-xs font-medium text-muted-foreground"
-                    >
-                      Item {index + 1} <span className="text-destructive">*</span>
-                    </Label>
-                    <select
-                      id={itemFieldId}
-                      value={line.itemId}
-                      onChange={(event) => updateLine(line.key, { itemId: event.target.value })}
-                      required
-                      className={selectClass}
-                    >
-                      {itemGroups.map(([category, categoryItems]) => (
-                        <optgroup key={category} label={category}>
-                          {categoryItems.map((choice) => (
-                            <option key={choice.itemId} value={choice.itemId}>
-                              {choice.itemCode} — {choice.itemName}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
-                    </select>
-                    {item && (
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <span className="rounded-full border bg-muted px-2 py-0.5 text-muted-foreground">
-                          Available: {fmt(item.available)} {item.unit}
-                        </span>
-                        <span className="text-muted-foreground">{item.specification}</span>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex items-end gap-2">
-                    <div className="flex w-full flex-col gap-1.5 sm:w-32">
+              return (
+                <li key={line.key} className="rounded-lg border bg-card p-3 sm:p-4">
+                  <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+                    <div className="flex min-w-0 flex-col gap-1.5">
                       <Label
-                        htmlFor={qtyFieldId}
+                        htmlFor={itemFieldId}
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        Quantity <span className="text-destructive">*</span>
+                        Item {index + 1} <span className="text-destructive">*</span>
                       </Label>
-                      <Input
-                        id={qtyFieldId}
-                        value={line.requestedQty}
-                        onChange={(event) =>
-                          updateLine(line.key, { requestedQty: event.target.value })
-                        }
-                        inputMode="decimal"
+                      <select
+                        id={itemFieldId}
+                        value={line.itemId}
+                        onChange={(event) => updateLine(line.key, { itemId: event.target.value })}
                         required
-                        className="text-right font-medium tabular-nums"
-                      />
+                        className={selectClass}
+                      >
+                        {itemGroups.map(([category, categoryItems]) => (
+                          <optgroup key={category} label={category}>
+                            {categoryItems.map((choice) => (
+                              <option key={choice.itemId} value={choice.itemId}>
+                                {choice.itemCode} — {choice.itemName}
+                              </option>
+                            ))}
+                          </optgroup>
+                        ))}
+                      </select>
+                      {item && (
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <span className="rounded-full border bg-muted px-2 py-0.5 text-muted-foreground">
+                            Available: {fmt(item.available)} {item.unit}
+                          </span>
+                          <span className="text-muted-foreground">{item.specification}</span>
+                        </div>
+                      )}
                     </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => removeLine(line.key)}
-                      disabled={lines.length === 1}
-                      aria-label={`Remove item ${index + 1}`}
-                      className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                    >
-                      <Trash2Icon aria-hidden="true" />
-                    </Button>
+
+                    <div className="flex items-end gap-2">
+                      <div className="flex w-full flex-col gap-1.5 sm:w-32">
+                        <Label
+                          htmlFor={qtyFieldId}
+                          className="text-xs font-medium text-muted-foreground"
+                        >
+                          Quantity <span className="text-destructive">*</span>
+                        </Label>
+                        <Input
+                          id={qtyFieldId}
+                          value={line.requestedQty}
+                          onChange={(event) =>
+                            updateLine(line.key, { requestedQty: event.target.value })
+                          }
+                          inputMode="decimal"
+                          required
+                          className="text-right font-medium tabular-nums"
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => removeLine(line.key)}
+                        aria-label={`Remove item ${index + 1}`}
+                        className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                      >
+                        <Trash2Icon aria-hidden="true" />
+                      </Button>
+                    </div>
                   </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
 
       <FormMessage result={result} />
