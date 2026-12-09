@@ -9,6 +9,10 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { UrgentBadge } from "@/components/ui/status-badge";
 import type { RequisitionListItemDto, RequisitionStatus } from "../types/requisition.dto";
+import {
+  startOfManilaDay,
+  startOfNextManilaDay,
+} from "../utils/date-filter.util";
 import { formatRfNumber } from "../utils/rf-number.util";
 import { RequisitionStatusBadge } from "./requisition-status-badge";
 
@@ -209,13 +213,12 @@ export function MyRequestsView({ requisitions }: MyRequestsViewProps) {
 
     // Date range
     if (dateFrom) {
-      const from = new Date(dateFrom);
+      const from = startOfManilaDay(dateFrom);
       result = result.filter((r) => new Date(r.submittedAt) >= from);
     }
     if (dateTo) {
-      const to = new Date(dateTo);
-      to.setHours(23, 59, 59, 999);
-      result = result.filter((r) => new Date(r.submittedAt) <= to);
+      const toExclusive = startOfNextManilaDay(dateTo);
+      result = result.filter((r) => new Date(r.submittedAt) < toExclusive);
     }
 
     // Search
@@ -505,7 +508,7 @@ function ListView({ items }: { items: RequisitionListItemDto[] }) {
 
 function BoardView({ items }: { items: RequisitionListItemDto[] }) {
   return (
-    <div className="flex gap-3 overflow-x-auto pb-4">
+    <div className="flex w-full min-w-0 gap-3 overflow-x-auto pb-4">
       {BOARD_COLUMNS.map((col) => {
         const colItems = items.filter((r) =>
           col.statuses.includes(r.status as RequisitionStatus),

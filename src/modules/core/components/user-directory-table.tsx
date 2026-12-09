@@ -1,7 +1,18 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FormMessage } from "@/components/ui/form-message";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -168,20 +179,27 @@ function RoleForm({
 }
 
 function PasswordResetForm({ user }: { user: UserDirectoryRow }) {
-  const [result, formAction] = useActionState(resetUserPasswordAction, null);
+  const [open, setOpen] = useState(false);
+  const [result, formAction, isPending] = useActionState(resetUserPasswordAction, null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const authorizedSubmission = useRef(false);
+  const formId = `reset-user-password-${user.userId}`;
 
   return (
     <form
+      ref={formRef}
+      id={formId}
       action={formAction}
       className="flex flex-col items-start gap-2"
       onSubmit={(event) => {
-        const confirmed = window.confirm(
-          `Reset the password for ${user.fullName}? The new password takes effect immediately.`,
-        );
-
-        if (!confirmed) {
+        if (!authorizedSubmission.current) {
           event.preventDefault();
+          setOpen(true);
+          return;
         }
+
+        authorizedSubmission.current = false;
+        setOpen(false);
       }}
     >
       <input type="hidden" name="userId" value={user.userId} />
@@ -193,13 +211,51 @@ function PasswordResetForm({ user }: { user: UserDirectoryRow }) {
           className="field-control text-sm font-normal"
           minLength={8}
           name="temporaryPassword"
+          readOnly={open}
           required
           type="password"
         />
       </label>
-      <SubmitButton size="sm" variant="outline">
-        Reset password
-      </SubmitButton>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            if (formRef.current?.reportValidity()) {
+              setOpen(true);
+            }
+          }}
+        >
+          Reset password
+        </Button>
+        <DialogContent>
+          <DialogHeader className="gap-1 border-b pb-4">
+            <DialogTitle className="text-xl font-semibold font-stretch-85%">
+              Reset password?
+            </DialogTitle>
+            <DialogDescription className="text-sm">
+              Reset the password for {user.fullName}? The new password takes effect immediately.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="border-t pt-4">
+            <DialogClose render={<Button type="button" variant="outline" />}>
+              Cancel
+            </DialogClose>
+            <Button
+              type="submit"
+              form={formId}
+              disabled={isPending}
+              onClick={() => {
+                authorizedSubmission.current = open;
+              }}
+              variant="outline"
+            >
+              Confirm reset
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <FormMessage result={result} />
     </form>
   );
@@ -226,27 +282,72 @@ function DeactivateForm({
   user: UserDirectoryRow;
   currentUserId: number;
 }) {
-  const [result, formAction] = useActionState(deactivateUserAction, null);
+  const [open, setOpen] = useState(false);
+  const [result, formAction, isPending] = useActionState(deactivateUserAction, null);
   const isCurrentUser = user.userId === currentUserId;
+  const formRef = useRef<HTMLFormElement>(null);
+  const authorizedSubmission = useRef(false);
+  const formId = `deactivate-user-${user.userId}`;
 
   return (
     <form
+      ref={formRef}
+      id={formId}
       action={formAction}
       className="flex flex-col items-start gap-2"
       onSubmit={(event) => {
-        const confirmed = window.confirm(
-          `Deactivate the account for ${user.fullName}? They will not be able to sign in.`,
-        );
-
-        if (!confirmed) {
+        if (!authorizedSubmission.current) {
           event.preventDefault();
+          setOpen(true);
+          return;
         }
+
+        authorizedSubmission.current = false;
+        setOpen(false);
       }}
     >
       <input type="hidden" name="userId" value={user.userId} />
-      <SubmitButton disabled={isCurrentUser} size="sm" variant="destructive">
-        Deactivate account
-      </SubmitButton>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogTrigger
+          render={
+            <Button
+              type="button"
+              disabled={isCurrentUser}
+              size="sm"
+              variant="destructive"
+            />
+          }
+        >
+          Deactivate account
+        </DialogTrigger>
+        <DialogContent>
+          <DialogHeader className="gap-1 border-b pb-4">
+            <DialogTitle className="text-xl font-semibold font-stretch-85%">
+              Deactivate account?
+            </DialogTitle>
+            <DialogDescription className="text-sm">
+              Deactivate the account for {user.fullName}? They will not be able to sign in.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="border-t pt-4">
+            <DialogClose render={<Button type="button" variant="outline" />}>
+              Cancel
+            </DialogClose>
+            <Button
+              type="submit"
+              form={formId}
+              disabled={isPending || isCurrentUser}
+              onClick={() => {
+                authorizedSubmission.current =
+                  open && (formRef.current?.reportValidity() ?? false);
+              }}
+              variant="destructive"
+            >
+              Deactivate account
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       {isCurrentUser && (
         <p className="text-xs text-muted-foreground">You cannot deactivate your own account.</p>
       )}
