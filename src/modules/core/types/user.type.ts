@@ -16,5 +16,6 @@ export type UserDirectoryRow = {
   email: string;
   role: AppRole;
   isActive: boolean;
+  approverId: number | null;
   approverName: string | null;
 };

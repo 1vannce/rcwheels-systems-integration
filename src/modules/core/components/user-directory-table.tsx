@@ -1,14 +1,33 @@
-import { EmptyState } from "@/components/ui/empty-state";
+"use client";
 
-import { roleLabels } from "../types/role.type";
+import { useActionState } from "react";
+
+import { EmptyState } from "@/components/ui/empty-state";
+import { FormMessage } from "@/components/ui/form-message";
+import { SubmitButton } from "@/components/ui/submit-button";
+
+import {
+  changeUserRoleAction,
+  deactivateUserAction,
+  reactivateUserAction,
+  resetUserPasswordAction,
+  setUserApproverAction,
+} from "../actions/user-management.actions";
+import { appRoles, roleLabels } from "../types/role.type";
 import type { UserDirectoryRow } from "../types/user.type";
 
-export function UserDirectoryTable({ users }: { users: UserDirectoryRow[] }) {
+export function UserDirectoryTable({
+  users,
+  currentUserId,
+}: {
+  users: UserDirectoryRow[];
+  currentUserId: number;
+}) {
   if (users.length === 0) {
     return (
       <EmptyState
         title="No users found."
-        description="There are no user accounts to display."
+        description="There are no user accounts to manage."
       />
     );
   }
@@ -21,8 +40,9 @@ export function UserDirectoryTable({ users }: { users: UserDirectoryRow[] }) {
             <th className="px-3 py-2">Name</th>
             <th className="px-3 py-2">Email</th>
             <th className="px-3 py-2">Role</th>
-            <th className="px-3 py-2">Assigned approver</th>
+            <th className="px-3 py-2">Assigned Requisition Approver</th>
             <th className="px-3 py-2">Status</th>
+            <th className="px-3 py-2">Account management</th>
           </tr>
         </thead>
         <tbody className="divide-y">
@@ -33,10 +53,218 @@ export function UserDirectoryTable({ users }: { users: UserDirectoryRow[] }) {
               <td className="px-3 py-2">{roleLabels[user.role]}</td>
               <td className="px-3 py-2">{user.approverName ?? "None"}</td>
               <td className="px-3 py-2">{user.isActive ? "Active" : "Inactive"}</td>
+              <td className="px-3 py-2 align-top">
+                <div className="flex min-w-72 flex-col gap-3">
+                  <RoleForm user={user} currentUserId={currentUserId} />
+                  <ApproverForm user={user} users={users} />
+                  <PasswordResetForm user={user} />
+                  <UserStatusForm user={user} currentUserId={currentUserId} />
+                </div>
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
     </div>
+  );
+}
+
+function ApproverForm({
+  user,
+  users,
+}: {
+  user: UserDirectoryRow;
+  users: UserDirectoryRow[];
+}) {
+  const [result, formAction] = useActionState(setUserApproverAction, null);
+  const eligibleApprovers = users.filter(
+    (candidate) =>
+      candidate.userId !== user.userId &&
+      candidate.role === "requisition_approver" &&
+      candidate.isActive,
+  );
+  const currentApproverIsEligible = eligibleApprovers.some(
+    (candidate) => candidate.userId === user.approverId,
+  );
+
+  return (
+    <form action={formAction} className="flex flex-col gap-2">
+      <input type="hidden" name="userId" value={user.userId} />
+      <label className="flex flex-col gap-1 text-xs font-medium">
+        Assigned Requisition Approver
+        {/* Keyed on the saved value: React resets the form after the action, and
+            without a fresh select it falls back to the old default option. */}
+        <select
+          key={user.approverId ?? "none"}
+          aria-label={`Assigned Requisition Approver for ${user.fullName}`}
+          className="h-8 w-full rounded-md border border-input bg-card px-2 text-sm font-normal focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
+          defaultValue={user.approverId?.toString() ?? ""}
+          name="approverId"
+        >
+          <option value="">No Requisition Approver</option>
+          {!currentApproverIsEligible && user.approverId !== null && (
+            <option disabled value={user.approverId}>
+              {user.approverName ?? "Unavailable Requisition Approver"} (not eligible)
+            </option>
+          )}
+          {eligibleApprovers.map((approver) => (
+            <option key={approver.userId} value={approver.userId}>
+              {approver.fullName}
+            </option>
+          ))}
+        </select>
+      </label>
+      <SubmitButton size="sm" variant="outline">
+        Save approver
+      </SubmitButton>
+      <FormMessage result={result} />
+    </form>
+  );
+}
+
+function RoleForm({
+  user,
+  currentUserId,
+}: {
+  user: UserDirectoryRow;
+  currentUserId: number;
+}) {
+  const [result, formAction] = useActionState(changeUserRoleAction, null);
+  const isCurrentUser = user.userId === currentUserId;
+
+  return (
+    <form action={formAction} className="flex flex-col items-start gap-2">
+      <input type="hidden" name="userId" value={user.userId} />
+      <label className="flex w-full flex-col gap-1 text-xs font-medium">
+        Role
+        {/* Keyed on the saved role for the same reason as the approver select. */}
+        <select
+          key={user.role}
+          aria-label={`Role for ${user.fullName}`}
+          className="field-control text-sm font-normal"
+          defaultValue={user.role}
+          disabled={isCurrentUser}
+          name="role"
+          required
+        >
+          {appRoles.map((role) => (
+            <option key={role} value={role}>
+              {roleLabels[role]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <SubmitButton disabled={isCurrentUser} size="sm" variant="outline">
+        Save role
+      </SubmitButton>
+      {isCurrentUser && (
+        <p className="text-xs text-muted-foreground">
+          You cannot change your own role.
+        </p>
+      )}
+      <FormMessage result={result} />
+    </form>
+  );
+}
+
+function PasswordResetForm({ user }: { user: UserDirectoryRow }) {
+  const [result, formAction] = useActionState(resetUserPasswordAction, null);
+
+  return (
+    <form
+      action={formAction}
+      className="flex flex-col items-start gap-2"
+      onSubmit={(event) => {
+        const confirmed = window.confirm(
+          `Reset the password for ${user.fullName}? The new password takes effect immediately.`,
+        );
+
+        if (!confirmed) {
+          event.preventDefault();
+        }
+      }}
+    >
+      <input type="hidden" name="userId" value={user.userId} />
+      <label className="flex w-full flex-col gap-1 text-xs font-medium">
+        Temporary password
+        <input
+          aria-label={`Temporary password for ${user.fullName}`}
+          autoComplete="new-password"
+          className="field-control text-sm font-normal"
+          minLength={8}
+          name="temporaryPassword"
+          required
+          type="password"
+        />
+      </label>
+      <SubmitButton size="sm" variant="outline">
+        Reset password
+      </SubmitButton>
+      <FormMessage result={result} />
+    </form>
+  );
+}
+
+function UserStatusForm({
+  user,
+  currentUserId,
+}: {
+  user: UserDirectoryRow;
+  currentUserId: number;
+}) {
+  return user.isActive ? (
+    <DeactivateForm user={user} currentUserId={currentUserId} />
+  ) : (
+    <ReactivateForm user={user} />
+  );
+}
+
+function DeactivateForm({
+  user,
+  currentUserId,
+}: {
+  user: UserDirectoryRow;
+  currentUserId: number;
+}) {
+  const [result, formAction] = useActionState(deactivateUserAction, null);
+  const isCurrentUser = user.userId === currentUserId;
+
+  return (
+    <form
+      action={formAction}
+      className="flex flex-col items-start gap-2"
+      onSubmit={(event) => {
+        const confirmed = window.confirm(
+          `Deactivate the account for ${user.fullName}? They will not be able to sign in.`,
+        );
+
+        if (!confirmed) {
+          event.preventDefault();
+        }
+      }}
+    >
+      <input type="hidden" name="userId" value={user.userId} />
+      <SubmitButton disabled={isCurrentUser} size="sm" variant="destructive">
+        Deactivate account
+      </SubmitButton>
+      {isCurrentUser && (
+        <p className="text-xs text-muted-foreground">You cannot deactivate your own account.</p>
+      )}
+      <FormMessage result={result} />
+    </form>
+  );
+}
+
+function ReactivateForm({ user }: { user: UserDirectoryRow }) {
+  const [result, formAction] = useActionState(reactivateUserAction, null);
+
+  return (
+    <form action={formAction} className="flex flex-col items-start gap-2">
+      <input type="hidden" name="userId" value={user.userId} />
+      <SubmitButton size="sm" variant="outline">
+        Reactivate account
+      </SubmitButton>
+      <FormMessage result={result} />
+    </form>
   );
 }

@@ -52,6 +52,7 @@ describeWithDatabase("user directory service", () => {
       email: "requester@rcwheels.test",
       role: "requester",
       isActive: false,
+      approverId: users.requisition_approver.userId,
       approverName: users.requisition_approver.fullName,
     });
     expect(requester).not.toHaveProperty("authUserId");

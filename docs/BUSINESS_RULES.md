@@ -62,8 +62,8 @@ flowchart TD
 | BR-AC-04 | An action or screen refused for role reasons is blocked and written to the audit log. | Plan rule 12 | Built |
 | BR-AC-05 | Mechanics have their own accounts and sign their own Acknowledgement Receipts. | Decision 2 | Built |
 | BR-AC-06 | A user cannot approve their own requisition, PO, or stock count. | Plan rule 11 | Built |
-| BR-AC-07 | Each requester has an assigned approver, and requests route to that person. The approver is a manager, department head, or boss. | Decision 6 | Built for routing; assignment waits on account administration (BR-AC-08) |
-| BR-AC-08 | Only the system administrator creates accounts, assigns roles, and deactivates users. A deactivated user cannot sign in, and their history stays. | Proposed | Planned for account administration; view-only user list is built; a deactivated user already cannot sign in |
+| BR-AC-07 | A requester must have an assigned Requisition Approver (manager, department head, or boss) to submit or resubmit an RF, and requests route to that person. Only an active Requisition Approver can be assigned, and users cannot be assigned to themselves. A Requisition Approver with assigned people cannot be deactivated or moved to another role. | Decision 6; account-management decision | Built |
+| BR-AC-08 | Only the system administrator creates accounts, assigns and changes roles, assigns Requisition Approvers, deactivates or reactivates accounts, and resets passwords to administrator-entered temporary passwords. A deactivated user cannot sign in, and their history stays. The administrator cannot deactivate their own account or change their own role. | Account-management decision | Built |
 | BR-AC-09 | Credentials are owned by Supabase Auth. The system stores no passwords. | Technical approach | Built |
 
 ### Who may do what

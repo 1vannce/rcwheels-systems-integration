@@ -33,6 +33,14 @@ export {
 } from "./services/notification.service";
 export { listUserNamesService } from "./services/user.service";
 export { listUsersService } from "./services/user-directory.service";
+export {
+  changeUserRoleService,
+  createUserService,
+  deactivateUserService,
+  reactivateUserService,
+  resetUserPasswordService,
+  setUserApproverService,
+} from "./services/user-management.service";
 export { getVisibleScreensForRole, roleCanAccessScreen } from "./services/role-access.service";
 export {
   getCurrentUser,
