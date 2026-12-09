@@ -3,15 +3,19 @@
 import { revalidatePath } from "next/cache";
 
 import {
+  changeUserRoleSchema,
   createUserSchema,
+  resetUserPasswordSchema,
   setUserApproverSchema,
   userManagementSchema,
 } from "../schemas/user-management.schema";
 import { actionFailure } from "../services/action-result.service";
 import {
+  changeUserRoleService,
   createUserService,
   deactivateUserService,
   reactivateUserService,
+  resetUserPasswordService,
   setUserApproverService,
 } from "../services/user-management.service";
 import { requireRole } from "../services/session.service";
@@ -69,6 +73,58 @@ export async function setUserApproverAction(
 
   revalidatePath("/admin/users");
   return { ok: true, message: "Assigned Requisition Approver updated." };
+}
+
+export async function changeUserRoleAction(
+  _previous: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const actor = await requireRole(adminRoles, "users.role.change");
+  const parsed = changeUserRoleSchema.safeParse({
+    userId: formData.get("userId"),
+    role: formData.get("role"),
+  });
+
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0].message };
+  }
+
+  try {
+    await changeUserRoleService(actor, parsed.data.userId, parsed.data.role);
+  } catch (error) {
+    return actionFailure(error);
+  }
+
+  revalidatePath("/admin/users");
+  return { ok: true, message: "User role updated." };
+}
+
+export async function resetUserPasswordAction(
+  _previous: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const actor = await requireRole(adminRoles, "users.password.reset");
+  const parsed = resetUserPasswordSchema.safeParse({
+    userId: formData.get("userId"),
+    temporaryPassword: formData.get("temporaryPassword"),
+  });
+
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0].message };
+  }
+
+  try {
+    await resetUserPasswordService(
+      actor,
+      parsed.data.userId,
+      parsed.data.temporaryPassword,
+    );
+  } catch (error) {
+    return actionFailure(error);
+  }
+
+  revalidatePath("/admin/users");
+  return { ok: true, message: "Temporary password reset." };
 }
 
 export async function deactivateUserAction(

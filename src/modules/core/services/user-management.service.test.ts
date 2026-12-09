@@ -14,27 +14,38 @@ const database = vi.hoisted(() => {
 });
 
 const repositories = vi.hoisted(() => ({
+  findRoleIdByName: vi.fn(),
   lockUsersForManagement: vi.fn(),
   countAssignedUsers: vi.fn(),
-  updateUserApprover: vi.fn(),
   updateUserActive: vi.fn(),
+  updateUserApprover: vi.fn(),
+  updateUserRole: vi.fn(),
   insertAuditEntry: vi.fn(),
 }));
 
+const authAdmin = vi.hoisted(() => ({ updateUserById: vi.fn() }));
+
 vi.mock("@/db", () => ({ db: database.db }));
+vi.mock("@/lib/admin", () => ({
+  createAdminClient: () => ({ auth: { admin: authAdmin } }),
+}));
 vi.mock("../repositories/user.repository", () => ({
+  findRoleIdByName: repositories.findRoleIdByName,
   lockUsersForManagement: repositories.lockUsersForManagement,
   countAssignedUsers: repositories.countAssignedUsers,
-  updateUserApprover: repositories.updateUserApprover,
   updateUserActive: repositories.updateUserActive,
+  updateUserApprover: repositories.updateUserApprover,
+  updateUserRole: repositories.updateUserRole,
 }));
 vi.mock("../repositories/audit.repository", () => ({
   insertAuditEntry: repositories.insertAuditEntry,
 }));
 
 import {
+  changeUserRoleService,
   deactivateUserService,
   reactivateUserService,
+  resetUserPasswordService,
   setUserApproverService,
 } from "./user-management.service";
 
@@ -58,6 +69,7 @@ function managedUser(
 ): UserManagementState {
   return {
     userId,
+    authUserId: `auth-user-${userId}`,
     role,
     approverId: options.approverId ?? null,
     isActive: options.isActive ?? true,
@@ -69,6 +81,11 @@ beforeEach(() => {
   database.transaction.mockImplementation(
     async (callback: (transaction: Tx) => Promise<unknown>) => callback(tx),
   );
+  repositories.findRoleIdByName.mockResolvedValue(5);
+  authAdmin.updateUserById.mockResolvedValue({
+    data: { user: { id: "auth-user-2" } },
+    error: null,
+  });
 });
 
 describe("setUserApproverService", () => {
@@ -150,6 +167,159 @@ describe("setUserApproverService", () => {
       expect.objectContaining({
         actorUserId: requester.userId,
         action: "blocked:users.approver.set",
+      }),
+    );
+  });
+});
+
+describe("role management", () => {
+  it("changes a user's role and audits the previous and new roles", async () => {
+    repositories.lockUsersForManagement.mockResolvedValue([
+      managedUser(2, "requester"),
+    ]);
+
+    await changeUserRoleService(administrator, 2, "inventory_manager");
+
+    expect(repositories.updateUserRole).toHaveBeenCalledWith(tx, 2, 5);
+    expect(repositories.insertAuditEntry).toHaveBeenCalledWith(tx, {
+      actorUserId: administrator.userId,
+      entityType: "users",
+      entityId: 2,
+      action: "users.role.change",
+      changeDetails: JSON.stringify({
+        fromRole: "requester",
+        toRole: "inventory_manager",
+      }),
+    });
+  });
+
+  it("does not allow the administrator to change their own role", async () => {
+    repositories.lockUsersForManagement.mockResolvedValue([
+      managedUser(administrator.userId, "system_administrator"),
+    ]);
+
+    await expect(
+      changeUserRoleService(administrator, administrator.userId, "requester"),
+    ).rejects.toThrow("You cannot change your own role.");
+
+    expect(repositories.updateUserRole).not.toHaveBeenCalled();
+    expect(repositories.insertAuditEntry).toHaveBeenCalledWith(
+      database.db,
+      expect.objectContaining({ action: "blocked:users.role.change" }),
+    );
+  });
+
+  it("keeps assigned Requisition Approvers in their role", async () => {
+    repositories.lockUsersForManagement.mockResolvedValue([
+      managedUser(3, "requisition_approver"),
+    ]);
+    repositories.countAssignedUsers.mockResolvedValue(2);
+
+    await expect(
+      changeUserRoleService(administrator, 3, "inventory_manager"),
+    ).rejects.toThrow(
+      "Reassign 2 people to another Requisition Approver before changing this role.",
+    );
+
+    expect(repositories.findRoleIdByName).not.toHaveBeenCalled();
+    expect(repositories.updateUserRole).not.toHaveBeenCalled();
+    expect(repositories.insertAuditEntry).toHaveBeenCalledWith(
+      database.db,
+      expect.objectContaining({ action: "blocked:users.role.change" }),
+    );
+  });
+
+  it("refuses a non-administrator and audits the refusal", async () => {
+    const requester = makeUser(4, "requester");
+
+    await expect(
+      changeUserRoleService(requester, 2, "inventory_manager"),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+
+    expect(database.transaction).not.toHaveBeenCalled();
+    expect(repositories.updateUserRole).not.toHaveBeenCalled();
+    expect(repositories.insertAuditEntry).toHaveBeenCalledWith(
+      database.db,
+      expect.objectContaining({
+        actorUserId: requester.userId,
+        action: "blocked:users.role.change",
+      }),
+    );
+  });
+});
+
+describe("password reset", () => {
+  const temporaryPassword = "temporary-password-123";
+
+  it("updates the Supabase Auth password and audits without storing the password", async () => {
+    repositories.lockUsersForManagement.mockResolvedValue([
+      managedUser(2, "requester"),
+    ]);
+
+    await resetUserPasswordService(administrator, 2, temporaryPassword);
+
+    expect(authAdmin.updateUserById).toHaveBeenCalledWith("auth-user-2", {
+      password: temporaryPassword,
+    });
+    expect(repositories.insertAuditEntry).toHaveBeenCalledWith(tx, {
+      actorUserId: administrator.userId,
+      entityType: "users",
+      entityId: 2,
+      action: "users.password.reset",
+      changeDetails: JSON.stringify({ passwordReset: true }),
+    });
+    expect(JSON.stringify(repositories.insertAuditEntry.mock.calls)).not.toContain(
+      temporaryPassword,
+    );
+  });
+
+  it("records a safe failure and does not expose provider details or the password", async () => {
+    repositories.lockUsersForManagement.mockResolvedValue([
+      managedUser(2, "requester"),
+    ]);
+    authAdmin.updateUserById.mockResolvedValue({
+      data: { user: null },
+      error: new Error(`provider rejected ${temporaryPassword}`),
+    });
+
+    await expect(
+      resetUserPasswordService(administrator, 2, temporaryPassword),
+    ).rejects.toMatchObject({
+      name: "InvalidInputError",
+      message: "Could not reset the password. Please try again.",
+    });
+
+    expect(authAdmin.updateUserById).toHaveBeenCalledWith("auth-user-2", {
+      password: temporaryPassword,
+    });
+    expect(repositories.insertAuditEntry).toHaveBeenCalledWith(database.db, {
+      actorUserId: administrator.userId,
+      entityType: "users",
+      entityId: 2,
+      action: "users.password.reset.failed",
+      changeDetails: JSON.stringify({
+        reason: "authentication_password_update_failed",
+      }),
+    });
+    expect(JSON.stringify(repositories.insertAuditEntry.mock.calls)).not.toContain(
+      temporaryPassword,
+    );
+  });
+
+  it("refuses a non-administrator before calling Supabase Auth", async () => {
+    const requester = makeUser(4, "requester");
+
+    await expect(
+      resetUserPasswordService(requester, 2, temporaryPassword),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+
+    expect(database.transaction).not.toHaveBeenCalled();
+    expect(authAdmin.updateUserById).not.toHaveBeenCalled();
+    expect(repositories.insertAuditEntry).toHaveBeenCalledWith(
+      database.db,
+      expect.objectContaining({
+        actorUserId: requester.userId,
+        action: "blocked:users.password.reset",
       }),
     );
   });

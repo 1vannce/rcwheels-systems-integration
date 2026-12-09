@@ -11,9 +11,11 @@ import {
   lockUsersForManagement,
   updateUserActive,
   updateUserApprover,
+  updateUserRole,
 } from "../repositories/user.repository";
 import type { CreateUserInput } from "../schemas/user-management.schema";
 import { BlockedActionError, InvalidInputError } from "../types/error.type";
+import type { AppRole } from "../types/role.type";
 import type { AppUser } from "../types/user.type";
 import { recordAudit, runBusinessEvent } from "./audit.service";
 import { authorizeRole } from "./authorization.service";
@@ -24,6 +26,8 @@ type ManagementAction =
   | "users.create"
   | "users.approver.set"
   | "users.approver.clear"
+  | "users.role.change"
+  | "users.password.reset"
   | "users.deactivate"
   | "users.reactivate";
 
@@ -260,6 +264,59 @@ export async function setUserApproverService(
   });
 }
 
+export async function changeUserRoleService(
+  actor: AppUser,
+  userId: number,
+  role: AppRole,
+): Promise<void> {
+  const action = "users.role.change";
+  await authorizeRole(actor, adminRoles, action);
+
+  await runBusinessEvent(actor.userId, async (tx) => {
+    const [target] = await lockUsersForManagement(tx, [userId]);
+
+    if (!target) {
+      blockChange("User account not found.", userId, action);
+    }
+
+    if (userId === actor.userId) {
+      blockChange("You cannot change your own role.", userId, action);
+    }
+
+    if (
+      target.role === "requisition_approver" &&
+      role !== "requisition_approver"
+    ) {
+      const assignedCount = await countAssignedUsers(tx, userId);
+
+      if (assignedCount > 0) {
+        const people = assignedCount === 1 ? "person" : "people";
+        blockChange(
+          `Reassign ${assignedCount} ${people} to another Requisition Approver before changing this role.`,
+          userId,
+          action,
+          { assignedUsers: assignedCount },
+        );
+      }
+    }
+
+    const roleId = await findRoleIdByName(tx, role);
+
+    if (roleId === null) {
+      throw new InvalidInputError("Choose a valid role.");
+    }
+
+    await updateUserRole(tx, userId, roleId);
+    await recordAudit(tx, {
+      actorUserId: actor.userId,
+      entityType: "users",
+      entityId: userId,
+      action,
+      details: { fromRole: target.role, toRole: role },
+    });
+  });
+}
+
 export async function deactivateUserService(
   actor: AppUser,
   userId: number,
@@ -326,4 +383,56 @@ export async function reactivateUserService(
       details: { isActive: true },
     });
   });
+}
+
+export async function resetUserPasswordService(
+  actor: AppUser,
+  userId: number,
+  temporaryPassword: string,
+): Promise<void> {
+  const action = "users.password.reset";
+  await authorizeRole(actor, adminRoles, action);
+
+  const authUserId = await runBusinessEvent(actor.userId, async (tx) => {
+    const [target] = await lockUsersForManagement(tx, [userId]);
+
+    if (!target) {
+      blockChange("User account not found.", userId, action);
+    }
+
+    return target.authUserId;
+  });
+
+  try {
+    const { data, error } = await createAdminClient().auth.admin.updateUserById(
+      authUserId,
+      { password: temporaryPassword },
+    );
+
+    if (error || !data.user) {
+      throw new Error("Authentication password update failed.");
+    }
+  } catch {
+    await recordAudit(db, {
+      actorUserId: actor.userId,
+      entityType: "users",
+      entityId: userId,
+      action: "users.password.reset.failed",
+      details: { reason: "authentication_password_update_failed" },
+    });
+
+    throw new InvalidInputError(
+      "Could not reset the password. Please try again.",
+    );
+  }
+
+  await runBusinessEvent(actor.userId, (tx) =>
+    recordAudit(tx, {
+      actorUserId: actor.userId,
+      entityType: "users",
+      entityId: userId,
+      action,
+      details: { passwordReset: true },
+    }),
+  );
 }

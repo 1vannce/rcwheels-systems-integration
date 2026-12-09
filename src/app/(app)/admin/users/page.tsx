@@ -15,7 +15,7 @@ export default async function UsersPage() {
     <>
       <PageHeader
         title="Users"
-        description="Create accounts, manage assigned Requisition Approvers, and activate or deactivate user accounts."
+        description="Create accounts, manage roles and assigned Requisition Approvers, reset passwords, and activate or deactivate accounts."
       />
       <UserCreateForm users={users} />
       <UserDirectoryTable users={users} currentUserId={user.userId} />

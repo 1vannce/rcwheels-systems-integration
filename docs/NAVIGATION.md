@@ -32,7 +32,7 @@ Reading order that avoids confusion:
 | --- | --- | --- |
 | Schema, migrations, seed | Schema and migrations defined locally; the hosted DB still needs migrations 0007 and 0008 | `src/db/schema/*`, `drizzle/*.sql`, `src/db/seed.ts` |
 | Login, roles, screens, audit, notifications, attachments | Done (Phase 1) | `src/modules/core/`, `src/app/login`, `src/app/(app)/layout.tsx` |
-| Admin: users | View-only user list built; account administration remains planned (BR-AC-08) | `src/app/(app)/admin/users/page.tsx`, `src/modules/core/components/user-directory-table.tsx` |
+| Admin: users | Account management built: create accounts, assign Requisition Approvers, change roles, reset passwords, and activate or deactivate accounts (BR-AC-08) | `src/app/(app)/admin/users/page.tsx`, `src/modules/core/components/user-directory-table.tsx`, `src/modules/core/components/user-create-form.tsx` |
 | Inventory: items, stock, adjustments, sales deductions | Done (Phase 2), DB-backed tests exist | `src/modules/inventory/`, `src/app/(app)/inventory/`, `src/db/schema/inventory.ts` |
 | Requisition (RF, approval, reserve, AR, dispatch) | **Phase 3 built** — see [REQUISITION_MODULE.md](REQUISITION_MODULE.md) | `src/modules/requisition/`, screens under `src/app/(app)/requisitions/` and `.../inventory/` |
 | Purchasing | **Phase 5 built plus supplier quotes and Connector G follow-up** — PR queue with committed/remaining demand, reopened markers and `Cancel PR`; PR quote workspace and comparison; PO editor pre-filled from a quote with delivery fee; source quote stored on each PO version; Accounting review with quote/source context and SDR cancellation context; open PO follow-up | `src/modules/purchasing/`, screens under `src/app/(app)/purchasing/` |

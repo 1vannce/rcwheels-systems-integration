@@ -7,11 +7,13 @@ import { FormMessage } from "@/components/ui/form-message";
 import { SubmitButton } from "@/components/ui/submit-button";
 
 import {
+  changeUserRoleAction,
   deactivateUserAction,
   reactivateUserAction,
+  resetUserPasswordAction,
   setUserApproverAction,
 } from "../actions/user-management.actions";
-import { roleLabels } from "../types/role.type";
+import { appRoles, roleLabels } from "../types/role.type";
 import type { UserDirectoryRow } from "../types/user.type";
 
 export function UserDirectoryTable({
@@ -38,7 +40,7 @@ export function UserDirectoryTable({
             <th className="px-3 py-2">Name</th>
             <th className="px-3 py-2">Email</th>
             <th className="px-3 py-2">Role</th>
-            <th className="px-3 py-2">Assigned approver</th>
+            <th className="px-3 py-2">Assigned Requisition Approver</th>
             <th className="px-3 py-2">Status</th>
             <th className="px-3 py-2">Account management</th>
           </tr>
@@ -52,8 +54,10 @@ export function UserDirectoryTable({
               <td className="px-3 py-2">{user.approverName ?? "None"}</td>
               <td className="px-3 py-2">{user.isActive ? "Active" : "Inactive"}</td>
               <td className="px-3 py-2 align-top">
-                <div className="flex min-w-64 flex-col gap-3">
+                <div className="flex min-w-72 flex-col gap-3">
+                  <RoleForm user={user} currentUserId={currentUserId} />
                   <ApproverForm user={user} users={users} />
+                  <PasswordResetForm user={user} />
                   <UserStatusForm user={user} currentUserId={currentUserId} />
                 </div>
               </td>
@@ -109,6 +113,87 @@ function ApproverForm({
       </label>
       <SubmitButton size="sm" variant="outline">
         Save approver
+      </SubmitButton>
+      <FormMessage result={result} />
+    </form>
+  );
+}
+
+function RoleForm({
+  user,
+  currentUserId,
+}: {
+  user: UserDirectoryRow;
+  currentUserId: number;
+}) {
+  const [result, formAction] = useActionState(changeUserRoleAction, null);
+  const isCurrentUser = user.userId === currentUserId;
+
+  return (
+    <form action={formAction} className="flex flex-col items-start gap-2">
+      <input type="hidden" name="userId" value={user.userId} />
+      <label className="flex w-full flex-col gap-1 text-xs font-medium">
+        Role
+        <select
+          aria-label={`Role for ${user.fullName}`}
+          className="field-control text-sm font-normal"
+          defaultValue={user.role}
+          disabled={isCurrentUser}
+          name="role"
+          required
+        >
+          {appRoles.map((role) => (
+            <option key={role} value={role}>
+              {roleLabels[role]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <SubmitButton disabled={isCurrentUser} size="sm" variant="outline">
+        Save role
+      </SubmitButton>
+      {isCurrentUser && (
+        <p className="text-xs text-muted-foreground">
+          You cannot change your own role.
+        </p>
+      )}
+      <FormMessage result={result} />
+    </form>
+  );
+}
+
+function PasswordResetForm({ user }: { user: UserDirectoryRow }) {
+  const [result, formAction] = useActionState(resetUserPasswordAction, null);
+
+  return (
+    <form
+      action={formAction}
+      className="flex flex-col items-start gap-2"
+      onSubmit={(event) => {
+        const confirmed = window.confirm(
+          `Reset the password for ${user.fullName}? The new password takes effect immediately.`,
+        );
+
+        if (!confirmed) {
+          event.preventDefault();
+        }
+      }}
+    >
+      <input type="hidden" name="userId" value={user.userId} />
+      <label className="flex w-full flex-col gap-1 text-xs font-medium">
+        Temporary password
+        <input
+          aria-label={`Temporary password for ${user.fullName}`}
+          autoComplete="new-password"
+          className="field-control text-sm font-normal"
+          minLength={8}
+          name="temporaryPassword"
+          required
+          type="password"
+        />
+      </label>
+      <SubmitButton size="sm" variant="outline">
+        Reset password
       </SubmitButton>
       <FormMessage result={result} />
     </form>

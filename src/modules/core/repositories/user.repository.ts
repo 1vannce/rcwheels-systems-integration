@@ -136,6 +136,7 @@ export async function findUserNamesByIds(
 
 export type UserManagementState = {
   userId: number;
+  authUserId: string;
   role: AppRole;
   approverId: number | null;
   isActive: boolean;
@@ -154,6 +155,7 @@ export async function lockUsersForManagement(
   return tx
     .select({
       userId: users.userId,
+      authUserId: users.authUserId,
       role: roles.roleName,
       approverId: users.approverId,
       isActive: users.isActive,
@@ -180,6 +182,14 @@ export async function updateUserApprover(
   approverId: number | null,
 ): Promise<void> {
   await tx.update(users).set({ approverId }).where(eq(users.userId, userId));
+}
+
+export async function updateUserRole(
+  tx: Tx,
+  userId: number,
+  roleId: number,
+): Promise<void> {
+  await tx.update(users).set({ roleId }).where(eq(users.userId, userId));
 }
 
 export async function updateUserActive(

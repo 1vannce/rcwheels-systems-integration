@@ -5,25 +5,31 @@ import { ForbiddenError } from "../types/error.type";
 import type { AppUser } from "../types/user.type";
 
 import {
+  changeUserRoleService,
   createUserService,
   deactivateUserService,
   reactivateUserService,
+  resetUserPasswordService,
   setUserApproverService,
 } from "../services/user-management.service";
 import { requireRole } from "../services/session.service";
 import {
+  changeUserRoleAction,
   createUserAction,
   deactivateUserAction,
   reactivateUserAction,
+  resetUserPasswordAction,
   setUserApproverAction,
 } from "./user-management.actions";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("../services/session.service", () => ({ requireRole: vi.fn() }));
 vi.mock("../services/user-management.service", () => ({
+  changeUserRoleService: vi.fn(),
   createUserService: vi.fn(),
   deactivateUserService: vi.fn(),
   reactivateUserService: vi.fn(),
+  resetUserPasswordService: vi.fn(),
   setUserApproverService: vi.fn(),
 }));
 
@@ -133,6 +139,69 @@ describe("user management actions", () => {
 
     expect(result.ok).toBe(false);
     expect(setUserApproverService).not.toHaveBeenCalled();
+  });
+
+  it("requires the system administrator and validates role changes", async () => {
+    const result = await changeUserRoleAction(
+      null,
+      form({ userId: "12", role: "requisition_approver" }),
+    );
+
+    expect(requireRole).toHaveBeenCalledWith(
+      ["system_administrator"],
+      "users.role.change",
+    );
+    expect(changeUserRoleService).toHaveBeenCalledWith(
+      administrator,
+      12,
+      "requisition_approver",
+    );
+    expect(result).toEqual({ ok: true, message: "User role updated." });
+    expect(revalidatePath).toHaveBeenCalledWith("/admin/users");
+  });
+
+  it("rejects an invalid role before calling the role service", async () => {
+    const result = await changeUserRoleAction(
+      null,
+      form({ userId: "12", role: "unknown_role" }),
+    );
+
+    expect(result.ok).toBe(false);
+    expect(changeUserRoleService).not.toHaveBeenCalled();
+  });
+
+  it("requires the system administrator and validates password resets without returning the password", async () => {
+    const temporaryPassword = "temporary-password-123";
+    const result = await resetUserPasswordAction(
+      null,
+      form({ userId: "12", temporaryPassword }),
+    );
+
+    expect(requireRole).toHaveBeenCalledWith(
+      ["system_administrator"],
+      "users.password.reset",
+    );
+    expect(resetUserPasswordService).toHaveBeenCalledWith(
+      administrator,
+      12,
+      temporaryPassword,
+    );
+    expect(result).toEqual({ ok: true, message: "Temporary password reset." });
+    expect(JSON.stringify(result)).not.toContain(temporaryPassword);
+    expect(revalidatePath).toHaveBeenCalledWith("/admin/users");
+  });
+
+  it("rejects a short password before calling the reset service", async () => {
+    const result = await resetUserPasswordAction(
+      null,
+      form({ userId: "12", temporaryPassword: "short" }),
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Temporary password must be at least 8 characters.",
+    });
+    expect(resetUserPasswordService).not.toHaveBeenCalled();
   });
 
   it("deactivates only the requested target using the session actor", async () => {
