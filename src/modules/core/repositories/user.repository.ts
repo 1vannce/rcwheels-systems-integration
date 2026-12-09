@@ -164,7 +164,10 @@ export async function lockUsersForManagement(
     .innerJoin(roles, eq(roles.roleId, users.roleId))
     .where(inArray(users.userId, ids))
     .orderBy(asc(users.userId))
-    .for("update");
+    // Lock only the user rows. A bare FOR UPDATE on this join would also lock
+    // the shared role rows, so two management events on different users could
+    // deadlock on a role row, and inserts that reference a role would wait.
+    .for("update", { of: users });
 }
 
 export async function countAssignedUsers(tx: Tx, approverId: number): Promise<number> {

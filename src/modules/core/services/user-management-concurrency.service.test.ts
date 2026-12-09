@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, expect, it } from "vitest";
 
 import { db } from "@/db";
@@ -10,6 +10,7 @@ import {
   resetDatabase,
 } from "@/test/db";
 
+import { lockUsersForManagement } from "../repositories/user.repository";
 import type { AppRole } from "../types/role.type";
 import type { AppUser } from "../types/user.type";
 import {
@@ -95,6 +96,37 @@ describeWithDatabase("user management with concurrent requests", () => {
 
     expectOneRefusedAsStale(results);
     expect(await activeAdministratorCount()).toBe(1);
+  });
+
+  it("locks only user rows, never the shared role rows", async () => {
+    await db.transaction(async (tx) => {
+      await lockUsersForManagement(tx, [people.system_administrator.userId]);
+
+      // A second connection must still be able to lock the role row at once.
+      await db.transaction(async (other) => {
+        await other.execute(sql`set local lock_timeout = '1s'`);
+        await other
+          .select({ roleId: roles.roleId })
+          .from(roles)
+          .where(eq(roles.roleName, "system_administrator"))
+          .for("update");
+      });
+    });
+  });
+
+  it("lets two administrators change the same user at once without a deadlock", async () => {
+    const target = people.requester.userId;
+    const approver = people.requisition_approver.userId;
+
+    const results = await Promise.allSettled([
+      setUserApproverService(people.system_administrator, target, approver),
+      changeUserRoleService(secondAdministrator, target, "inventory_custodian"),
+    ]);
+
+    expect(results).toEqual([
+      { status: "fulfilled", value: undefined },
+      { status: "fulfilled", value: undefined },
+    ]);
   });
 
   it("never both assigns a requester to an approver and deactivates that approver", async () => {

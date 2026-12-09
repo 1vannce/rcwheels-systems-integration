@@ -228,6 +228,17 @@ describe("createUserService", () => {
     ).not.toContain(input.temporaryPassword);
   });
 
+  it("keeps a specific refusal message after removing the new auth account", async () => {
+    repositories.findRoleIdByName.mockResolvedValue(null);
+
+    await expect(createUserService(administrator, input)).rejects.toThrow(
+      "Choose a valid role.",
+    );
+
+    expect(authAdmin.deleteUser).toHaveBeenCalledWith("new-auth-user-id");
+    expect(repositories.insertUserAccount).not.toHaveBeenCalled();
+  });
+
   it("refuses an administrator deactivated or demoted since the session check", async () => {
     repositories.lockUsersForManagement.mockResolvedValueOnce([
       { ...lockedAdministrator, isActive: false },

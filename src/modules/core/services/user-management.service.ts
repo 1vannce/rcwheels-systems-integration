@@ -256,7 +256,10 @@ export async function createUserService(
       );
     }
 
-    if (error instanceof BlockedActionError) {
+    if (
+      error instanceof BlockedActionError ||
+      error instanceof InvalidInputError
+    ) {
       throw error;
     }
 
