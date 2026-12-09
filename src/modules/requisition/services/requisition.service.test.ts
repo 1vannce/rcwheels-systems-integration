@@ -852,6 +852,25 @@ describeWithDatabase("requisition service", () => {
     expect(await onHand(itemId)).toBe("100.000");
   });
 
+  it("refuses a repeated line on an acknowledgement receipt", async () => {
+    const { requisitionId, line } = await approvedRequest("10");
+    await reserveRequisition(people.inventory_custodian, {
+      requisitionId,
+      lines: [{ requisitionLineId: line.requisitionLineId, quantity: "4" }],
+    });
+
+    await expect(
+      prepareAcknowledgementReceipt(people.inventory_custodian, {
+        requisitionId,
+        deliveryPersonnel: "Test Driver",
+        lines: [
+          { requisitionLineId: line.requisitionLineId, sentQty: "3" },
+          { requisitionLineId: line.requisitionLineId, sentQty: "3" },
+        ],
+      }),
+    ).rejects.toBeInstanceOf(BlockedActionError);
+  });
+
   it("blocks AR preparation and dispatch for a request that is not ready", async () => {
     const { requisitionId, line } = await submit("5").then(async (r) => ({
       requisitionId: r.requisitionId,
