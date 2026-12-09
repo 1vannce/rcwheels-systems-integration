@@ -12,6 +12,7 @@ import {
   updateUserActive,
   updateUserApprover,
   updateUserRole,
+  type UserManagementState,
 } from "../repositories/user.repository";
 import type { CreateUserInput } from "../schemas/user-management.schema";
 import { BlockedActionError, InvalidInputError } from "../types/error.type";
@@ -45,11 +46,75 @@ function blockChange(
   });
 }
 
+/**
+ * Locks the acting administrator's row with the target rows, in user ID order,
+ * and refuses if the actor is no longer an active System Administrator. The
+ * session check runs before the transaction, so another administrator could
+ * have deactivated or demoted the actor since. Because every management event
+ * locks its actor, two administrators acting on each other run one after the
+ * other, and the actor, who cannot change their own account, always remains an
+ * active administrator.
+ */
+async function lockForManagement(
+  tx: Tx,
+  actor: AppUser,
+  userIds: readonly number[],
+  action: ManagementAction,
+): Promise<UserManagementState[]> {
+  const lockedUsers = await lockUsersForManagement(tx, [
+    actor.userId,
+    ...userIds,
+  ]);
+  const lockedActor = lockedUsers.find((user) => user.userId === actor.userId);
+
+  if (
+    !lockedActor ||
+    !lockedActor.isActive ||
+    lockedActor.role !== "system_administrator"
+  ) {
+    blockChange(
+      "Your account can no longer manage users.",
+      actor.userId,
+      action,
+    );
+  }
+
+  return lockedUsers;
+}
+
+function assignedUsersMessage(assignedCount: number, change: string): string {
+  const people = assignedCount === 1 ? "person" : "people";
+
+  return `Reassign ${assignedCount} ${people} to another Requisition Approver before ${change}. Inactive accounts count too.`;
+}
+
+function createAdminClientOrFail(
+  failedAction: string,
+): ReturnType<typeof createAdminClient> {
+  try {
+    return createAdminClient();
+  } catch {
+    console.error(
+      `${failedAction}: the Supabase admin client is not configured (SUPABASE_SECRET_KEY).`,
+    );
+    throw new InvalidInputError(
+      "Account administration is not configured on this server.",
+    );
+  }
+}
+
 async function validateAccountCreation(
   tx: Tx,
+  actor: AppUser,
   email: string,
   approverId: number | null,
 ): Promise<void> {
+  const lockedUsers = await lockForManagement(
+    tx,
+    actor,
+    approverId === null ? [] : [approverId],
+    "users.create",
+  );
   const existingUser = await findUserByEmail(tx, email);
 
   if (existingUser) {
@@ -64,7 +129,7 @@ async function validateAccountCreation(
     return;
   }
 
-  const [approver] = await lockUsersForManagement(tx, [approverId]);
+  const approver = lockedUsers.find((user) => user.userId === approverId);
 
   if (
     !approver ||
@@ -101,14 +166,13 @@ export async function createUserService(
 
   const email = input.email.trim().toLowerCase();
   await runBusinessEvent(actor.userId, (tx) =>
-    validateAccountCreation(tx, email, input.approverId),
+    validateAccountCreation(tx, actor, email, input.approverId),
   );
 
-  let adminClient: ReturnType<typeof createAdminClient>;
+  const adminClient = createAdminClientOrFail(action);
   let authUserId: string;
 
   try {
-    adminClient = createAdminClient();
     const { data, error } = await adminClient.auth.admin.createUser({
       email,
       password: input.temporaryPassword,
@@ -134,7 +198,7 @@ export async function createUserService(
 
   try {
     await runBusinessEvent(actor.userId, async (tx) => {
-      await validateAccountCreation(tx, email, input.approverId);
+      await validateAccountCreation(tx, actor, email, input.approverId);
 
       const roleId = await findRoleIdByName(tx, input.role);
 
@@ -218,9 +282,11 @@ export async function setUserApproverService(
   await authorizeRole(actor, adminRoles, action);
 
   await runBusinessEvent(actor.userId, async (tx) => {
-    const lockedUsers = await lockUsersForManagement(
+    const lockedUsers = await lockForManagement(
       tx,
+      actor,
       approverId === null ? [userId] : [userId, approverId],
+      action,
     );
     const target = lockedUsers.find((user) => user.userId === userId);
 
@@ -273,7 +339,8 @@ export async function changeUserRoleService(
   await authorizeRole(actor, adminRoles, action);
 
   await runBusinessEvent(actor.userId, async (tx) => {
-    const [target] = await lockUsersForManagement(tx, [userId]);
+    const lockedUsers = await lockForManagement(tx, actor, [userId], action);
+    const target = lockedUsers.find((user) => user.userId === userId);
 
     if (!target) {
       blockChange("User account not found.", userId, action);
@@ -290,9 +357,8 @@ export async function changeUserRoleService(
       const assignedCount = await countAssignedUsers(tx, userId);
 
       if (assignedCount > 0) {
-        const people = assignedCount === 1 ? "person" : "people";
         blockChange(
-          `Reassign ${assignedCount} ${people} to another Requisition Approver before changing this role.`,
+          assignedUsersMessage(assignedCount, "changing this role"),
           userId,
           action,
           { assignedUsers: assignedCount },
@@ -325,7 +391,8 @@ export async function deactivateUserService(
   await authorizeRole(actor, adminRoles, action);
 
   await runBusinessEvent(actor.userId, async (tx) => {
-    const [target] = await lockUsersForManagement(tx, [userId]);
+    const lockedUsers = await lockForManagement(tx, actor, [userId], action);
+    const target = lockedUsers.find((user) => user.userId === userId);
 
     if (!target) {
       blockChange("User account not found.", userId, action);
@@ -339,9 +406,8 @@ export async function deactivateUserService(
       const assignedCount = await countAssignedUsers(tx, userId);
 
       if (assignedCount > 0) {
-        const people = assignedCount === 1 ? "person" : "people";
         blockChange(
-          `Reassign ${assignedCount} ${people} to another Requisition Approver before deactivating this account.`,
+          assignedUsersMessage(assignedCount, "deactivating this account"),
           userId,
           action,
           { assignedUsers: assignedCount },
@@ -368,7 +434,8 @@ export async function reactivateUserService(
   await authorizeRole(actor, adminRoles, action);
 
   await runBusinessEvent(actor.userId, async (tx) => {
-    const [target] = await lockUsersForManagement(tx, [userId]);
+    const lockedUsers = await lockForManagement(tx, actor, [userId], action);
+    const target = lockedUsers.find((user) => user.userId === userId);
 
     if (!target) {
       blockChange("User account not found.", userId, action);
@@ -394,7 +461,8 @@ export async function resetUserPasswordService(
   await authorizeRole(actor, adminRoles, action);
 
   const authUserId = await runBusinessEvent(actor.userId, async (tx) => {
-    const [target] = await lockUsersForManagement(tx, [userId]);
+    const lockedUsers = await lockForManagement(tx, actor, [userId], action);
+    const target = lockedUsers.find((user) => user.userId === userId);
 
     if (!target) {
       blockChange("User account not found.", userId, action);
@@ -403,8 +471,10 @@ export async function resetUserPasswordService(
     return target.authUserId;
   });
 
+  const adminClient = createAdminClientOrFail(action);
+
   try {
-    const { data, error } = await createAdminClient().auth.admin.updateUserById(
+    const { data, error } = await adminClient.auth.admin.updateUserById(
       authUserId,
       { password: temporaryPassword },
     );
@@ -426,13 +496,19 @@ export async function resetUserPasswordService(
     );
   }
 
-  await runBusinessEvent(actor.userId, (tx) =>
-    recordAudit(tx, {
+  // The new password is already live in Supabase Auth, so a failed audit write
+  // must not tell the administrator the reset failed.
+  try {
+    await recordAudit(db, {
       actorUserId: actor.userId,
       entityType: "users",
       entityId: userId,
       action,
       details: { passwordReset: true },
-    }),
-  );
+    });
+  } catch {
+    console.error(
+      `${action}: the password was reset for user ${userId}, but the audit entry could not be written.`,
+    );
+  }
 }

@@ -76,6 +76,14 @@ function managedUser(
   };
 }
 
+/** The rows a management event locks: always the acting administrator, then the targets. */
+function lockUsers(
+  targets: UserManagementState[],
+  actorState = managedUser(administrator.userId, "system_administrator"),
+): void {
+  repositories.lockUsersForManagement.mockResolvedValue([actorState, ...targets]);
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   database.transaction.mockImplementation(
@@ -90,7 +98,7 @@ beforeEach(() => {
 
 describe("setUserApproverService", () => {
   it("assigns an active Requisition Approver and audits in the transaction", async () => {
-    repositories.lockUsersForManagement.mockResolvedValue([
+    lockUsers([
       managedUser(2, "requester"),
       managedUser(3, "requisition_approver"),
     ]);
@@ -108,7 +116,7 @@ describe("setUserApproverService", () => {
   });
 
   it("clears an assigned Requisition Approver and audits the change", async () => {
-    repositories.lockUsersForManagement.mockResolvedValue([
+    lockUsers([
       managedUser(2, "requester", { approverId: 3 }),
     ]);
 
@@ -125,7 +133,7 @@ describe("setUserApproverService", () => {
   });
 
   it("does not allow assigning a user to themselves", async () => {
-    repositories.lockUsersForManagement.mockResolvedValue([managedUser(2, "requester")]);
+    lockUsers([managedUser(2, "requester")]);
 
     await expect(setUserApproverService(administrator, 2, 2)).rejects.toThrow(
       "A user cannot be their own Requisition Approver.",
@@ -142,7 +150,7 @@ describe("setUserApproverService", () => {
     ["inactive", managedUser(3, "requisition_approver", { isActive: false })],
     ["not a Requisition Approver", managedUser(3, "inventory_manager")],
   ])("rejects an approver who is %s", async (_reason, approver) => {
-    repositories.lockUsersForManagement.mockResolvedValue([
+    lockUsers([
       managedUser(2, "requester"),
       approver,
     ]);
@@ -174,7 +182,7 @@ describe("setUserApproverService", () => {
 
 describe("role management", () => {
   it("changes a user's role and audits the previous and new roles", async () => {
-    repositories.lockUsersForManagement.mockResolvedValue([
+    lockUsers([
       managedUser(2, "requester"),
     ]);
 
@@ -194,7 +202,7 @@ describe("role management", () => {
   });
 
   it("does not allow the administrator to change their own role", async () => {
-    repositories.lockUsersForManagement.mockResolvedValue([
+    lockUsers([
       managedUser(administrator.userId, "system_administrator"),
     ]);
 
@@ -210,7 +218,7 @@ describe("role management", () => {
   });
 
   it("keeps assigned Requisition Approvers in their role", async () => {
-    repositories.lockUsersForManagement.mockResolvedValue([
+    lockUsers([
       managedUser(3, "requisition_approver"),
     ]);
     repositories.countAssignedUsers.mockResolvedValue(2);
@@ -218,7 +226,7 @@ describe("role management", () => {
     await expect(
       changeUserRoleService(administrator, 3, "inventory_manager"),
     ).rejects.toThrow(
-      "Reassign 2 people to another Requisition Approver before changing this role.",
+      "Reassign 2 people to another Requisition Approver before changing this role. Inactive accounts count too.",
     );
 
     expect(repositories.findRoleIdByName).not.toHaveBeenCalled();
@@ -252,7 +260,7 @@ describe("password reset", () => {
   const temporaryPassword = "temporary-password-123";
 
   it("updates the Supabase Auth password and audits without storing the password", async () => {
-    repositories.lockUsersForManagement.mockResolvedValue([
+    lockUsers([
       managedUser(2, "requester"),
     ]);
 
@@ -261,7 +269,7 @@ describe("password reset", () => {
     expect(authAdmin.updateUserById).toHaveBeenCalledWith("auth-user-2", {
       password: temporaryPassword,
     });
-    expect(repositories.insertAuditEntry).toHaveBeenCalledWith(tx, {
+    expect(repositories.insertAuditEntry).toHaveBeenCalledWith(database.db, {
       actorUserId: administrator.userId,
       entityType: "users",
       entityId: 2,
@@ -273,8 +281,23 @@ describe("password reset", () => {
     );
   });
 
+  it("reports success when the password changed but the audit write failed", async () => {
+    lockUsers([managedUser(2, "requester")]);
+    repositories.insertAuditEntry.mockRejectedValueOnce(new Error("database blip"));
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(
+      resetUserPasswordService(administrator, 2, temporaryPassword),
+    ).resolves.toBeUndefined();
+
+    expect(authAdmin.updateUserById).toHaveBeenCalledOnce();
+    expect(consoleError).toHaveBeenCalledOnce();
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain(temporaryPassword);
+    consoleError.mockRestore();
+  });
+
   it("records a safe failure and does not expose provider details or the password", async () => {
-    repositories.lockUsersForManagement.mockResolvedValue([
+    lockUsers([
       managedUser(2, "requester"),
     ]);
     authAdmin.updateUserById.mockResolvedValue({
@@ -325,9 +348,60 @@ describe("password reset", () => {
   });
 });
 
+describe("acting administrator re-check", () => {
+  it.each([
+    ["deactivated", managedUser(administrator.userId, "system_administrator", { isActive: false })],
+    ["demoted", managedUser(administrator.userId, "requester")],
+  ])(
+    "refuses an administrator %s since the session check, so two administrators cannot remove each other",
+    async (_reason, actorState) => {
+      lockUsers([managedUser(2, "system_administrator")], actorState);
+
+      await expect(deactivateUserService(administrator, 2)).rejects.toThrow(
+        "Your account can no longer manage users.",
+      );
+      await expect(
+        changeUserRoleService(administrator, 2, "requester"),
+      ).rejects.toThrow("Your account can no longer manage users.");
+
+      expect(repositories.updateUserActive).not.toHaveBeenCalled();
+      expect(repositories.updateUserRole).not.toHaveBeenCalled();
+      expect(repositories.insertAuditEntry).toHaveBeenCalledWith(
+        database.db,
+        expect.objectContaining({ action: "blocked:users.deactivate" }),
+      );
+    },
+  );
+
+  it("locks the acting administrator together with the target", async () => {
+    lockUsers([managedUser(2, "system_administrator")]);
+
+    await deactivateUserService(administrator, 2);
+
+    expect(repositories.lockUsersForManagement).toHaveBeenCalledWith(tx, [
+      administrator.userId,
+      2,
+    ]);
+    expect(repositories.updateUserActive).toHaveBeenCalledWith(tx, 2, false);
+  });
+
+  it("does not reset a password for a stale administrator", async () => {
+    lockUsers(
+      [managedUser(2, "requester")],
+      managedUser(administrator.userId, "system_administrator", { isActive: false }),
+    );
+
+    await expect(
+      resetUserPasswordService(administrator, 2, "temporary-password-123"),
+    ).rejects.toThrow("Your account can no longer manage users.");
+
+    expect(authAdmin.updateUserById).not.toHaveBeenCalled();
+  });
+});
+
 describe("account activation", () => {
   it("does not allow the administrator to deactivate themselves", async () => {
-    repositories.lockUsersForManagement.mockResolvedValue([
+    lockUsers([
       managedUser(administrator.userId, "system_administrator"),
     ]);
 
@@ -339,13 +413,13 @@ describe("account activation", () => {
   });
 
   it("reports how many people must be reassigned before deactivating an approver", async () => {
-    repositories.lockUsersForManagement.mockResolvedValue([
+    lockUsers([
       managedUser(3, "requisition_approver"),
     ]);
     repositories.countAssignedUsers.mockResolvedValue(4);
 
     await expect(deactivateUserService(administrator, 3)).rejects.toThrow(
-      "Reassign 4 people to another Requisition Approver before deactivating this account.",
+      "Reassign 4 people to another Requisition Approver before deactivating this account. Inactive accounts count too.",
     );
 
     expect(repositories.updateUserActive).not.toHaveBeenCalled();
@@ -355,7 +429,7 @@ describe("account activation", () => {
         action: "blocked:users.deactivate",
         changeDetails: JSON.stringify({
           reason:
-            "Reassign 4 people to another Requisition Approver before deactivating this account.",
+            "Reassign 4 people to another Requisition Approver before deactivating this account. Inactive accounts count too.",
           assignedUsers: 4,
         }),
       }),
@@ -363,7 +437,7 @@ describe("account activation", () => {
   });
 
   it("deactivates a user without assigned people and records the actor", async () => {
-    repositories.lockUsersForManagement.mockResolvedValue([
+    lockUsers([
       managedUser(2, "requester"),
     ]);
 
@@ -381,7 +455,7 @@ describe("account activation", () => {
   });
 
   it("reactivates an inactive user and records the actor", async () => {
-    repositories.lockUsersForManagement.mockResolvedValue([
+    lockUsers([
       managedUser(2, "requester", { isActive: false }),
     ]);
 
