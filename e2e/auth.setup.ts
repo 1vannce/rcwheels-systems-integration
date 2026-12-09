@@ -6,8 +6,8 @@ import { roleEmails, roleStatePath, seededRoles } from "./fixtures/auth";
 
 const password = process.env.SEED_USER_PASSWORD;
 
-setup("authenticate seeded roles", async ({ browser }) => {
-  setup.skip(!password, "SEED_USER_PASSWORD is not set; skipping role login setup.");
+setup("authenticate seeded accounts", async ({ browser }) => {
+  setup.skip(!password, "SEED_USER_PASSWORD is not set; skipping account login setup.");
   setup.setTimeout(120_000);
 
   for (const role of seededRoles) {
@@ -21,6 +21,7 @@ setup("authenticate seeded roles", async ({ browser }) => {
     await page.getByLabel("Email").fill(roleEmails[role]);
     await page.getByLabel("Password").fill(password!);
     await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByLabel("Password").fill("");
 
     await expect(page).toHaveURL(/\/dashboard$/);
     await context.storageState({ path: statePath });
