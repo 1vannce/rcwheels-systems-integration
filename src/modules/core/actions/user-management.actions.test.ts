@@ -5,12 +5,14 @@ import { ForbiddenError } from "../types/error.type";
 import type { AppUser } from "../types/user.type";
 
 import {
+  createUserService,
   deactivateUserService,
   reactivateUserService,
   setUserApproverService,
 } from "../services/user-management.service";
 import { requireRole } from "../services/session.service";
 import {
+  createUserAction,
   deactivateUserAction,
   reactivateUserAction,
   setUserApproverAction,
@@ -19,6 +21,7 @@ import {
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("../services/session.service", () => ({ requireRole: vi.fn() }));
 vi.mock("../services/user-management.service", () => ({
+  createUserService: vi.fn(),
   deactivateUserService: vi.fn(),
   reactivateUserService: vi.fn(),
   setUserApproverService: vi.fn(),
@@ -48,6 +51,54 @@ beforeEach(() => {
 });
 
 describe("user management actions", () => {
+  it("requires the system administrator and validates new account fields", async () => {
+    const result = await createUserAction(
+      null,
+      form({
+        fullName: "New User",
+        email: " NEW.USER@example.com ",
+        role: "requester",
+        temporaryPassword: "temporary123",
+        isMechanic: "on",
+        approverId: "",
+      }),
+    );
+
+    expect(requireRole).toHaveBeenCalledWith(
+      ["system_administrator"],
+      "users.create",
+    );
+    expect(createUserService).toHaveBeenCalledWith(administrator, {
+      fullName: "New User",
+      email: "new.user@example.com",
+      role: "requester",
+      temporaryPassword: "temporary123",
+      isMechanic: true,
+      approverId: null,
+    });
+    expect(result).toEqual({ ok: true, message: "Account created." });
+    expect(revalidatePath).toHaveBeenCalledWith("/admin/users");
+  });
+
+  it("rejects an invalid temporary password before calling the service", async () => {
+    const result = await createUserAction(
+      null,
+      form({
+        fullName: "New User",
+        email: "new.user@example.com",
+        role: "requester",
+        temporaryPassword: "short",
+        approverId: "",
+      }),
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Temporary password must be at least 8 characters.",
+    });
+    expect(createUserService).not.toHaveBeenCalled();
+  });
+
   it("requires the system administrator and validates approver updates", async () => {
     const result = await setUserApproverAction(
       null,

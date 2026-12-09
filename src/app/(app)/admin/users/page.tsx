@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import PageHeader from "@/components/page-header";
 import { listUsersService, requireScreen } from "@/modules/core";
+import { UserCreateForm } from "@/modules/core/components/user-create-form";
 import { UserDirectoryTable } from "@/modules/core/components/user-directory-table";
 
 export const metadata: Metadata = { title: "Users" };
@@ -14,8 +15,9 @@ export default async function UsersPage() {
     <>
       <PageHeader
         title="Users"
-        description="Manage assigned Requisition Approvers and activate or deactivate user accounts."
+        description="Create accounts, manage assigned Requisition Approvers, and activate or deactivate user accounts."
       />
+      <UserCreateForm users={users} />
       <UserDirectoryTable users={users} currentUserId={user.userId} />
     </>
   );

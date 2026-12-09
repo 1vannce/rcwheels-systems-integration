@@ -2,9 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 
-import { setUserApproverSchema, userManagementSchema } from "../schemas/user-management.schema";
+import {
+  createUserSchema,
+  setUserApproverSchema,
+  userManagementSchema,
+} from "../schemas/user-management.schema";
 import { actionFailure } from "../services/action-result.service";
 import {
+  createUserService,
   deactivateUserService,
   reactivateUserService,
   setUserApproverService,
@@ -13,6 +18,34 @@ import { requireRole } from "../services/session.service";
 import type { ActionResult } from "../types/action-result.type";
 
 const adminRoles = ["system_administrator"] as const;
+
+export async function createUserAction(
+  _previous: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const actor = await requireRole(adminRoles, "users.create");
+  const parsed = createUserSchema.safeParse({
+    fullName: formData.get("fullName"),
+    email: formData.get("email"),
+    role: formData.get("role"),
+    temporaryPassword: formData.get("temporaryPassword"),
+    isMechanic: formData.get("isMechanic"),
+    approverId: formData.get("approverId") ?? "",
+  });
+
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0].message };
+  }
+
+  try {
+    await createUserService(actor, parsed.data);
+  } catch (error) {
+    return actionFailure(error);
+  }
+
+  revalidatePath("/admin/users");
+  return { ok: true, message: "Account created." };
+}
 
 export async function setUserApproverAction(
   _previous: ActionResult | null,

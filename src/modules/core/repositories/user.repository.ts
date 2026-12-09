@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, eq, inArray } from "drizzle-orm";
+import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import type { Tx } from "@/db";
@@ -45,6 +45,59 @@ export async function findActiveUserIdsByRoles(
     .where(and(inArray(roles.roleName, [...roleNames]), eq(users.isActive, true)));
 
   return rows.map((row) => row.userId);
+}
+
+export async function findUserByEmail(
+  tx: Tx,
+  email: string,
+): Promise<{ userId: number } | null> {
+  const [row] = await tx
+    .select({ userId: users.userId })
+    .from(users)
+    .where(sql`lower(${users.email}) = ${email.toLowerCase()}`)
+    .limit(1);
+
+  return row ?? null;
+}
+
+export async function findRoleIdByName(
+  tx: Tx,
+  roleName: AppRole,
+): Promise<number | null> {
+  const [row] = await tx
+    .select({ roleId: roles.roleId })
+    .from(roles)
+    .where(eq(roles.roleName, roleName))
+    .limit(1);
+
+  return row?.roleId ?? null;
+}
+
+export async function insertUserAccount(
+  tx: Tx,
+  account: {
+    authUserId: string;
+    email: string;
+    fullName: string;
+    roleId: number;
+    isMechanic: boolean;
+    approverId: number | null;
+  },
+): Promise<number | null> {
+  const [row] = await tx
+    .insert(users)
+    .values({
+      authUserId: account.authUserId,
+      email: account.email,
+      fullName: account.fullName,
+      roleId: account.roleId,
+      isMechanic: account.isMechanic,
+      approverId: account.approverId,
+      isActive: true,
+    })
+    .returning({ userId: users.userId });
+
+  return row?.userId ?? null;
 }
 
 export async function findUsers(tx: Tx): Promise<UserDirectoryRow[]> {

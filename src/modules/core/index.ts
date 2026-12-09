@@ -34,6 +34,7 @@ export {
 export { listUserNamesService } from "./services/user.service";
 export { listUsersService } from "./services/user-directory.service";
 export {
+  createUserService,
   deactivateUserService,
   reactivateUserService,
   setUserApproverService,

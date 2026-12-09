@@ -1,13 +1,19 @@
 import "server-only";
 
+import { db, type Tx } from "@/db";
+import { createAdminClient } from "@/lib/admin";
 
-import { BlockedActionError } from "../types/error.type";
 import {
   countAssignedUsers,
+  findRoleIdByName,
+  findUserByEmail,
+  insertUserAccount,
   lockUsersForManagement,
   updateUserActive,
   updateUserApprover,
 } from "../repositories/user.repository";
+import type { CreateUserInput } from "../schemas/user-management.schema";
+import { BlockedActionError, InvalidInputError } from "../types/error.type";
 import type { AppUser } from "../types/user.type";
 import { recordAudit, runBusinessEvent } from "./audit.service";
 import { authorizeRole } from "./authorization.service";
@@ -15,6 +21,7 @@ import { authorizeRole } from "./authorization.service";
 const adminRoles = ["system_administrator"] as const;
 
 type ManagementAction =
+  | "users.create"
   | "users.approver.set"
   | "users.approver.clear"
   | "users.deactivate"
@@ -34,12 +41,176 @@ function blockChange(
   });
 }
 
+async function validateAccountCreation(
+  tx: Tx,
+  email: string,
+  approverId: number | null,
+): Promise<void> {
+  const existingUser = await findUserByEmail(tx, email);
+
+  if (existingUser) {
+    blockChange(
+      "An account with this email already exists.",
+      existingUser.userId,
+      "users.create",
+    );
+  }
+
+  if (approverId === null) {
+    return;
+  }
+
+  const [approver] = await lockUsersForManagement(tx, [approverId]);
+
+  if (
+    !approver ||
+    !approver.isActive ||
+    approver.role !== "requisition_approver"
+  ) {
+    blockChange("Choose an active Requisition Approver.", 0, "users.create", {
+      approverId,
+    });
+  }
+}
+
+function recordAccountCreationFailure(
+  actor: AppUser,
+  email: string,
+  action: "users.create.failed" | "users.create.cleanup_failed",
+  reason: string,
+): Promise<void> {
+  return recordAudit(db, {
+    actorUserId: actor.userId,
+    entityType: "users",
+    entityId: 0,
+    action,
+    details: { email, reason },
+  });
+}
+
+export async function createUserService(
+  actor: AppUser,
+  input: CreateUserInput,
+): Promise<void> {
+  const action = "users.create";
+  await authorizeRole(actor, adminRoles, action);
+
+  const email = input.email.trim().toLowerCase();
+  await runBusinessEvent(actor.userId, (tx) =>
+    validateAccountCreation(tx, email, input.approverId),
+  );
+
+  let adminClient: ReturnType<typeof createAdminClient>;
+  let authUserId: string;
+
+  try {
+    adminClient = createAdminClient();
+    const { data, error } = await adminClient.auth.admin.createUser({
+      email,
+      password: input.temporaryPassword,
+      email_confirm: true,
+    });
+
+    if (error || !data.user) {
+      throw new Error("Authentication account creation failed.");
+    }
+
+    authUserId = data.user.id;
+  } catch {
+    await recordAccountCreationFailure(
+      actor,
+      email,
+      "users.create.failed",
+      "authentication_account_creation_failed",
+    );
+    throw new InvalidInputError(
+      "Could not create the authentication account. Check the email and try again.",
+    );
+  }
+
+  try {
+    await runBusinessEvent(actor.userId, async (tx) => {
+      await validateAccountCreation(tx, email, input.approverId);
+
+      const roleId = await findRoleIdByName(tx, input.role);
+
+      if (roleId === null) {
+        throw new InvalidInputError("Choose a valid role.");
+      }
+
+      const userId = await insertUserAccount(tx, {
+        authUserId,
+        email,
+        fullName: input.fullName,
+        roleId,
+        isMechanic: input.isMechanic,
+        approverId: input.approverId,
+      });
+
+      if (userId === null) {
+        throw new Error("The user profile was not returned after insertion.");
+      }
+
+      await recordAudit(tx, {
+        actorUserId: actor.userId,
+        entityType: "users",
+        entityId: userId,
+        action,
+        details: {
+          email,
+          fullName: input.fullName,
+          role: input.role,
+          isMechanic: input.isMechanic,
+          approverId: input.approverId,
+        },
+      });
+    });
+  } catch (error) {
+    let cleanupFailed = false;
+
+    try {
+      const { error: deleteError } =
+        await adminClient.auth.admin.deleteUser(authUserId);
+      cleanupFailed = Boolean(deleteError);
+    } catch {
+      cleanupFailed = true;
+    }
+
+    if (cleanupFailed) {
+      await recordAccountCreationFailure(
+        actor,
+        email,
+        "users.create.cleanup_failed",
+        "profile_creation_failed_and_auth_cleanup_failed",
+      );
+      throw new InvalidInputError(
+        "The user profile could not be saved and its authentication account could not be removed. Contact a system administrator.",
+      );
+    }
+
+    if (error instanceof BlockedActionError) {
+      throw error;
+    }
+
+    await recordAccountCreationFailure(
+      actor,
+      email,
+      "users.create.failed",
+      "profile_creation_failed",
+    );
+    throw new InvalidInputError(
+      "Could not create the account. Please try again.",
+    );
+  }
+}
+
 export async function setUserApproverService(
   actor: AppUser,
   userId: number,
   approverId: number | null,
 ): Promise<void> {
-  const action = approverId === null ? "users.approver.clear" : "users.approver.set";
+  const action =
+    approverId === null ? "users.approver.clear" : "users.approver.set";
   await authorizeRole(actor, adminRoles, action);
 
   await runBusinessEvent(actor.userId, async (tx) => {
@@ -55,14 +226,23 @@ export async function setUserApproverService(
 
     if (approverId !== null) {
       if (approverId === userId) {
-        blockChange("A user cannot be their own Requisition Approver.", userId, action, {
-          approverId,
-        });
+        blockChange(
+          "A user cannot be their own Requisition Approver.",
+          userId,
+          action,
+          {
+            approverId,
+          },
+        );
       }
 
       const approver = lockedUsers.find((user) => user.userId === approverId);
 
-      if (!approver || !approver.isActive || approver.role !== "requisition_approver") {
+      if (
+        !approver ||
+        !approver.isActive ||
+        approver.role !== "requisition_approver"
+      ) {
         blockChange("Choose an active Requisition Approver.", userId, action, {
           approverId,
         });
@@ -80,7 +260,10 @@ export async function setUserApproverService(
   });
 }
 
-export async function deactivateUserService(actor: AppUser, userId: number): Promise<void> {
+export async function deactivateUserService(
+  actor: AppUser,
+  userId: number,
+): Promise<void> {
   const action = "users.deactivate";
   await authorizeRole(actor, adminRoles, action);
 
@@ -120,7 +303,10 @@ export async function deactivateUserService(actor: AppUser, userId: number): Pro
   });
 }
 
-export async function reactivateUserService(actor: AppUser, userId: number): Promise<void> {
+export async function reactivateUserService(
+  actor: AppUser,
+  userId: number,
+): Promise<void> {
   const action = "users.reactivate";
   await authorizeRole(actor, adminRoles, action);
 
