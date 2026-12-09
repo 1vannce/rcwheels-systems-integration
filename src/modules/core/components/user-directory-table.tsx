@@ -92,7 +92,10 @@ function ApproverForm({
       <input type="hidden" name="userId" value={user.userId} />
       <label className="flex flex-col gap-1 text-xs font-medium">
         Assigned Requisition Approver
+        {/* Keyed on the saved value: React resets the form after the action, and
+            without a fresh select it falls back to the old default option. */}
         <select
+          key={user.approverId ?? "none"}
           aria-label={`Assigned Requisition Approver for ${user.fullName}`}
           className="h-8 w-full rounded-md border border-input bg-card px-2 text-sm font-normal focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
           defaultValue={user.approverId?.toString() ?? ""}
@@ -134,7 +137,9 @@ function RoleForm({
       <input type="hidden" name="userId" value={user.userId} />
       <label className="flex w-full flex-col gap-1 text-xs font-medium">
         Role
+        {/* Keyed on the saved role for the same reason as the approver select. */}
         <select
+          key={user.role}
           aria-label={`Role for ${user.fullName}`}
           className="field-control text-sm font-normal"
           defaultValue={user.role}
