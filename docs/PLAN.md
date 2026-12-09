@@ -215,6 +215,9 @@ Start with the 28 tables in the proposal's database diagram (section 7.7). The p
 - `purchase_order_revisions`, because approved PO versions and earlier commitments must be kept
 - `users.approver_id`, because requests must route to an assigned approver
 - `items.reorder_point`, plus the average cost from decision 4
+- `items.category`, to group the mixed automotive, office, safety, sanitation, and operational
+  supply catalog. Initial categories are Tires & Rims, Engine & Fluids, Brake Parts, Shop
+  Consumables, Office Supplies, Safety & Sanitation, and Other Operational Supplies.
 - `supplier_quotes` and `supplier_quote_lines`, because Purchasing compares offers before selecting one
 - `delivery_fee` on `supplier_quotes` and `purchase_orders`, plus `purchase_order_revisions.source_quote_id`, to keep the quoted delivery cost and the selected quote traceable
 - `stock_balances.is_incomplete`, for the incomplete-balance warning

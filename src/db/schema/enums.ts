@@ -20,6 +20,17 @@ export const stockConditionEnum = pgEnum("stock_condition", [
   "hold",
 ]);
 
+// Keep these display values in sync with inventory/types/item-category.type.ts.
+export const itemCategoryEnum = pgEnum("item_category", [
+  "Tires & Rims",
+  "Engine & Fluids",
+  "Brake Parts",
+  "Shop Consumables",
+  "Office Supplies",
+  "Safety & Sanitation",
+  "Other Operational Supplies",
+]);
+
 export const reservationStatusEnum = pgEnum("reservation_status", [
   "active",
   "consumed",

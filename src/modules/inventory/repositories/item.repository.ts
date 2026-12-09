@@ -12,6 +12,7 @@ import type {
   SalesDeduction,
   StockMovement,
 } from "../types/stock.type";
+import type { ItemCategory } from "../types/item-category.type";
 
 /**
  * Every item with its stock figures, or one item when `itemId` is given.
@@ -25,6 +26,7 @@ export async function findItemsWithStock(
     item_id: number;
     item_code: string;
     item_name: string;
+    category: string;
     specification: string;
     unit: string;
     reorder_point: string;
@@ -36,7 +38,7 @@ export async function findItemsWithStock(
     is_incomplete: boolean;
   }>(sql`
     select
-      i.item_id, i.item_code, i.item_name, i.specification, i.unit,
+      i.item_id, i.item_code, i.item_name, i.category, i.specification, i.unit,
       i.reorder_point, i.average_cost,
       coalesce(max(b.quantity_on_hand) filter (where b.condition = 'usable'), 0)::numeric(14, 3) as usable,
       coalesce(max(b.quantity_on_hand) filter (where b.condition = 'hold'), 0)::numeric(14, 3) as held,
@@ -57,13 +59,14 @@ export async function findItemsWithStock(
     left join stock_balances b on b.item_id = i.item_id
     ${itemId === undefined ? sql`` : sql`where i.item_id = ${itemId}`}
     group by i.item_id
-    order by i.item_code
+    order by i.category, i.item_code
   `);
 
   return rows.map((row) => ({
     itemId: row.item_id,
     itemCode: row.item_code,
     itemName: row.item_name,
+    category: row.category as ItemCategory,
     specification: row.specification,
     unit: row.unit,
     reorderPoint: row.reorder_point,
@@ -108,6 +111,7 @@ export async function insertItem(
   item: {
     itemCode: string;
     itemName: string;
+    category: ItemCategory;
     specification: string;
     unit: string;
     reorderPoint: string;

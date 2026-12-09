@@ -1,3 +1,5 @@
+import type { ItemCategory } from "./item-category.type";
+
 export const stockConditions = ["usable", "damaged", "hold"] as const;
 
 export type StockCondition = (typeof stockConditions)[number];
@@ -34,6 +36,7 @@ export type ItemStock = {
   itemId: number;
   itemCode: string;
   itemName: string;
+  category: ItemCategory;
   specification: string;
   unit: string;
   reorderPoint: string;

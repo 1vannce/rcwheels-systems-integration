@@ -23,6 +23,7 @@ export function ItemTable({ items }: { items: ItemStock[] }) {
           <tr>
             <th className="px-3 py-2">Code</th>
             <th className="px-3 py-2">Item</th>
+            <th className="px-3 py-2">Category</th>
             <th className="px-3 py-2">Unit</th>
             <th className="px-3 py-2 text-right">Usable</th>
             <th className="px-3 py-2 text-right">Reserved</th>
@@ -50,6 +51,7 @@ export function ItemTable({ items }: { items: ItemStock[] }) {
                   </Link>
                 </td>
                 <td className="px-3 py-2">{item.itemName}</td>
+                <td className="px-3 py-2 text-muted-foreground">{item.category}</td>
                 <td className="px-3 py-2 text-muted-foreground">{item.unit}</td>
                 <td className="px-3 py-2 text-right">{formatQuantity(item.usable)}</td>
                 <td className="px-3 py-2 text-right">{formatQuantity(item.reserved)}</td>

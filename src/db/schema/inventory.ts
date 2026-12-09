@@ -16,6 +16,7 @@ import {
 import { users } from "./core";
 import {
   adjustmentStatusEnum,
+  itemCategoryEnum,
   movementTypeEnum,
   reservationStatusEnum,
   stockConditionEnum,
@@ -27,6 +28,7 @@ export const items = pgTable("items", {
   itemId: serial("item_id").primaryKey(),
   itemCode: text("item_code").notNull().unique("items_item_code_unique"),
   itemName: text("item_name").notNull(),
+  category: itemCategoryEnum("category").notNull().default("Other Operational Supplies"),
   specification: text("specification").notNull(),
   unit: text("unit").notNull(),
   reorderPoint: numeric("reorder_point", { precision: 14, scale: 3 })

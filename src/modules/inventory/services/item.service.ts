@@ -22,6 +22,7 @@ import type {
   ItemStockReservation,
   StockMovement,
 } from "../types/stock.type";
+import type { ItemCategory } from "../types/item-category.type";
 import { addQuantities, subtractQuantities } from "./quantity.service";
 import { checkReorderAfterPointChange, lockForReorderPointChange } from "./reorder.service";
 import { openItemBalances } from "./stock.service";
@@ -90,6 +91,7 @@ export async function createItem(
   input: {
     itemCode: string;
     itemName: string;
+    category: ItemCategory;
     specification: string;
     unit: string;
     reorderPoint: string;

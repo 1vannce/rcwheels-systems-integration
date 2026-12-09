@@ -33,14 +33,17 @@ export default async function NewRequisitionPage() {
         currentUser={user}
         mechanics={mechanics}
         minimumDeliveryDate={minimumDeliveryDate}
-        items={items.map(({ itemId, itemCode, itemName, unit, available, reorderPoint }) => ({
-          itemId,
-          itemCode,
-          itemName,
-          unit,
-          available,
-          reorderPoint,
-        }))}
+        items={items.map(
+          ({ itemId, itemCode, itemName, category, specification, unit, available }) => ({
+            itemId,
+            itemCode,
+            itemName,
+            category,
+            specification,
+            unit,
+            available,
+          }),
+        )}
       />
     </>
   );
