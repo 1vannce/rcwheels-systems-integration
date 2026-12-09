@@ -1,6 +1,7 @@
 // Internal delivery read shapes: deliveries waiting for the requester, RDRs,
 // and returns. Quantities travel as numeric(14, 3) decimal strings.
 
+import type { StockCondition } from "@/modules/inventory";
 import type { PurchaseOrderStatus } from "@/modules/purchasing";
 
 /** One dispatched line as the requester inspects it. */
@@ -78,6 +79,22 @@ export type ReturnLineToInspect = {
   returnedAt: Date;
   receivedByName: string;
   /** Set when an earlier inspection was uncertain and left the items held. */
+  inspectedAt: Date | null;
+};
+
+/** The inspection states a recorded return moves through. */
+export const returnStatuses = ["pending_inspection", "held", "inspected"] as const;
+
+export type ReturnStatus = (typeof returnStatuses)[number];
+
+/** One line of a recorded return with its inspection state. */
+export type ReturnLineDetail = {
+  returnLineId: number;
+  itemCode: string;
+  itemName: string;
+  unit: string;
+  returnedQty: string;
+  condition: StockCondition;
   inspectedAt: Date | null;
 };
 

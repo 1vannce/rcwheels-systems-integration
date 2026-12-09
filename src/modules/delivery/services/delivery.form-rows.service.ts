@@ -30,6 +30,8 @@ import {
 
 import {
   findReturnFormHeaders,
+  findReturnPrintHeader,
+  findReturnPrintLines,
   findSupplierReceiptFormHeaders,
   type ReturnFormHeader,
   type SupplierReceiptFormHeader,
@@ -40,6 +42,7 @@ import { findSupplierReceiptDetail } from "../repositories/supplier-receipt.repo
 import type { InternalDiscrepancy, SupplierReceiptDetail } from "../types/delivery.type";
 import type {
   RequesterDiscrepancyPrintDto,
+  ReturnPrintDto,
   SupplierDiscrepancyPrintDto,
 } from "../types/delivery.print.type";
 import type {
@@ -235,6 +238,7 @@ export function toReturnFormRow(
 ): FormRow {
   const awaitingInspection = header.pendingInspectionCount > 0;
   const rfNumber = formatRfNumber(header.requisitionId, header.requisitionSubmittedAt);
+  const printHref = `/delivery/returns/${header.returnId}/print`;
 
   return {
     key: `return:${header.returnId}`,
@@ -251,8 +255,8 @@ export function toReturnFormRow(
     statusTone: awaitingInspection ? "waiting" : "done",
     quantitySummary: `${formatQuantity(header.returnedQty)} ${header.units}`,
     valueCents: null,
-    href: canOpenQueue ? "/delivery/return-inspection" : null,
-    printHref: null,
+    href: canOpenQueue ? "/delivery/return-inspection" : printHref,
+    printHref,
     waitingForRoles: awaitingInspection ? ["inventory_custodian"] : [],
     anchorRequisitionId: header.requisitionId,
     anchorPurchaseOrderId: null,
@@ -498,6 +502,55 @@ export async function getSupplierDiscrepancyPrintService(
           status: sdr.commitment.status,
         }
       : null,
+  };
+}
+
+/**
+ * The printable Item Return, or null when the actor may not read it. Working
+ * roles and viewers who can open the request see the whole report; a linked
+ * PR/PO reader gets the summary without the RDR problem or resolution.
+ */
+export async function getReturnPrintService(
+  actor: AppUser,
+  returnId: number,
+): Promise<ReturnPrintDto | null> {
+  const header = await findReturnPrintHeader(db, returnId);
+
+  if (!header) {
+    return null;
+  }
+
+  const [visible, linked] = await Promise.all([
+    canViewRequisitionsService(actor, [header.requisitionId]),
+    canReadRequisitionsThroughPurchaseService(actor, [header.requisitionId]),
+  ]);
+  const fullReport =
+    RETURN_AND_RDR_ROLES.has(actor.role) || visible.has(header.requisitionId);
+
+  if (!fullReport && !linked.has(header.requisitionId)) {
+    return null;
+  }
+
+  const lines = await findReturnPrintLines(db, returnId);
+
+  return {
+    returnId: header.returnId,
+    returnNumber: formatReturnNumber(header.returnId),
+    returnedAt: header.returnedAt,
+    status:
+      header.status === "held" || header.status === "inspected"
+        ? header.status
+        : "pending_inspection",
+    receivedByName: header.receivedByName,
+    internalDiscrepancyId: header.internalDiscrepancyId,
+    rdrNumber: formatRdrNumber(header.internalDiscrepancyId),
+    rdrStatus: header.rdrStatus,
+    requisitionId: header.requisitionId,
+    rfNumber: formatRfNumber(header.requisitionId, header.requisitionSubmittedAt),
+    requesterName: header.requesterName,
+    problem: fullReport ? header.problem : null,
+    resolutionAction: fullReport ? header.resolutionAction : null,
+    lines,
   };
 }
 

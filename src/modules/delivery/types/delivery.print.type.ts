@@ -1,4 +1,8 @@
-import type { InternalDiscrepancyStatus } from "./delivery.type";
+import type {
+  InternalDiscrepancyStatus,
+  ReturnLineDetail,
+  ReturnStatus,
+} from "./delivery.type";
 import type { SupplierDiscrepancyStatus } from "./supplier-discrepancy.type";
 
 /** The agreed supplier commitment shown on a printable SDR. */
@@ -53,4 +57,26 @@ export type RequesterDiscrepancyPrintDto = {
   reportedAt: Date;
   resolutionAction: string | null;
   problem: string | null;
+};
+
+/**
+ * The read-only data the printable Item Return renders. `problem` and
+ * `resolutionAction` are null when the viewer only reaches the return through
+ * a linked PR/PO rather than the request itself.
+ */
+export type ReturnPrintDto = {
+  returnId: number;
+  returnNumber: string;
+  returnedAt: Date;
+  status: ReturnStatus;
+  receivedByName: string;
+  internalDiscrepancyId: number;
+  rdrNumber: string;
+  rdrStatus: InternalDiscrepancyStatus;
+  requisitionId: number;
+  rfNumber: string;
+  requesterName: string;
+  problem: string | null;
+  resolutionAction: string | null;
+  lines: ReturnLineDetail[];
 };
