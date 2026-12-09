@@ -12,6 +12,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
     "db:seed": "tsx src/db/seed.ts",
+    "db:seed:catalog": "tsx src/db/seed.ts --catalog-only",
     "test": "vitest",
     "test:run": "vitest run"
   },

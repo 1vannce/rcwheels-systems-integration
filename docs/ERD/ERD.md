@@ -147,6 +147,7 @@ erDiagram
     int item_id PK
     string item_code UK
     string item_name
+    string category
     string specification
     string unit
     decimal reorder_point

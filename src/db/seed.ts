@@ -13,6 +13,7 @@ import type { Tx } from "@/db";
 import * as schema from "./schema";
 
 type RoleName = (typeof schema.appRoleEnum.enumValues)[number];
+type ItemCategory = (typeof schema.itemCategoryEnum.enumValues)[number];
 
 const ATTACHMENT_BUCKET = "documents";
 const seedDeliveryDate = new Intl.DateTimeFormat("en-CA", {
@@ -43,6 +44,7 @@ const seedUsers: {
 type SeedItem = {
   itemCode: string;
   itemName: string;
+  category: ItemCategory;
   specification: string;
   unit: string;
   reorderPoint: string;
@@ -51,16 +53,152 @@ type SeedItem = {
 };
 
 const seedItems: SeedItem[] = [
-  { itemCode: "TIRE-1757013", itemName: "Passenger tire 175/70 R13", specification: "Tubeless radial", unit: "pc", reorderPoint: "8", openingQty: "8" },
-  { itemCode: "TIRE-1956515", itemName: "Passenger tire 195/65 R15", specification: "Tubeless radial", unit: "pc", reorderPoint: "8", openingQty: "14" },
-  { itemCode: "RIM-15ALLOY", itemName: "Alloy rim 15 inch", specification: "4 x 100 bolt pattern", unit: "pc", reorderPoint: "4", openingQty: "6" },
-  { itemCode: "VALVE-TR413", itemName: "Tire valve TR413", specification: "Rubber snap-in", unit: "pc", reorderPoint: "50", openingQty: "120" },
-  { itemCode: "WEIGHT-10G", itemName: "Wheel balancing weight 10 g", specification: "Adhesive, steel", unit: "pc", reorderPoint: "100", openingQty: "250" },
-  { itemCode: "LUG-M12", itemName: "Lug nut M12 x 1.5", specification: "Chrome, conical seat", unit: "pc", reorderPoint: "40", openingQty: "96" },
+  {
+    itemCode: "TIRE-1757013",
+    itemName: "Passenger tire 175/70 R13",
+    category: "Tires & Rims",
+    specification: "Tubeless radial",
+    unit: "pc",
+    reorderPoint: "8",
+    openingQty: "8",
+  },
+  {
+    itemCode: "TIRE-1956515",
+    itemName: "Passenger tire 195/65 R15",
+    category: "Tires & Rims",
+    specification: "Tubeless radial",
+    unit: "pc",
+    reorderPoint: "8",
+    openingQty: "14",
+  },
+  {
+    itemCode: "RIM-15ALLOY",
+    itemName: "Alloy rim 15 inch",
+    category: "Tires & Rims",
+    specification: "4 x 100 bolt pattern",
+    unit: "pc",
+    reorderPoint: "4",
+    openingQty: "6",
+  },
+  {
+    itemCode: "VALVE-TR413",
+    itemName: "Tire valve TR413",
+    category: "Tires & Rims",
+    specification: "Rubber snap-in",
+    unit: "pc",
+    reorderPoint: "50",
+    openingQty: "120",
+  },
+  {
+    itemCode: "WEIGHT-10G",
+    itemName: "Wheel balancing weight 10 g",
+    category: "Tires & Rims",
+    specification: "Adhesive, steel",
+    unit: "pc",
+    reorderPoint: "100",
+    openingQty: "250",
+  },
+  {
+    itemCode: "LUG-M12",
+    itemName: "Lug nut M12 x 1.5",
+    category: "Tires & Rims",
+    specification: "Chrome, conical seat",
+    unit: "pc",
+    reorderPoint: "40",
+    openingQty: "96",
+  },
+  {
+    itemCode: "TIRE-205-55R16",
+    itemName: "Passenger tire 205/55 R16",
+    category: "Tires & Rims",
+    specification: "Tubeless radial",
+    unit: "pc",
+    reorderPoint: "6",
+    openingQty: "10",
+  },
+  {
+    itemCode: "RIM-17-ALLOY",
+    itemName: "Alloy wheel 17 x 7.5 in",
+    category: "Tires & Rims",
+    specification: "Gunmetal finish",
+    unit: "pc",
+    reorderPoint: "4",
+    openingQty: "4",
+  },
+  {
+    itemCode: "OIL-5W30-SYN",
+    itemName: "Synthetic engine oil 5W-30, 1 L",
+    category: "Engine & Fluids",
+    specification: "SAE 5W-30",
+    unit: "bottle",
+    reorderPoint: "6",
+    openingQty: "12",
+  },
+  {
+    itemCode: "OIL-10W40-SEM",
+    itemName: "Semi-synthetic engine oil 10W-40, 1 L",
+    category: "Engine & Fluids",
+    specification: "SAE 10W-40",
+    unit: "bottle",
+    reorderPoint: "6",
+    openingQty: "8",
+  },
+  {
+    itemCode: "BRAKE-PAD-FR",
+    itemName: "Front brake pad set",
+    category: "Brake Parts",
+    specification: "Ceramic, front axle set",
+    unit: "set",
+    reorderPoint: "2",
+    openingQty: "4",
+  },
+  {
+    itemCode: "CLEAN-BRAKE-AERO",
+    itemName: "Brake and parts cleaner",
+    category: "Shop Consumables",
+    specification: "Aerosol, 500 ml",
+    unit: "can",
+    reorderPoint: "6",
+    openingQty: "12",
+  },
+  {
+    itemCode: "SHOP-GLOVES-L",
+    itemName: "Mechanic gloves, large, box of 100",
+    category: "Shop Consumables",
+    specification: "Black nitrile",
+    unit: "box",
+    reorderPoint: "4",
+    openingQty: "8",
+  },
+  {
+    itemCode: "OFFICE-PAPER-A4",
+    itemName: "A4 copy paper, ream of 500",
+    category: "Office Supplies",
+    specification: "80 gsm",
+    unit: "ream",
+    reorderPoint: "3",
+    openingQty: "8",
+  },
+  {
+    itemCode: "SANITIZER-500ML",
+    itemName: "Surface disinfectant, 500 ml",
+    category: "Safety & Sanitation",
+    specification: "Spray bottle",
+    unit: "bottle",
+    reorderPoint: "3",
+    openingQty: "8",
+  },
 ];
 
-function itemColumns({ itemCode, itemName, specification, unit, reorderPoint }: SeedItem) {
-  return { itemCode, itemName, specification, unit, reorderPoint };
+function itemColumns({
+  itemCode,
+  itemName,
+  category,
+  specification,
+  unit,
+  reorderPoint,
+}: SeedItem) {
+  return { itemCode, itemName, category, specification, unit, reorderPoint };
 }
 
 const seedSuppliers = [
@@ -74,8 +212,12 @@ const seedSuppliers = [
  * the usable balance. The event key makes each opening balance a one-time,
  * auditable seed event, so running the seed again changes no quantity.
  */
-async function seedOpeningBalances(tx: Tx) {
+async function seedOpeningBalances(tx: Tx, itemCodes?: ReadonlySet<string>) {
   for (const item of seedItems) {
+    if (itemCodes && !itemCodes.has(item.itemCode)) {
+      continue;
+    }
+
     const [usableBalance] = await tx
       .select({ stockBalanceId: schema.stockBalances.stockBalanceId })
       .from(schema.stockBalances)
@@ -180,7 +322,7 @@ async function seedItemAvailabilityExample(tx: Tx, userIds: Map<string, number>)
         requesterName: "Rosa Villareal",
         purpose: samplePurpose,
         deliveryDate: seedDeliveryDate,
-        deliveryLocation: "RCWheels main workshop",
+        deliveryLocation: "Main Workshop",
         status: "approved",
       })
       .returning({ requisitionId: schema.requisitions.requisitionId });
@@ -339,80 +481,109 @@ async function main() {
     throw new Error("DATABASE_URL is required to seed the database.");
   }
 
-  const authIds = await ensureAuthUsers();
+  const catalogOnly = process.argv.includes("--catalog-only");
+  const authIds = catalogOnly ? null : await ensureAuthUsers();
   const client = postgres(databaseUrl, { prepare: false, max: 1 });
   const db = drizzle({ client, schema });
+  let newCatalogItemCount = 0;
 
   try {
     await db.transaction(async (tx) => {
-      await tx
-        .insert(schema.roles)
-        .values(schema.appRoleEnum.enumValues.map((roleName) => ({ roleName })))
-        .onConflictDoNothing();
+      const userIds = new Map<string, number>();
 
-      const roleRows = await tx.select().from(schema.roles);
-      const roleIds = new Map(roleRows.map((role) => [role.roleName, role.roleId]));
-
-      for (const user of seedUsers) {
-        const authUserId = authIds?.get(user.email);
-
+      if (!catalogOnly) {
         await tx
-          .insert(schema.users)
-          .values({
-            // Without a Supabase account the ID is a placeholder nobody can sign in with.
-            authUserId: authUserId ?? crypto.randomUUID(),
-            email: user.email,
-            fullName: user.fullName,
-            roleId: roleIds.get(user.role)!,
-            isMechanic: user.isMechanic ?? false,
-          })
-          .onConflictDoUpdate({
-            target: schema.users.email,
-            set: {
+          .insert(schema.roles)
+          .values(schema.appRoleEnum.enumValues.map((roleName) => ({ roleName })))
+          .onConflictDoNothing();
+
+        const roleRows = await tx.select().from(schema.roles);
+        const roleIds = new Map(roleRows.map((role) => [role.roleName, role.roleId]));
+
+        for (const user of seedUsers) {
+          const authUserId = authIds?.get(user.email);
+
+          await tx
+            .insert(schema.users)
+            .values({
+              // Without a Supabase account the ID is a placeholder nobody can sign in with.
+              authUserId: authUserId ?? crypto.randomUUID(),
+              email: user.email,
               fullName: user.fullName,
               roleId: roleIds.get(user.role)!,
               isMechanic: user.isMechanic ?? false,
-              ...(authUserId ? { authUserId } : {}),
-            },
-          });
-      }
+            })
+            .onConflictDoUpdate({
+              target: schema.users.email,
+              set: {
+                fullName: user.fullName,
+                roleId: roleIds.get(user.role)!,
+                isMechanic: user.isMechanic ?? false,
+                ...(authUserId ? { authUserId } : {}),
+              },
+            });
+        }
 
-      const userRows = await tx.select().from(schema.users);
-      const userIds = new Map(userRows.map((user) => [user.email, user.userId]));
+        const userRows = await tx.select().from(schema.users);
+        for (const user of userRows) {
+          userIds.set(user.email, user.userId);
+        }
 
-      for (const user of seedUsers) {
-        if (user.approverEmail) {
-          await tx
-            .update(schema.users)
-            .set({ approverId: userIds.get(user.approverEmail)! })
-            .where(eq(schema.users.email, user.email));
+        for (const user of seedUsers) {
+          if (user.approverEmail) {
+            await tx
+              .update(schema.users)
+              .set({ approverId: userIds.get(user.approverEmail)! })
+              .where(eq(schema.users.email, user.email));
+          }
         }
       }
 
-      await tx.insert(schema.items).values(seedItems.map(itemColumns)).onConflictDoNothing();
+      const newCatalogItems = await tx
+        .insert(schema.items)
+        .values(seedItems.map(itemColumns))
+        .onConflictDoNothing()
+        .returning({ itemId: schema.items.itemId, itemCode: schema.items.itemCode });
+      newCatalogItemCount = newCatalogItems.length;
 
-      // One balance row per item and condition, starting at zero.
-      await tx.execute(sql`
-        insert into stock_balances (item_id, condition)
-        select item_id, condition
-        from items cross join unnest(enum_range(null::stock_condition)) as condition
-        on conflict do nothing
-      `);
+      if (catalogOnly) {
+        const newBalanceRows = newCatalogItems.flatMap(({ itemId }) =>
+          schema.stockConditionEnum.enumValues.map((condition) => ({ itemId, condition })),
+        );
 
-      await seedOpeningBalances(tx);
+        if (newBalanceRows.length > 0) {
+          await tx.insert(schema.stockBalances).values(newBalanceRows).onConflictDoNothing();
+          await seedOpeningBalances(
+            tx,
+            new Set(newCatalogItems.map((item) => item.itemCode)),
+          );
+        }
+      } else {
+        // One balance row per item and condition, starting at zero.
+        await tx.execute(sql`
+          insert into stock_balances (item_id, condition)
+          select item_id, condition
+          from items cross join unnest(enum_range(null::stock_condition)) as condition
+          on conflict do nothing
+        `);
 
-      await seedItemAvailabilityExample(tx, userIds);
+        await seedOpeningBalances(tx);
+      }
 
-      const existingSuppliers = await tx
-        .select({ supplierName: schema.suppliers.supplierName })
-        .from(schema.suppliers);
-      const existingNames = new Set(existingSuppliers.map((row) => row.supplierName));
-      const newSuppliers = seedSuppliers.filter(
-        (supplier) => !existingNames.has(supplier.supplierName),
-      );
+      if (!catalogOnly) {
+        await seedItemAvailabilityExample(tx, userIds);
 
-      if (newSuppliers.length > 0) {
-        await tx.insert(schema.suppliers).values(newSuppliers);
+        const existingSuppliers = await tx
+          .select({ supplierName: schema.suppliers.supplierName })
+          .from(schema.suppliers);
+        const existingNames = new Set(existingSuppliers.map((row) => row.supplierName));
+        const newSuppliers = seedSuppliers.filter(
+          (supplier) => !existingNames.has(supplier.supplierName),
+        );
+
+        if (newSuppliers.length > 0) {
+          await tx.insert(schema.suppliers).values(newSuppliers);
+        }
       }
     });
   } finally {
@@ -420,17 +591,23 @@ async function main() {
   }
 
   console.log(
-    `Seeded ${schema.appRoleEnum.enumValues.length} roles, ${seedUsers.length} users, ${seedItems.length} items with opening balances, ${seedSuppliers.length} suppliers.`,
+    catalogOnly
+      ? `Added ${newCatalogItemCount} new catalog items with opening balances.`
+      : `Seeded ${schema.appRoleEnum.enumValues.length} roles, ${seedUsers.length} users, ${seedItems.length} items with opening balances, ${seedSuppliers.length} suppliers.`,
   );
-  console.log(
-    `Opening usable stock: ${seedItems.map((item) => `${item.itemCode}=${item.openingQty}`).join(", ")}.`,
-  );
-  console.log("Seeded an approved sample request with an active reservation for TIRE-1757013.");
-  console.log(
-    authIds
-      ? "Supabase Auth accounts and the storage bucket are in place. Sign in with a seeded email and SEED_USER_PASSWORD."
-      : "Supabase Auth was skipped: set NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY, and SEED_USER_PASSWORD in .env, then run the seed again so the users can sign in.",
-  );
+  if (catalogOnly) {
+    console.log("Catalog-only seed left users, suppliers, and requisitions unchanged.");
+  } else {
+    console.log(
+      `Opening usable stock: ${seedItems.map((item) => `${item.itemCode}=${item.openingQty}`).join(", ")}.`,
+    );
+    console.log("Seeded an approved sample request with an active reservation for TIRE-1757013.");
+    console.log(
+      authIds
+        ? "Supabase Auth accounts and the storage bucket are in place. Sign in with a seeded email and SEED_USER_PASSWORD."
+        : "Supabase Auth was skipped: set NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY, and SEED_USER_PASSWORD in .env, then run the seed again so the users can sign in.",
+    );
+  }
 }
 
 main().catch((error) => {

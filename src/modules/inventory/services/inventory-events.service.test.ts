@@ -45,6 +45,7 @@ describeWithDatabase("inventory business events", () => {
     const input = {
       itemCode: "TIRE-TEST",
       itemName: "Test tire",
+      category: "Tires & Rims" as const,
       specification: "Test",
       unit: "pc",
       reorderPoint: "5",

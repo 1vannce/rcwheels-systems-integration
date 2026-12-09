@@ -26,6 +26,11 @@ _Avoid_: done, completed, delivered
 A product or part that RCWheels keeps in stock.
 _Avoid_: product, part, SKU
 
+**Item category**:
+A label that groups inventory items in the catalog, such as Tires & Rims, Office Supplies, or
+Safety & Sanitation.
+_Avoid_: item type (when referring to the catalog grouping)
+
 **Usable stock**:
 On-hand quantity that is in good condition and can be reserved or dispatched.
 _Avoid_: on hand, total stock

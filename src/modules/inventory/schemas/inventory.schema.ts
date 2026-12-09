@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { itemCategories } from "../types/item-category.type";
 import { stockConditions } from "../types/stock.type";
 
 const id = z.coerce.number().int().positive();
@@ -21,6 +22,7 @@ export const createItemSchema = z.object({
     .toUpperCase()
     .regex(/^[A-Z0-9-]{2,30}$/, "Use 2 to 30 letters, digits, or hyphens for the code."),
   itemName: z.string().trim().min(1, "Enter the item name.").max(120),
+  category: z.enum(itemCategories),
   specification: z.string().trim().min(1, "Enter the specification.").max(200),
   unit: z.string().trim().min(1, "Enter the unit.").max(20),
   reorderPoint: quantity,

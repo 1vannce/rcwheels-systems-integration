@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { SubmitButton } from "@/components/ui/submit-button";
 
 import { createItemAction } from "../actions/item.actions";
+import { itemCategories } from "../types/item-category.type";
 
 export function ItemForm() {
   const [result, formAction] = useActionState(createItemAction, null);
@@ -18,10 +19,10 @@ export function ItemForm() {
         <h2 className="text-lg font-semibold">Add an item</h2>
         <p className="text-sm text-muted-foreground">
           New items start with no stock. The reorder point is the available quantity that
-          triggers a low-stock review.
+          triggers a low-stock review. Choose a category to group this item in requisition lists.
         </p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="itemCode">Code</Label>
           <Input id="itemCode" name="itemCode" required maxLength={30} />
@@ -29,6 +30,25 @@ export function ItemForm() {
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="itemName">Name</Label>
           <Input id="itemName" name="itemName" required maxLength={120} />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="category">Category</Label>
+          <select
+            id="category"
+            name="category"
+            required
+            defaultValue=""
+            className="field-control h-8"
+          >
+            <option value="" disabled>
+              Choose a category
+            </option>
+            {itemCategories.map((category) => (
+              <option key={category} value={category}>
+                {category}
+              </option>
+            ))}
+          </select>
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="specification">Specification</Label>

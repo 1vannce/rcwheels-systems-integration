@@ -290,14 +290,17 @@ export default async function RequisitionDetailPage({
           requisitionId={detail.requisition.requisitionId}
           submitLabel="Resubmit for approval"
           mechanics={mechanics ?? []}
-          items={items.map(({ itemId, itemCode, itemName, unit, available, reorderPoint }) => ({
-            itemId,
-            itemCode,
-            itemName,
-            unit,
-            available,
-            reorderPoint,
-          }))}
+          items={items.map(
+            ({ itemId, itemCode, itemName, category, specification, unit, available }) => ({
+              itemId,
+              itemCode,
+              itemName,
+              category,
+              specification,
+              unit,
+              available,
+            }),
+          )}
           initial={{
             requestedForUserId: detail.requisition.requestedForUserId,
             purpose: detail.requisition.purpose,

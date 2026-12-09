@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useMemo, useState } from "react";
-import { PlusIcon } from "lucide-react";
+import { PlusIcon, Trash2Icon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -21,14 +21,17 @@ const textareaClass = "field-control min-h-20 py-2";
 
 const readonlyInputClass = "field-control h-8";
 
+const defaultDeliveryLocation = "Main Workshop";
+
 /** One item the requester may choose, with the quantity still available. */
 export type RequisitionFormItem = {
   itemId: number;
   itemCode: string;
   itemName: string;
+  category: string;
+  specification: string;
   unit: string;
   available: string;
-  reorderPoint?: string;
 };
 
 export type RequisitionFormMechanic = {
@@ -106,6 +109,18 @@ export function RequisitionForm({
     () => new Map(items.map((item) => [String(item.itemId), item])),
     [items],
   );
+
+  const itemGroups = useMemo(() => {
+    const groups = new Map<string, RequisitionFormItem[]>();
+
+    for (const item of items) {
+      const group = groups.get(item.category) ?? [];
+      group.push(item);
+      groups.set(item.category, group);
+    }
+
+    return Array.from(groups.entries());
+  }, [items]);
 
   const payload = lines
     .filter((line) => line.itemId !== "")
@@ -260,15 +275,15 @@ export function RequisitionForm({
         {/* Delivery location */}
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="deliveryLocation" className="text-xs font-medium text-muted-foreground">
-            Delivery location <span className="text-destructive">*</span>
+            Delivery location
           </Label>
           <Input
             id="deliveryLocation"
             name="deliveryLocation"
+            readOnly
             maxLength={200}
-            required
-            defaultValue={initial?.deliveryLocation ?? "Main Workshop Bay"}
-            placeholder="Where the items should be delivered"
+            defaultValue={initial?.deliveryLocation ?? defaultDeliveryLocation}
+            className="cursor-not-allowed bg-muted text-muted-foreground"
           />
         </div>
       </div>
@@ -290,124 +305,94 @@ export function RequisitionForm({
         />
       </div>
 
-      {/* ── Items Table Section ── */}
       <div className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Items</h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold">Items</h2>
+          <Button type="button" variant="outline" size="sm" onClick={addLine}>
+            <PlusIcon aria-hidden="true" />
+            Add item
+          </Button>
+        </div>
 
-        <div className="overflow-x-auto rounded-lg border bg-card">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th className="px-4 py-3">Item</th>
-                <th className="px-4 py-3 text-right">Available</th>
-                <th className="px-4 py-3 text-right">Reorder point</th>
-                <th className="px-4 py-3 text-right">Suggested</th>
-                <th className="px-4 py-3 text-right">Quantity</th>
-                <th className="px-4 py-3 text-center">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {lines.map((line) => {
-                const item = itemMap.get(line.itemId);
-                const availNum = Number(item?.available ?? "0");
-                const ropNum = Number(item?.reorderPoint ?? "0");
-                const suggestedQty = Math.max(0, ropNum - availNum);
+        <ul className="flex flex-col gap-3">
+          {lines.map((line, index) => {
+            const item = itemMap.get(line.itemId);
+            const itemFieldId = `line-item-${line.key}`;
+            const qtyFieldId = `line-qty-${line.key}`;
 
-                return (
-                  <tr key={line.key} className="hover:bg-muted/30 transition-colors">
-                    {/* Item dropdown / details */}
-                    <td className="px-4 py-3">
-                      <select
-                        value={line.itemId}
-                        onChange={(event) =>
-                          updateLine(line.key, { itemId: event.target.value })
-                        }
-                        required
-                        aria-label="Item"
-                        className={selectClass}
-                      >
-                        {items.map((i) => (
-                          <option key={i.itemId} value={i.itemId}>
-                            {i.itemName} ({i.itemCode})
-                          </option>
-                        ))}
-                      </select>
-                      {item && (
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {item.itemCode}, unit {item.unit}
-                        </p>
-                      )}
-                    </td>
-
-                    {/* Shop Available */}
-                    <td className="px-4 py-3 text-right font-medium tabular-nums">
-                      <span
-                        className={
-                          availNum <= 0
-                            ? "font-semibold text-destructive"
-                            : "text-foreground"
-                        }
-                      >
-                        {fmt(item?.available)} {item?.unit}
-                      </span>
-                    </td>
-
-                    {/* Reorder Point (ROP) */}
-                    <td className="px-4 py-3 text-right text-muted-foreground tabular-nums">
-                      {item?.reorderPoint ? `${fmt(item.reorderPoint)} ${item.unit}` : "—"}
-                    </td>
-
-                    {/* Suggested Qty */}
-                    <td className="px-4 py-3 text-right text-muted-foreground tabular-nums">
-                      {suggestedQty > 0 ? (
-                        <span className="font-medium text-amber-700 dark:text-amber-300">
-                          {suggestedQty} {item?.unit}
+            return (
+              <li key={line.key} className="rounded-lg border bg-card p-3 sm:p-4">
+                <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <Label
+                      htmlFor={itemFieldId}
+                      className="text-xs font-medium text-muted-foreground"
+                    >
+                      Item {index + 1} <span className="text-destructive">*</span>
+                    </Label>
+                    <select
+                      id={itemFieldId}
+                      value={line.itemId}
+                      onChange={(event) => updateLine(line.key, { itemId: event.target.value })}
+                      required
+                      className={selectClass}
+                    >
+                      {itemGroups.map(([category, categoryItems]) => (
+                        <optgroup key={category} label={category}>
+                          {categoryItems.map((choice) => (
+                            <option key={choice.itemId} value={choice.itemId}>
+                              {choice.itemCode} — {choice.itemName}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                    {item && (
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="rounded-full border bg-muted px-2 py-0.5 text-muted-foreground">
+                          Available: {fmt(item.available)} {item.unit}
                         </span>
-                      ) : (
-                        "0"
-                      )}
-                    </td>
+                        <span className="text-muted-foreground">{item.specification}</span>
+                      </div>
+                    )}
+                  </div>
 
-                    {/* Qty Requested input */}
-                    <td className="w-28 px-4 py-3 text-right">
+                  <div className="flex items-end gap-2">
+                    <div className="flex w-full flex-col gap-1.5 sm:w-32">
+                      <Label
+                        htmlFor={qtyFieldId}
+                        className="text-xs font-medium text-muted-foreground"
+                      >
+                        Quantity <span className="text-destructive">*</span>
+                      </Label>
                       <Input
+                        id={qtyFieldId}
                         value={line.requestedQty}
                         onChange={(event) =>
                           updateLine(line.key, { requestedQty: event.target.value })
                         }
                         inputMode="decimal"
                         required
-                        aria-label="Quantity requested"
-                        className="text-right font-medium"
+                        className="text-right font-medium tabular-nums"
                       />
-                    </td>
-
-                    {/* Remove action */}
-                    <td className="px-4 py-3 text-center">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => removeLine(line.key)}
-                        disabled={lines.length === 1}
-                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                      >
-                        Remove
-                      </Button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        <div>
-          <Button type="button" variant="outline" size="sm" onClick={addLine}>
-            <PlusIcon aria-hidden="true" />
-            Add item
-          </Button>
-        </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => removeLine(line.key)}
+                      disabled={lines.length === 1}
+                      aria-label={`Remove item ${index + 1}`}
+                      className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      <Trash2Icon aria-hidden="true" />
+                    </Button>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       </div>
 
       <FormMessage result={result} />

@@ -71,6 +71,13 @@
       "when": 1796662577497,
       "tag": "0009_unusual_genesis",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796806920365,
+      "tag": "0010_add_item_category",
+      "breakpoints": true
     }
   ]
 }

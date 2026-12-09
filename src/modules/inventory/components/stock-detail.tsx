@@ -53,7 +53,11 @@ export function StockDetail({
 
   return (
     <>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-5">
+        <div className="flex flex-col gap-0.5">
+          <dt className="text-xs text-muted-foreground">Category</dt>
+          <dd>{item.category}</dd>
+        </div>
         <div className="flex flex-col gap-0.5">
           <dt className="text-xs text-muted-foreground">Specification</dt>
           <dd>{item.specification}</dd>

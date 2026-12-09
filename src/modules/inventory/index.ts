@@ -61,3 +61,4 @@ export type {
   StockCondition,
   StockMovement,
 } from "./types/stock.type";
+export type { ItemCategory } from "./types/item-category.type";
