@@ -96,6 +96,7 @@ export type RequisitionQueueItemDto = RequisitionListItemDto & {
  * One requested item with every figure a queue or detail screen needs.
  *
  * - `reservedQty` is the sum of this line's active reservations.
+ * - `preparedQty` sums lines of prepared or For Delivery dispatches not yet released.
  * - `dispatchedQty` sums dispatch lines of released (dispatched) dispatches only;
  *   `acceptedQty` and `returnedQty` come from dispatch lines.
  * - `outstandingQty` = approved - cancelled - accepted.
@@ -118,6 +119,7 @@ export type RequisitionLineDto = {
   cancelledQty: string;
   reservedQty: string;
   dispatchedQty: string;
+  preparedQty: string;
   acceptedQty: string;
   returnedQty: string;
   outstandingQty: string;

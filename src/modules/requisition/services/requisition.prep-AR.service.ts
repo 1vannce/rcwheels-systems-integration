@@ -67,6 +67,10 @@ export async function prepareAcknowledgementReceiptService(
     const lines = await findRequisitionLines(tx, dto.requisitionId);
     const lineById = new Map(lines.map((line) => [line.requisitionLineId, line]));
 
+    if (new Set(dto.lines.map((line) => line.requisitionLineId)).size !== dto.lines.length) {
+      throw blocked("A line can appear only once on a receipt.", "requisition.prepare-ar", dto);
+    }
+
     const dispatchLines = dto.lines.map((line) => {
       const existing = lineById.get(line.requisitionLineId);
 

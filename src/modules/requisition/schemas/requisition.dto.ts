@@ -200,7 +200,22 @@ export const PrepareAcknowledgementReceiptDto = z.object({
     .max(120),
   lines: z
     .array(PrepareAcknowledgementReceiptLineDto)
-    .min(1, "Add at least one line to deliver."),
+    .min(1, "Add at least one line to deliver.")
+    .superRefine((lines, ctx) => {
+      const seen = new Set<number>();
+
+      for (const [index, line] of lines.entries()) {
+        if (seen.has(line.requisitionLineId)) {
+          ctx.addIssue({
+            code: "custom",
+            path: [index, "requisitionLineId"],
+            message: "Each line may appear only once on a receipt.",
+          });
+        }
+
+        seen.add(line.requisitionLineId);
+      }
+    }),
 });
 
 export type PrepareAcknowledgementReceiptDto = z.infer<
