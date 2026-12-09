@@ -14,9 +14,9 @@ export default async function UsersPage() {
     <>
       <PageHeader
         title="Users"
-        description="View user accounts, their roles and assigned approvers, and whether each account is active. Account changes are not available here."
+        description="Manage assigned Requisition Approvers and activate or deactivate user accounts."
       />
-      <UserDirectoryTable users={users} />
+      <UserDirectoryTable users={users} currentUserId={user.userId} />
     </>
   );
 }
