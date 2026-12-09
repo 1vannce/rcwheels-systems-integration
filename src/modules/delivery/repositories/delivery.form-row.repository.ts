@@ -1,10 +1,11 @@
 import "server-only";
 
-import { desc, eq, inArray, sql } from "drizzle-orm";
+import { asc, desc, eq, inArray, sql } from "drizzle-orm";
 
 import type { Tx } from "@/db";
 import {
   dispatchLines,
+  internalDiscrepancies,
   items,
   purchaseOrders,
   requisitionLines,
@@ -16,6 +17,9 @@ import {
   suppliers,
   users,
 } from "@/db/schema";
+import type { StockCondition } from "@/modules/inventory";
+
+import type { InternalDiscrepancyStatus } from "../types/delivery.type";
 
 // Read-only projections for the shared form register and related-forms
 // tables. They return every status, not just the queue's current work, and
@@ -50,6 +54,33 @@ export type ReturnFormHeader = {
   returnedQty: string;
   lineCount: number;
   pendingInspectionCount: number;
+};
+
+/** One return document with the identifiers its printable sheet needs. */
+export type ReturnPrintHeader = {
+  returnId: number;
+  internalDiscrepancyId: number;
+  requisitionId: number;
+  requisitionSubmittedAt: Date;
+  receivedBy: number;
+  receivedByName: string;
+  returnedAt: Date;
+  status: string;
+  problem: string;
+  resolutionAction: string | null;
+  rdrStatus: InternalDiscrepancyStatus;
+  requesterName: string;
+};
+
+/** One returned line as the printable sheet shows it. */
+export type ReturnPrintLine = {
+  returnLineId: number;
+  itemCode: string;
+  itemName: string;
+  unit: string;
+  returnedQty: string;
+  condition: StockCondition;
+  inspectedAt: Date | null;
 };
 
 /**
@@ -124,7 +155,7 @@ export async function findReturnFormHeaders(
       units: sql<string>`string_agg(distinct ${items.unit}, ', ')`,
       returnedQty: sql<string>`sum(${returnLines.returnedQty})::numeric(14, 3)`,
       lineCount: sql<number>`count(*)::int`,
-      pendingInspectionCount: sql<number>`count(*) filter (where ${returnLines.inspectedAt} is null)::int`,
+      pendingInspectionCount: sql<number>`count(*) filter (where ${returnLines.condition} = 'hold')::int`,
     })
     .from(returns)
     .innerJoin(returnLines, eq(returnLines.returnId, returns.returnId))
@@ -148,4 +179,70 @@ export async function findReturnFormHeaders(
     )
     .orderBy(desc(returns.returnedAt), desc(returns.returnId))
     .limit(options.limit);
+}
+
+/** The return document behind one printable sheet, or null when it is missing. */
+export async function findReturnPrintHeader(
+  tx: Tx,
+  returnId: number,
+): Promise<ReturnPrintHeader | null> {
+  const [row] = await tx
+    .select({
+      returnId: returns.returnId,
+      internalDiscrepancyId: returns.internalDiscrepancyId,
+      requisitionId: requisitions.requisitionId,
+      requisitionSubmittedAt: requisitions.submittedAt,
+      receivedBy: returns.receivedBy,
+      receivedByName: users.fullName,
+      returnedAt: returns.returnedAt,
+      status: returns.status,
+      problem: internalDiscrepancies.problem,
+      resolutionAction: internalDiscrepancies.resolutionAction,
+      rdrStatus: internalDiscrepancies.status,
+      requesterName: requisitions.requesterName,
+    })
+    .from(returns)
+    .innerJoin(
+      internalDiscrepancies,
+      eq(internalDiscrepancies.internalDiscrepancyId, returns.internalDiscrepancyId),
+    )
+    .innerJoin(
+      dispatchLines,
+      eq(dispatchLines.dispatchLineId, internalDiscrepancies.dispatchLineId),
+    )
+    .innerJoin(
+      requisitionLines,
+      eq(requisitionLines.requisitionLineId, dispatchLines.requisitionLineId),
+    )
+    .innerJoin(requisitions, eq(requisitions.requisitionId, requisitionLines.requisitionId))
+    .innerJoin(users, eq(users.userId, returns.receivedBy))
+    .where(eq(returns.returnId, returnId));
+
+  return row ?? null;
+}
+
+/** The lines of one return, in the order they were recorded. */
+export async function findReturnPrintLines(
+  tx: Tx,
+  returnId: number,
+): Promise<ReturnPrintLine[]> {
+  return tx
+    .select({
+      returnLineId: returnLines.returnLineId,
+      itemCode: items.itemCode,
+      itemName: items.itemName,
+      unit: items.unit,
+      returnedQty: returnLines.returnedQty,
+      condition: returnLines.condition,
+      inspectedAt: returnLines.inspectedAt,
+    })
+    .from(returnLines)
+    .innerJoin(dispatchLines, eq(dispatchLines.dispatchLineId, returnLines.dispatchLineId))
+    .innerJoin(
+      requisitionLines,
+      eq(requisitionLines.requisitionLineId, dispatchLines.requisitionLineId),
+    )
+    .innerJoin(items, eq(items.itemId, requisitionLines.itemId))
+    .where(eq(returnLines.returnId, returnId))
+    .orderBy(asc(returnLines.returnLineId));
 }

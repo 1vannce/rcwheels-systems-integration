@@ -10,6 +10,8 @@ import {
   purchaseOrders,
   purchaseRequisitionLines,
   purchaseRequisitions,
+  returnLines,
+  returns,
   roles,
   supplierDiscrepancies,
   supplierReceiptLines,
@@ -37,6 +39,7 @@ import type { ReturnFormHeader } from "../repositories/delivery.form-row.reposit
 import {
   getLinkedSupplierReceiptService,
   getRequesterDiscrepancyPrintService,
+  getReturnPrintService,
   getSupplierDiscrepancyPrintService,
   listDeliveryChainRowsForPurchaseOrderService,
   listDeliveryChainRowsService,
@@ -145,9 +148,12 @@ it("maps a return to a register row", () => {
   expect(row.statusLabel).toBe("Awaiting inspection");
   expect(row.waitingForRoles).toEqual(["inventory_custodian"]);
   expect(row.href).toBe("/delivery/return-inspection");
+  expect(row.printHref).toBe("/delivery/returns/2/print");
 
-  // Returns have no sheet, so a reader without the inspection queue gets no link.
-  expect(toReturnFormRow(header, null, false).href).toBeNull();
+  // A reader without the inspection queue opens the read-only return sheet.
+  const readOnly = toReturnFormRow(header, null, false);
+  expect(readOnly.href).toBe("/delivery/returns/2/print");
+  expect(readOnly.printHref).toBe("/delivery/returns/2/print");
 });
 
 describeWithDatabase("delivery form rows", () => {
@@ -271,10 +277,15 @@ describeWithDatabase("delivery form rows", () => {
       .select()
       .from(internalDiscrepancies)
       .where(eq(internalDiscrepancies.dispatchLineId, dispatchLineId));
+    const [returnRow] = await db
+      .select()
+      .from(returns)
+      .where(eq(returns.internalDiscrepancyId, rdr.internalDiscrepancyId));
 
     return {
       requisitionId: request.requisitionId,
       purchaseOrderId: order.purchaseOrderId,
+      returnId: returnRow.returnId,
       supplierReceiptId: supplierReceipt.supplierReceiptId,
       itemId,
       supplierId: supplier.supplierId,
@@ -388,7 +399,9 @@ describeWithDatabase("delivery form rows", () => {
     expect(receiptRow?.sourceHref).toBe(`/purchasing/orders/${chain.purchaseOrderId}/print`);
     expect(receiptRow?.href).toBe(`/delivery/receipts/${chain.supplierReceiptId}`);
     expect(receiptRow?.title).toMatch(/RF-/);
-    expect(requesterRows.find((row) => row.formType === "return")?.href).toBeNull();
+    expect(requesterRows.find((row) => row.formType === "return")?.href).toBe(
+      `/delivery/returns/${chain.returnId}/print`,
+    );
     expect(
       requesterRows.find((row) => row.formType === "internal_discrepancy")?.sourceHref,
     ).toBe(`/requisitions/${chain.requisitionId}`);
@@ -457,6 +470,45 @@ describeWithDatabase("delivery form rows", () => {
     );
     expect(linkedRdr).not.toBeNull();
     expect(linkedRdr?.resolutionAction).toBeNull();
+  });
+
+  it("serves return print data only to anchor readers", async () => {
+    const chain = await deliveryChain();
+    const other = await secondRequester();
+
+    const requesterReturn = await getReturnPrintService(
+      people.requester,
+      chain.returnId,
+    );
+    expect(requesterReturn?.problem).toBe("Test");
+    expect(requesterReturn?.lines).toHaveLength(1);
+
+    expect(await getReturnPrintService(other, chain.returnId)).toBeNull();
+
+    const linkedReturn = await getReturnPrintService(
+      people.purchasing_staff,
+      chain.returnId,
+    );
+    expect(linkedReturn).not.toBeNull();
+    expect(linkedReturn?.problem).toBeNull();
+
+    expect(
+      await getReturnPrintService(people.inventory_custodian, chain.returnId),
+    ).not.toBeNull();
+  });
+
+  it("keeps an uncertain return awaiting inspection", async () => {
+    const chain = await deliveryChain();
+
+    await db
+      .update(returnLines)
+      .set({ condition: "hold", inspectedAt: new Date() })
+      .where(eq(returnLines.returnId, chain.returnId));
+
+    const rows = await listDeliveryFormRowsService(people.inventory_custodian);
+    const returnRow = rows.find((row) => row.formType === "return");
+
+    expect(returnRow?.statusLabel).toBe("Awaiting inspection");
   });
 
   it("serves SDR and RDR print data only to allowed readers", async () => {

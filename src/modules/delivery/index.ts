@@ -10,6 +10,7 @@ export { listDiscrepancies, resolveDiscrepancy } from "./services/discrepancy.se
 export {
   getLinkedSupplierReceiptService,
   getRequesterDiscrepancyPrintService,
+  getReturnPrintService,
   getSupplierDiscrepancyPrintService,
   listDeliveryChainRowsForPurchaseOrderService,
   listDeliveryChainRowsService,
@@ -54,6 +55,7 @@ export type {
 } from "./types/supplier-discrepancy.type";
 export type {
   RequesterDiscrepancyPrintDto,
+  ReturnPrintDto,
   SupplierDiscrepancyPrintCommitment,
   SupplierDiscrepancyPrintDto,
 } from "./types/delivery.print.type";
@@ -63,7 +65,9 @@ export type {
   InternalDiscrepancyStatus,
   PendingDelivery,
   ReturnInspectionResult,
+  ReturnLineDetail,
   ReturnLineToInspect,
+  ReturnStatus,
   SupplierReceiptDetail,
   SupplierReceiptLineDetail,
   SupplierReceiptResult,

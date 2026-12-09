@@ -538,6 +538,15 @@ Use `requester@` (or a mechanic account), `custodian@`, and `approver@`/
       exists.
 - [ ] **QA-DL-19** — Cancelling a delivery quantity does not cancel a linked
       Purchase Order.
+- [ ] **QA-DL-21** — A requester and an approver can open the Item Return
+      (`/delivery/returns/[id]/print`) for their own request read-only. The
+      sheet shows the items, returned quantities, condition, and inspection
+      state, with no inspection controls. Another requester gets 404.
+- [ ] **QA-DL-22** — A linked purchasing or accounting reader can open the same
+      return sheet through the related PR/PO, but the RDR problem and resolution
+      text are hidden. The Custodian sees the full report.
+- [ ] **QA-DL-23** — An uncertain inspection leaves the return marked **Awaiting
+      inspection** in the register and related-forms table, not **Inspected**.
 
 ### 7.3 Partial issue and partial acceptance
 
