@@ -99,6 +99,15 @@ const dispatchedQty = sql<string>`coalesce((
     and ${dispatches.status} = 'dispatched'
 ), 0)::numeric(14, 3)`;
 
+/** Quantity on this line's prepared dispatches that have not been released yet. */
+const preparedQty = sql<string>`coalesce((
+  select sum(${dispatchLines.sentQty})
+  from ${dispatchLines}
+  inner join ${dispatches} on ${dispatches.dispatchId} = ${dispatchLines.dispatchId}
+  where ${dispatchLines.requisitionLineId} = ${requisitionLines.requisitionLineId}
+    and ${dispatches.status} in ('prepared', 'for_delivery')
+), 0)::numeric(14, 3)`;
+
 /** Quantity the requester has accepted from this line's dispatches. */
 const acceptedQty = sql<string>`coalesce((
   select sum(${dispatchLines.acceptedQty})
@@ -181,6 +190,7 @@ const lineColumns = {
   cancelledQty: requisitionLines.cancelledQty,
   reservedQty,
   dispatchedQty,
+  preparedQty,
   acceptedQty,
   returnedQty,
   outstandingQty,

@@ -288,6 +288,25 @@ describeWithDatabase("internal delivery", () => {
     expect(await onHand(itemId)).toBe("96.000");
   });
 
+  it("reports the prepared quantity apart from the reserved quantity until dispatch", async () => {
+    const { requisitionId, requisitionLineId } = await reservedRequest("4");
+
+    await prepareAcknowledgementReceiptService(people.inventory_custodian, {
+      requisitionId,
+      deliveryPersonnel: "Test Driver",
+      lines: [{ requisitionLineId, sentQty: "2" }],
+    });
+
+    const prepared = (await getRequisitionDetailService(people.requisition_approver, requisitionId))!;
+    expect(prepared.lines[0]).toMatchObject({ reservedQty: "4.000", preparedQty: "2.000" });
+
+    await setForDeliveryService(people.inventory_manager, { requisitionId });
+    await dispatchRequisitionService(people.inventory_custodian, { requisitionId });
+
+    const sent = (await getRequisitionDetailService(people.requisition_approver, requisitionId))!;
+    expect(sent.lines[0]).toMatchObject({ reservedQty: "2.000", preparedQty: "0.000" });
+  });
+
   it("scenario 3: rejected items go to the right balance after inspection, once each", async () => {
     const { requisitionId, requisitionLineId } = await reservedRequest("9");
     const { dispatchId, dispatchLineId } = await dispatch(requisitionId, requisitionLineId, "9");
