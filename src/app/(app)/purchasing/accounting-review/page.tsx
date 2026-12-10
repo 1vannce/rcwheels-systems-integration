@@ -16,7 +16,7 @@ export default async function AccountingReviewPage() {
     <>
       <PageHeader
         title="Accounting review"
-        description="Approve the exact PO version for the budget, or return it to Purchasing with a reason. Approval does not place the order."
+        description="Open a PO to inspect its supplier quote, delivery fee, and total. Make the budget decision on its detail page; approval does not place the order."
       />
       <AccountingReviewQueue orders={orders} />
     </>

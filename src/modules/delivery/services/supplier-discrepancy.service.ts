@@ -42,6 +42,7 @@ const VIEWER_ROLES: readonly AppRole[] = [
   "inventory_custodian",
   "purchasing_staff",
   "accounting_associate",
+  "system_administrator",
 ];
 
 /** The Custodian issues SDRs and Purchasing records resolutions (BR section 2). */

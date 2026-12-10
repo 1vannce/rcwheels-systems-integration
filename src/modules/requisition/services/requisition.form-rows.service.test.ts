@@ -92,7 +92,7 @@ it("maps an acknowledgement receipt to a register row", () => {
   expect(row.key).toBe("acknowledgement_receipt:9");
   expect(row.reference).toBe("AR-0009");
   expect(row.module).toBe("Delivery");
-  expect(row.statusLabel).toBe("Prepared");
+  expect(row.statusLabel).toBe("Dispatched");
   expect(row.waitingForRoles).toEqual(["requester"]);
   expect(row.anchorRequisitionId).toBe(42);
   expect(row.sourceHref).toBe("/requisitions/42");

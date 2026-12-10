@@ -30,6 +30,8 @@ export type ArLine = {
  * acknowledgement receipt but deducts no stock; the service re-checks every
  * quantity against the reservation and the unissued need (BR-DL-02).
  */
+type ArQuantityDraft = { maxQty: string; value: string };
+
 export function ArPreparationForm({
   requisitionId,
   lines,
@@ -38,18 +40,27 @@ export function ArPreparationForm({
   lines: ArLine[];
 }) {
   const [result, formAction] = useActionState(prepareAcknowledgementReceiptAction, null);
-  const [quantities, setQuantities] = useState<Record<number, string>>(() =>
-    Object.fromEntries(lines.map((line) => [line.requisitionLineId, line.maxQty])),
+  const [quantities, setQuantities] = useState<Record<number, ArQuantityDraft>>(() =>
+    Object.fromEntries(
+      lines.map((line) => [
+        line.requisitionLineId,
+        { maxQty: line.maxQty, value: line.maxQty },
+      ]),
+    ),
   );
+  const quantityFor = (line: ArLine) => {
+    const draft = quantities[line.requisitionLineId];
+    return draft?.maxQty === line.maxQty ? draft.value : line.maxQty;
+  };
 
   const payload = lines
     .filter((line) => {
-      const val = quantities[line.requisitionLineId] ?? "";
+      const val = quantityFor(line);
       return isQuantity(val) && compareQuantities(val, "0") > 0;
     })
     .map((line) => ({
       requisitionLineId: line.requisitionLineId,
-      sentQty: quantities[line.requisitionLineId] ?? "",
+      sentQty: quantityFor(line),
     }));
 
   const nothingToSend = lines.every(
@@ -117,11 +128,14 @@ export function ArPreparationForm({
                   ) : (
                     <Input
                       aria-label={`Quantity to send for ${line.itemName}`}
-                      value={quantities[line.requisitionLineId] ?? ""}
+                      value={quantityFor(line)}
                       onChange={(event) =>
                         setQuantities((current) => ({
                           ...current,
-                          [line.requisitionLineId]: event.target.value,
+                          [line.requisitionLineId]: {
+                            maxQty: line.maxQty,
+                            value: event.target.value,
+                          },
                         }))
                       }
                       inputMode="decimal"

@@ -41,6 +41,18 @@ export async function markAwaitingStockService(
     }
 
     const lines = await findRequisitionLines(tx, requisitionId);
+    const hasExistingReservations = lines.some(
+      (line) => compareQuantities(line.reservedQty, "0") > 0,
+    );
+
+    if (hasExistingReservations) {
+      throw blocked(
+        "This request already has reserved stock. Prepare its acknowledgement receipt instead.",
+        "requisition.mark-awaiting-stock",
+        { requisitionId },
+      );
+    }
+
     const hasReservableStock = lines.some(
       (line) =>
         compareQuantities(line.reservableQty, "0") > 0 &&

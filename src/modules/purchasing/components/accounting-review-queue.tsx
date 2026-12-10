@@ -6,7 +6,6 @@ import { formatQuantity } from "@/modules/inventory";
 
 import type { PurchaseOrderDto } from "../types/purchasing.dto";
 import { formatPoNumber } from "../utils/po-number.util";
-import { PurchaseOrderReviewActions } from "./purchase-order-review-actions";
 
 function formatMoney(value: number): string {
   return value.toLocaleString("en-PH", {
@@ -30,11 +29,13 @@ export function AccountingReviewQueue({ orders }: { orders: PurchaseOrderDto[] }
     <div className="flex flex-col gap-4">
       {orders.map((order) => {
         const sourcePr = order.lines[0]?.purchaseRequisitionId ?? null;
-        const total = order.lines.reduce((sum, line) => {
+        const goodsTotal = order.lines.reduce((sum, line) => {
           const lineTotal = Number(line.orderedQty) * Number(line.unitPrice);
 
           return sum + (Number.isNaN(lineTotal) ? 0 : lineTotal);
         }, 0);
+        const fee = Number(order.deliveryFee);
+        const total = goodsTotal + (Number.isNaN(fee) ? 0 : fee);
 
         return (
           <section key={order.purchaseOrderId} className="rounded-lg border bg-card p-4 sm:p-5">
@@ -93,6 +94,12 @@ export function AccountingReviewQueue({ orders }: { orders: PurchaseOrderDto[] }
                       </tr>
                     );
                   })}
+                  <tr>
+                    <td className="p-2 font-medium" colSpan={3}>Delivery fee</td>
+                    <td className="p-2 text-right tabular-nums">
+                      {formatMoney(Number.isNaN(fee) ? 0 : fee)}
+                    </td>
+                  </tr>
                 </tbody>
               </table>
             </div>
@@ -111,7 +118,6 @@ export function AccountingReviewQueue({ orders }: { orders: PurchaseOrderDto[] }
               )}
             </div>
 
-            <PurchaseOrderReviewActions purchaseOrderId={order.purchaseOrderId} />
           </section>
         );
       })}

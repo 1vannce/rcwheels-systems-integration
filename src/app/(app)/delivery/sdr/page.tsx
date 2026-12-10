@@ -21,8 +21,8 @@ export default async function SupplierDiscrepancyReportsPage() {
   const canEdit = user.role === "inventory_custodian";
   const canAgree = user.role === "purchasing_staff";
 
-  // The administrator can open every screen but cannot run this lifecycle.
-  if (!canEdit && !canAgree) {
+  // The administrator can inspect reports but cannot run this lifecycle.
+  if (!canEdit && !canAgree && user.role !== "system_administrator") {
     redirect("/forbidden");
   }
 
