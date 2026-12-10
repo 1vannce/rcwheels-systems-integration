@@ -72,6 +72,7 @@ export function CreatePurchaseOrderForm({
     return next;
   });
   const [deliveryFee, setDeliveryFee] = useState(quote?.deliveryFee ?? "0.00");
+  const [discount, setDiscount] = useState(quote?.discount ?? "0.00");
   const quotedSupplierName = quote
     ? suppliers.find((supplier) => supplier.supplierId === quote.supplierId)
         ?.supplierName ?? "the selected supplier"
@@ -94,7 +95,11 @@ export function CreatePurchaseOrderForm({
     return sum + (Number.isNaN(quantity * price) ? 0 : quantity * price);
   }, 0);
   const fee = Number(deliveryFee);
-  const total = goodsTotal + (Number.isNaN(fee) ? 0 : fee);
+  const discountAmount = Number(discount);
+  const total =
+    goodsTotal +
+    (Number.isNaN(fee) ? 0 : fee) -
+    (Number.isNaN(discountAmount) ? 0 : discountAmount);
 
   if (lines.length === 0) {
     return (
@@ -181,20 +186,38 @@ export function CreatePurchaseOrderForm({
         </div>
       </div>
 
-      <div className="flex flex-col gap-1.5 sm:max-w-xs">
-        <Label htmlFor="deliveryFee">Delivery fee (₱)</Label>
-        <Input
-          id="deliveryFee"
-          name="deliveryFee"
-          value={deliveryFee}
-          onChange={(event) => setDeliveryFee(event.target.value)}
-          inputMode="decimal"
-          className="text-right"
-          placeholder="0.00"
-        />
-        <p className="text-xs text-muted-foreground">
-          Enter 0 if delivery is free.
-        </p>
+      <div className="grid gap-4 sm:grid-cols-2 sm:max-w-xl">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="deliveryFee">Delivery fee (₱)</Label>
+          <Input
+            id="deliveryFee"
+            name="deliveryFee"
+            value={deliveryFee}
+            onChange={(event) => setDeliveryFee(event.target.value)}
+            inputMode="decimal"
+            className="text-right"
+            placeholder="0.00"
+          />
+          <p className="text-xs text-muted-foreground">
+            Enter 0 if delivery is free.
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="discount">Discount (₱)</Label>
+          <Input
+            id="discount"
+            name="discount"
+            value={discount}
+            onChange={(event) => setDiscount(event.target.value)}
+            inputMode="decimal"
+            className="text-right"
+            placeholder="0.00"
+          />
+          <p className="text-xs text-muted-foreground">
+            Enter 0 if there is no discount.
+          </p>
+        </div>
       </div>
 
       <div className="overflow-x-auto rounded-lg border bg-card">
@@ -269,7 +292,7 @@ export function CreatePurchaseOrderForm({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          Estimated total:{" "}
+          Estimated total (goods + delivery − discount):{" "}
           <span className="font-semibold tabular-nums text-foreground">
             {formatMoney(String(total))}
           </span>
