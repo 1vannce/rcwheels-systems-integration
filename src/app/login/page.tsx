@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import Image from "next/image"
+import Image, { getImageProps } from "next/image"
 
 import magsWallpeper from "@/assets/magswallpaper.jpg"
 import wordmark from "@/assets/ubecmags-wordmark.png"
@@ -9,6 +9,14 @@ import { brand } from "@/lib/brand"
 export const metadata: Metadata = { title: "Sign in" }
 
 export default function LoginPage() {
+  const { props: desktopWallpaperProps } = getImageProps({
+    src: magsWallpeper,
+    alt: "",
+    fill: true,
+    sizes: "(min-width: 1024px) 50vw, 100vw",
+    loading: "eager",
+  });
+
   return (
     <div className="grid min-h-svh bg-background lg:grid-cols-2">
       <div className="relative flex flex-col justify-between gap-4 p-6 md:p-10">
@@ -26,13 +34,21 @@ export default function LoginPage() {
         </p>
       </div>
       <div className="relative hidden bg-muted lg:block">
-        <Image
-          src={magsWallpeper}
-          alt=""
-          fill
-          sizes="(min-width: 1024px) 50vw, 100vw"
-          className="object-cover dark:brightness-[0.35] dark:grayscale"
-        />
+        <picture className="absolute inset-0">
+          <source
+            media="(min-width: 1024px)"
+            sizes={desktopWallpaperProps.sizes}
+            srcSet={desktopWallpaperProps.srcSet}
+          />
+          <Image
+            src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="
+            alt=""
+            fill
+            unoptimized
+            loading="eager"
+            className="object-cover dark:brightness-[0.35] dark:grayscale"
+          />
+        </picture>
       </div>
     </div>
   )
