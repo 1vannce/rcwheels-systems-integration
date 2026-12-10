@@ -67,6 +67,25 @@ describe("supplier quote helpers", () => {
     expect(findLowestFullCoverageQuoteIds(quotes, requirements)).toEqual([11]);
   });
 
+  it("ignores a PR line that is already fully covered", () => {
+    expect(
+      findLowestFullCoverageQuoteIds(
+        [
+          {
+            quoteId: 1,
+            deliveryFee: "0",
+            discount: "0",
+            lines: [{ purchaseRequisitionLineId: 1, quotedQty: "2", unitPrice: "10" }],
+          },
+        ],
+        [
+          { purchaseRequisitionLineId: 1, remainingQty: "2" },
+          { purchaseRequisitionLineId: 2, remainingQty: "0" },
+        ],
+      ),
+    ).toEqual([1]);
+  });
+
   it("returns every tied lowest quote and no partial or short quote", () => {
     const requirements = [{ purchaseRequisitionLineId: 1, remainingQty: "2" }];
     const quoteLine = (quotedQty: string, unitPrice: string) => ({

@@ -86,7 +86,15 @@ export function findLowestFullCoverageQuoteIds(
     remainingQty: string;
   }[],
 ): number[] {
-  if (quotes.length === 0 || requisitionLines.length === 0) {
+  const requiredLines = requisitionLines.filter((line) => {
+    try {
+      return quantityToThousandths(line.remainingQty) > 0;
+    } catch {
+      return false;
+    }
+  });
+
+  if (quotes.length === 0 || requiredLines.length === 0) {
     return [];
   }
 
@@ -97,7 +105,7 @@ export function findLowestFullCoverageQuoteIds(
       quote.lines.map((line) => [line.purchaseRequisitionLineId, line]),
     );
 
-    const coversEveryLine = requisitionLines.every((required) => {
+    const coversEveryLine = requiredLines.every((required) => {
       const quoted = linesById.get(required.purchaseRequisitionLineId);
 
       if (!quoted) {
