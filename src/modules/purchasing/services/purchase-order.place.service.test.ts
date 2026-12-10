@@ -185,6 +185,7 @@ describeWithDatabase("purchase order place service", () => {
       supplierId: source.supplierId,
       deliveryTerms: null,
       deliveryFee: "0.00",
+      discount: "0.00",
       lines: [
         {
           purchaseRequisitionLineId: source.purchaseRequisitionLineId,

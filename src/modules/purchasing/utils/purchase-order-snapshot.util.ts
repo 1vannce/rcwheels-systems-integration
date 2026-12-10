@@ -33,6 +33,7 @@ export function buildPurchaseOrderSnapshot(input: {
   supplier: SupplierDto;
   deliveryTerms: string | null;
   deliveryFee?: string;
+  discount?: string;
   sourceQuote?: PurchaseOrderSnapshotSourceQuote | null;
   lines: PurchaseOrderSnapshotLine[];
 }): PurchaseOrderSnapshot {
@@ -58,6 +59,7 @@ export function buildPurchaseOrderSnapshot(input: {
     },
     deliveryTerms: input.deliveryTerms,
     deliveryFee: input.deliveryFee ?? "0.00",
+    discount: input.discount ?? "0.00",
     sourceQuote: input.sourceQuote ?? null,
     lines,
   };
@@ -68,6 +70,7 @@ export function serializePurchaseOrderSnapshot(input: {
   supplier: SupplierDto;
   deliveryTerms: string | null;
   deliveryFee?: string;
+  discount?: string;
   sourceQuote?: PurchaseOrderSnapshotSourceQuote | null;
   lines: PurchaseOrderSnapshotLine[];
 }): string {
@@ -178,10 +181,12 @@ function isSourceQuote(value: unknown): value is PurchaseOrderSnapshotSourceQuot
 
 type StoredPurchaseOrderSnapshot = Omit<
   PurchaseOrderSnapshot,
-  "deliveryFee" | "sourceQuote"
+  "deliveryFee" | "discount" | "sourceQuote"
 > & {
   /** Missing on snapshots written before delivery fees existed. */
   deliveryFee?: string;
+  /** Missing on snapshots written before purchase discounts existed. */
+  discount?: string;
   /** Missing on snapshots written before source quotes existed. */
   sourceQuote?: PurchaseOrderSnapshotSourceQuote | null;
 };
@@ -223,6 +228,18 @@ function isSnapshot(value: unknown): value is StoredPurchaseOrderSnapshot {
     }
   }
 
+  if (snapshot.discount !== undefined) {
+    if (typeof snapshot.discount !== "string") {
+      return false;
+    }
+
+    try {
+      moneyToCents(snapshot.discount);
+    } catch {
+      return false;
+    }
+  }
+
   if (
     snapshot.sourceQuote !== undefined &&
     snapshot.sourceQuote !== null &&
@@ -237,8 +254,8 @@ function isSnapshot(value: unknown): value is StoredPurchaseOrderSnapshot {
 /**
  * Parses a stored snapshot for display. Malformed JSON or an unexpected shape
  * returns null so one bad revision cannot break the review screen. Snapshots
- * written before delivery fees or source quotes existed read back with a zero
- * fee and no source quote.
+ * written before delivery fees, purchase discounts, or source quotes existed
+ * read back with a zero amount and no source quote.
  */
 export function tryParsePurchaseOrderSnapshot(
   snapshot: string,
@@ -253,6 +270,7 @@ export function tryParsePurchaseOrderSnapshot(
     return {
       ...parsed,
       deliveryFee: parsed.deliveryFee ?? "0.00",
+      discount: parsed.discount ?? "0.00",
       sourceQuote: parsed.sourceQuote ?? null,
     };
   } catch {

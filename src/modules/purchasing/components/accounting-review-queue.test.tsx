@@ -19,6 +19,7 @@ const order: PurchaseOrderDto = {
   currentVersion: 1,
   deliveryTerms: null,
   deliveryFee: "800.00",
+  discount: "0.00",
   supplierConfirmedAt: null,
   cancelledBy: null,
   cancelledByName: null,

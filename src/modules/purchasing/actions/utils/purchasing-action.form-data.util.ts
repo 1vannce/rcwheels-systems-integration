@@ -28,6 +28,7 @@ export function readQuoteFields(formData: FormData) {
   return {
     deliveryTerms: textField(formData, "deliveryTerms") || undefined,
     deliveryFee: textField(formData, "deliveryFee") || undefined,
+    discount: textField(formData, "discount") || undefined,
     leadTimeDays: textField(formData, "leadTimeDays") || undefined,
     expectedDeliveryDate: textField(formData, "expectedDeliveryDate") || undefined,
     availabilityNote: textField(formData, "availabilityNote") || undefined,

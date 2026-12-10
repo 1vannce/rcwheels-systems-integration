@@ -43,6 +43,25 @@ const deliveryFee = z
   )
   .transform((value) => value ?? "0.00");
 
+/** numeric(12, 2), zero or above. No discount is valid. */
+const discount = z
+  .preprocess(
+    (value) =>
+      value === null ||
+      (typeof value === "string" && value.trim() === "")
+        ? undefined
+        : value,
+    z
+      .string()
+      .trim()
+      .regex(
+        /^\d{1,10}(\.\d{1,2})?$/,
+        "Enter a discount with up to 2 decimal places.",
+      )
+      .optional(),
+  )
+  .transform((value) => value ?? "0.00");
+
 const line = z.object({
   purchaseRequisitionLineId: id,
   orderedQty: quantity,
@@ -60,6 +79,7 @@ export const CreatePurchaseOrderDto = z.object({
     .optional()
     .transform((value) => (value ? value : null)),
   deliveryFee,
+  discount,
   lines: z
     .array(line)
     .min(1, "Add at least one item to the purchase order.")

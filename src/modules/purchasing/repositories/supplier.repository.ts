@@ -95,6 +95,7 @@ export async function findSupplierOrderRows(tx: Tx): Promise<
     supplierId: number;
     status: PurchaseOrderStatus;
     deliveryFee: string;
+    discount: string;
     orderedAt: Date | null;
   }>
 > {
@@ -103,6 +104,7 @@ export async function findSupplierOrderRows(tx: Tx): Promise<
       supplierId: purchaseOrders.supplierId,
       status: purchaseOrders.status,
       deliveryFee: purchaseOrders.deliveryFee,
+      discount: purchaseOrders.discount,
       orderedAt: purchaseOrders.orderedAt,
     })
     .from(purchaseOrders);

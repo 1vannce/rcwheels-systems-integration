@@ -131,6 +131,7 @@ describeWithDatabase("purchase order list services", () => {
         supplierId: source.supplierId,
         deliveryTerms: "Quote terms: deliver to Bay 2",
         deliveryFee: "150.00",
+        discount: "0.00",
         leadTimeDays: 3,
         expectedDeliveryDate: new Date("2026-12-20"),
         availabilityNote: null,
@@ -157,6 +158,7 @@ describeWithDatabase("purchase order list services", () => {
       supplierId: source.supplierId,
       deliveryTerms: "Quote terms: deliver to Bay 2",
       deliveryFee: "150.00",
+      discount: "0.00",
       lines: [
         {
           purchaseRequisitionLineId: source.purchaseRequisitionLineId,
@@ -178,6 +180,7 @@ describeWithDatabase("purchase order list services", () => {
         supplierId: first.supplierId,
         deliveryTerms: null,
         deliveryFee: "0.00",
+        discount: "0.00",
         leadTimeDays: null,
         expectedDeliveryDate: null,
         availabilityNote: null,
@@ -207,6 +210,7 @@ describeWithDatabase("purchase order list services", () => {
         supplierId: first.supplierId,
         deliveryTerms: null,
         deliveryFee: "0.00",
+        discount: "0.00",
         leadTimeDays: null,
         expectedDeliveryDate: null,
         availabilityNote: null,

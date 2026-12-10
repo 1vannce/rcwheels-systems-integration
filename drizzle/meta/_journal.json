@@ -78,6 +78,13 @@
       "when": 1796806920365,
       "tag": "0010_add_item_category",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796871593177,
+      "tag": "0011_rich_junta",
+      "breakpoints": true
     }
   ]
 }

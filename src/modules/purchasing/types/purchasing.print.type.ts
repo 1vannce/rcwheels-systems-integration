@@ -60,6 +60,7 @@ export type PurchaseOrderPrintDto = {
   /** The source quote's expected delivery date; null without a quote. */
   expectedDeliveryDate: Date | null;
   deliveryFee: string;
+  discount: string;
   sourceRequisitionId: number | null;
   /** The source RF number, so the sheet names the request as the register does. */
   sourceRfNumber: string | null;

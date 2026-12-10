@@ -203,6 +203,7 @@ export async function getPurchaseOrderFormContextService(
         supplierId: quote.supplierId,
         deliveryTerms: quote.deliveryTerms,
         deliveryFee: quote.deliveryFee,
+        discount: quote.discount,
         lines: prefillLines,
       },
     };

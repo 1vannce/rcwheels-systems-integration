@@ -79,6 +79,7 @@ describeWithDatabase("supplier quote service", () => {
       supplierId: source.supplier.supplierId,
       deliveryTerms: "Deliver to Bay 2",
       deliveryFee: "150.00",
+      discount: "0.00",
       leadTimeDays: 5,
       expectedDeliveryDate: new Date("2026-12-20"),
       availabilityNote: null,
@@ -98,7 +99,7 @@ describeWithDatabase("supplier quote service", () => {
 
     const result = await createSupplierQuoteService(
       people.purchasing_staff,
-      quoteInput(source),
+      quoteInput(source, { discount: "250.00" }),
     );
 
     expect(result.versionNo).toBe(1);
@@ -116,6 +117,7 @@ describeWithDatabase("supplier quote service", () => {
       versionNo: 1,
       deliveryTerms: "Deliver to Bay 2",
       deliveryFee: "150.00",
+      discount: "250.00",
       leadTimeDays: 5,
       expectedDeliveryDate: new Date("2026-12-20"),
       availabilityNote: null,
@@ -141,6 +143,7 @@ describeWithDatabase("supplier quote service", () => {
       supplierId: source.supplier.supplierId,
       versionNo: 1,
       deliveryFee: "150.00",
+      discount: "250.00",
       lineCount: 1,
     });
   });
@@ -165,6 +168,7 @@ describeWithDatabase("supplier quote service", () => {
       quoteInput(source, {
         supplierId: otherSupplier.supplierId,
         deliveryFee: "0.00",
+        discount: "0.00",
       }),
     );
 
@@ -201,6 +205,7 @@ describeWithDatabase("supplier quote service", () => {
         quoteId: first.quoteId,
         deliveryTerms: "Deliver to Bay 4",
         deliveryFee: "200.00",
+        discount: "0.00",
         leadTimeDays: 3,
         expectedDeliveryDate: new Date("2026-12-18"),
         availabilityNote: "Partial stock",
@@ -228,12 +233,14 @@ describeWithDatabase("supplier quote service", () => {
     expect(quotes[0]).toMatchObject({
       supplierId: source.supplier.supplierId,
       deliveryFee: "200.00",
+      discount: "0.00",
       deliveryTerms: "Deliver to Bay 4",
     });
     expect(quotes[1]).toMatchObject({
       quoteId: first.quoteId,
       versionNo: 1,
       deliveryFee: "150.00",
+      discount: "0.00",
     });
 
     const audits = await db
@@ -358,6 +365,17 @@ describeWithDatabase("supplier quote service", () => {
         quoteInput(source, { deliveryFee: "-1.00" }),
       ),
     ).rejects.toThrow("cannot be negative");
+  });
+
+  it("refuses a discount above the quoted goods total", async () => {
+    const source = await setupPr();
+
+    await expect(
+      createSupplierQuoteService(
+        people.purchasing_staff,
+        quoteInput(source, { discount: "15000.01" }),
+      ),
+    ).rejects.toThrow("discount cannot exceed the goods total");
   });
 
   it("refuses a duplicate line id at the service boundary", async () => {

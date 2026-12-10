@@ -37,6 +37,7 @@ function snapshot(
     supplier,
     deliveryTerms: null,
     deliveryFee: "0.00",
+    discount: "0.00",
     sourceQuote: null,
     lines: [line(10)],
     ...overrides,
@@ -101,6 +102,18 @@ it("reports a delivery-fee change", () => {
   expect(diff.deliveryFeeChanged).toBe(true);
   expect(diff.previousDeliveryFee).toBe("0.00");
   expect(diff.deliveryFee).toBe("250.00");
+});
+
+it("reports a discount change", () => {
+  const diff = diffPurchaseOrderSnapshots(
+    snapshot({ discount: "0.00" }),
+    snapshot({ discount: "75.00" }),
+  );
+
+  expect(diff.hasChanges).toBe(true);
+  expect(diff.discountChanged).toBe(true);
+  expect(diff.previousDiscount).toBe("0.00");
+  expect(diff.discount).toBe("75.00");
 });
 
 it("reports a quantity change", () => {

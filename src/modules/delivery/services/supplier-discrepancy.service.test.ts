@@ -168,6 +168,7 @@ describeWithDatabase("supplier discrepancy reports and connector D", () => {
       supplierId,
       deliveryTerms: null,
       deliveryFee: "0.00",
+      discount: "0.00",
       lines: [
         {
           purchaseRequisitionLineId: prLine.purchaseRequisitionLineId,

@@ -24,7 +24,7 @@ import type {
   CreateSupplierQuoteDto,
   ReviseSupplierQuoteDto,
 } from "../schemas/supplier-quote.dto";
-import { moneyToCents } from "../utils/money.util";
+import { lineTotalCents, moneyToCents, sumCents } from "../utils/money.util";
 
 type QuoteAction = "supplier_quote.create" | "supplier_quote.revise";
 
@@ -73,6 +73,44 @@ function assertDeliveryFee(
     throw blocked(action, entityId, "The delivery fee cannot be negative.", {
       deliveryFee,
     });
+  }
+}
+
+/**
+ * The discount is an order-level amount that may not exceed the quoted goods
+ * value, so the grand total can never go negative.
+ */
+function assertDiscount(
+  action: QuoteAction,
+  entityId: number,
+  discount: string,
+  lines: readonly QuoteLineInput[],
+): void {
+  let cents: number;
+
+  try {
+    cents = moneyToCents(discount);
+  } catch {
+    throw blocked(action, entityId, "Enter a valid discount.", { discount });
+  }
+
+  if (cents < 0) {
+    throw blocked(action, entityId, "The discount cannot be negative.", {
+      discount,
+    });
+  }
+
+  const goodsCents = sumCents(
+    lines.map((line) => lineTotalCents(line.quotedQty, line.unitPrice)),
+  );
+
+  if (cents > goodsCents) {
+    throw blocked(
+      action,
+      entityId,
+      "The discount cannot exceed the goods total.",
+      { discount, goodsCents },
+    );
   }
 }
 
@@ -235,6 +273,7 @@ export async function createSupplierQuoteService(
       dto.purchaseRequisitionId,
       dto.lines,
     );
+    assertDiscount("supplier_quote.create", 0, dto.discount, lines);
     const versionNo = await findNextQuoteVersion(
       tx,
       dto.purchaseRequisitionId,
@@ -246,6 +285,7 @@ export async function createSupplierQuoteService(
       versionNo,
       deliveryTerms: dto.deliveryTerms,
       deliveryFee: dto.deliveryFee,
+      discount: dto.discount,
       leadTimeDays: dto.leadTimeDays,
       expectedDeliveryDate: dto.expectedDeliveryDate,
       availabilityNote: dto.availabilityNote,
@@ -264,6 +304,7 @@ export async function createSupplierQuoteService(
         supplierId: supplier.supplierId,
         versionNo,
         deliveryFee: dto.deliveryFee,
+        discount: dto.discount,
         lineCount: lines.length,
       },
     });
@@ -351,6 +392,7 @@ export async function reviseSupplierQuoteService(
       existing.purchaseRequisitionId,
       dto.lines,
     );
+    assertDiscount("supplier_quote.revise", dto.quoteId, dto.discount, lines);
     const versionNo = await findNextQuoteVersion(
       tx,
       existing.purchaseRequisitionId,
@@ -362,6 +404,7 @@ export async function reviseSupplierQuoteService(
       versionNo,
       deliveryTerms: dto.deliveryTerms,
       deliveryFee: dto.deliveryFee,
+      discount: dto.discount,
       leadTimeDays: dto.leadTimeDays,
       expectedDeliveryDate: dto.expectedDeliveryDate,
       availabilityNote: dto.availabilityNote,
@@ -381,6 +424,7 @@ export async function reviseSupplierQuoteService(
         supplierId: existing.supplierId,
         versionNo,
         deliveryFee: dto.deliveryFee,
+        discount: dto.discount,
         lineCount: lines.length,
       },
     });

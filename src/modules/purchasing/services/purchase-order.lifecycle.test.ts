@@ -102,6 +102,7 @@ describeWithDatabase("purchase order lifecycle", () => {
         supplierId: source.supplierId,
         deliveryTerms: "Deliver to Bay 2",
         deliveryFee: "0.00",
+        discount: "0.00",
         lines: [
           {
             purchaseRequisitionLineId: source.purchaseRequisitionLineId,
@@ -158,6 +159,7 @@ describeWithDatabase("purchase order lifecycle", () => {
       supplierId: source.supplierId,
       deliveryTerms: "Deliver to Bay 2",
       deliveryFee: "0.00",
+      discount: "0.00",
       lines: [
         {
           purchaseRequisitionLineId: source.purchaseRequisitionLineId,
@@ -268,6 +270,7 @@ describeWithDatabase("purchase order lifecycle", () => {
         supplierId: source.supplierId,
         deliveryTerms: "Quote A terms",
         deliveryFee: "100.00",
+        discount: "0.00",
         leadTimeDays: 4,
         expectedDeliveryDate: new Date("2026-12-20"),
         availabilityNote: null,
@@ -287,6 +290,7 @@ describeWithDatabase("purchase order lifecycle", () => {
         supplierId: secondSupplier.supplierId,
         deliveryTerms: "Quote B terms",
         deliveryFee: "150.00",
+        discount: "0.00",
         leadTimeDays: 2,
         expectedDeliveryDate: new Date("2026-12-18"),
         availabilityNote: null,
@@ -308,6 +312,7 @@ describeWithDatabase("purchase order lifecycle", () => {
         sourceQuoteId: quoteA.quoteId,
         deliveryTerms: "PO A terms",
         deliveryFee: "100.00",
+        discount: "0.00",
         lines: [
           {
             purchaseRequisitionLineId: source.purchaseRequisitionLineId,
@@ -331,6 +336,7 @@ describeWithDatabase("purchase order lifecycle", () => {
         sourceQuoteId: quoteB.quoteId,
         deliveryTerms: "PO B terms",
         deliveryFee: "150.00",
+        discount: "0.00",
         lines: [
           {
             purchaseRequisitionLineId: source.purchaseRequisitionLineId,
@@ -379,6 +385,7 @@ describeWithDatabase("purchase order lifecycle", () => {
       status: "placed",
       supplierId: secondSupplier.supplierId,
       deliveryFee: "150.00",
+      discount: "0.00",
     });
 
     const [covered] = await db
@@ -403,6 +410,7 @@ describeWithDatabase("purchase order lifecycle", () => {
         supplierId: source.supplierId,
         deliveryTerms: "Deliver to Bay 2",
         deliveryFee: "0.00",
+        discount: "0.00",
         lines: [
           {
             purchaseRequisitionLineId: source.purchaseRequisitionLineId,

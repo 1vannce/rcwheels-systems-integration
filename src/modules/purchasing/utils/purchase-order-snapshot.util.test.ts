@@ -43,6 +43,7 @@ const quote: SupplierQuoteDto = {
   versionNo: 2,
   deliveryTerms: "Deliver to Bay 2",
   deliveryFee: "150.00",
+  discount: "0.00",
   leadTimeDays: 5,
   expectedDeliveryDate: new Date("2026-12-20"),
   availabilityNote: null,
@@ -76,6 +77,7 @@ it("stores the supplier, terms, and lines", () => {
     supplier,
     deliveryTerms: null,
     deliveryFee: "0.00",
+    discount: "0.00",
     sourceQuote: null,
     lines: [
       {
@@ -91,18 +93,20 @@ it("stores the supplier, terms, and lines", () => {
   });
 });
 
-it("stores the delivery fee when provided", () => {
+it("stores the delivery fee and discount when provided", () => {
   const snapshot = buildPurchaseOrderSnapshot({
     supplier,
     deliveryTerms: null,
     deliveryFee: "250.00",
+    discount: "50.00",
     lines: [line(10)],
   });
 
   expect(snapshot.deliveryFee).toBe("250.00");
+  expect(snapshot.discount).toBe("50.00");
 });
 
-it("reads snapshots written before delivery fees as zero", () => {
+it("reads snapshots written before fees and discounts as zero", () => {
   const parsed = tryParsePurchaseOrderSnapshot(
     JSON.stringify({
       supplier,
@@ -112,6 +116,7 @@ it("reads snapshots written before delivery fees as zero", () => {
   );
 
   expect(parsed?.deliveryFee).toBe("0.00");
+  expect(parsed?.discount).toBe("0.00");
   expect(parsed?.sourceQuote).toBeNull();
 });
 
@@ -120,6 +125,7 @@ it("freezes the source quote header and line prices into the snapshot", () => {
     supplier,
     deliveryTerms: "Deliver to Bay 2",
     deliveryFee: "150.00",
+    discount: "0.00",
     sourceQuote: buildSourceQuoteSnapshot(quote),
     lines: [line(10)],
   });
@@ -203,6 +209,19 @@ it("returns null for JSON with an unexpected shape", () => {
   expect(
     tryParsePurchaseOrderSnapshot(
       JSON.stringify({ supplier: { supplierId: 4 }, deliveryTerms: null, lines: [] }),
+    ),
+  ).toBeNull();
+});
+
+it("returns null for a snapshot with an invalid discount", () => {
+  expect(
+    tryParsePurchaseOrderSnapshot(
+      JSON.stringify({
+        supplier,
+        deliveryTerms: null,
+        discount: "not-a-discount",
+        lines: [line(10)],
+      }),
     ),
   ).toBeNull();
 });

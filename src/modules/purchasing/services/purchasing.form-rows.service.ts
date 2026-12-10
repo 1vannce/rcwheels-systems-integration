@@ -184,7 +184,8 @@ export function toPurchaseOrderFormRow(
   const printHref = `/purchasing/orders/${order.purchaseOrderId}/print`;
   const valueCents =
     sumCents(order.lines.map((line) => lineTotalCents(line.orderedQty, line.unitPrice))) +
-    moneyToCents(order.deliveryFee);
+    moneyToCents(order.deliveryFee) -
+    moneyToCents(order.discount);
 
   return {
     key: `purchase_order:${order.purchaseOrderId}`,
@@ -604,6 +605,7 @@ export async function getPurchaseOrderPrintService(
     deliveryAddress: sourceRequest?.deliveryLocation ?? null,
     expectedDeliveryDate: sourceQuote?.expectedDeliveryDate ?? null,
     deliveryFee: order.deliveryFee,
+    discount: order.discount,
     sourceRequisitionId,
     sourceRfNumber: source?.reference ?? null,
     lines: order.lines.map((line) => ({
@@ -615,7 +617,10 @@ export async function getPurchaseOrderPrintService(
       unitPrice: line.unitPrice,
       lineTotalCents: lineTotalCents(line.orderedQty, line.unitPrice),
     })),
-    totalCents: linesTotalCents + moneyToCents(order.deliveryFee),
+    totalCents:
+      linesTotalCents +
+      moneyToCents(order.deliveryFee) -
+      moneyToCents(order.discount),
   };
 }
 

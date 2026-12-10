@@ -258,7 +258,7 @@ describeWithDatabase("supplier service", () => {
     const orderedAt = new Date("2026-11-28T02:00:00.000Z");
     const receivedAt = new Date("2026-11-30T04:00:00.000Z");
 
-    // 1) Closed PO with partial cancel (ordered 10, cancelled 2 => committed 8 * 100.00 = 800.00) + 50.00 delivery
+    // 1) Closed PO with partial cancel (ordered 10, cancelled 2 => committed 8 * 100.00 = 800.00) + 50.00 delivery - 30.00 discount
     const [closedPo] = await db
       .insert(purchaseOrders)
       .values({
@@ -268,6 +268,7 @@ describeWithDatabase("supplier service", () => {
         status: "closed",
         orderedAt,
         deliveryFee: "50.00",
+        discount: "30.00",
       })
       .returning();
     const [closedLine] = await db
@@ -289,6 +290,7 @@ describeWithDatabase("supplier service", () => {
         preparedBy: people.purchasing_staff.userId,
         status: "pending_approval",
         deliveryFee: "25.00",
+        discount: "0.00",
       })
       .returning();
     await db.insert(purchaseOrderLines).values({
@@ -354,7 +356,7 @@ describeWithDatabase("supplier service", () => {
       placedOrCompletedOrderCount: 1,
       closedOrderCount: 1,
       cancelledOrderCount: 0,
-      totalCommittedValue: "850.00",
+      totalCommittedValue: "820.00",
       receiptCount: 1,
       deliveredQty: "10.000",
       acceptedQty: "8.000",
