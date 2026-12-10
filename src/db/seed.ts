@@ -205,6 +205,7 @@ const seedSuppliers = [
   { supplierName: "Sugbo Tire Trading", contactPerson: "Elena Ramos", contactDetails: "elena@sugbotire.test", address: "Mandaue City, Cebu" },
   { supplierName: "Visayas Wheel Supply", contactPerson: "Victor Chiu", contactDetails: "victor@visayaswheel.test", address: "Cebu City, Cebu" },
   { supplierName: "Mactan Auto Parts", contactPerson: "Irene Dela Cruz", contactDetails: "irene@mactanparts.test", address: "Lapu-Lapu City, Cebu" },
+  { supplierName: "Cebu Office & Paper Supply", contactPerson: "Marco Villalon", contactDetails: "marco@cebuoffice.test", address: "Cebu City, Cebu" },
 ];
 
 /**
