@@ -164,7 +164,9 @@ export function EditPurchaseOrderForm({
 
       {quotes.length > 0 && (
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="loadQuote">Load a supplier quote</Label>
+          <Label htmlFor="loadQuote">
+            Load quote values (replaces the fields below)
+          </Label>
           <select
             id="loadQuote"
             value={selectedQuoteId}
@@ -186,8 +188,9 @@ export function EditPurchaseOrderForm({
             ))}
           </select>
           <p className="text-xs text-muted-foreground">
-            Loading a quote replaces the supplier, terms, fee, discount,
-            quantities, and prices. Saving creates a new version for Accounting.
+            Use the Supplier field below to keep the same supplier. Choosing a
+            quote here copies that quote&apos;s stored supplier, terms, fee,
+            discount, quantities, and prices over your edits.
           </p>
           {sourceQuoteId !== null && (
             <button

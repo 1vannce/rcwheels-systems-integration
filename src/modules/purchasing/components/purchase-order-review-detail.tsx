@@ -192,6 +192,18 @@ export function PurchaseOrderReviewDetail({
             {formatCents(deliveryFeeCents)}
           </p>
         </div>
+        <div>
+          <p className="text-xs text-muted-foreground">Discount</p>
+          <p className="mt-1 font-medium tabular-nums">
+            {formatCents(discountCents)}
+          </p>
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground">Order total</p>
+          <p className="mt-1 font-medium tabular-nums">
+            {formatCents(totalCents)}
+          </p>
+        </div>
       </section>
 
       <section className="rounded-lg border bg-card p-4 sm:p-5">

@@ -44,10 +44,10 @@ export async function updatePurchaseOrderAction(
     return actionFailure(error);
   }
 
-  revalidatePath("/purchasing/orders");
-  revalidatePath(`/purchasing/orders/${purchaseOrderId}`);
-  revalidatePath("/purchasing/accounting-review");
-  revalidatePath("/purchasing/requisitions");
+  revalidatePath("/purchasing", "layout");
+  revalidatePath("/dashboard");
+  revalidatePath("/forms");
+  revalidatePath("/in-flight");
 
   return { ok: true, message };
 }

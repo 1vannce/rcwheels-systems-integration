@@ -29,10 +29,10 @@ export async function approvePurchaseOrderAction(
     return actionFailure(error);
   }
 
-  revalidatePath("/purchasing/accounting-review");
-  revalidatePath("/purchasing/orders");
-  revalidatePath("/purchasing/orders/[purchaseOrderId]", "page");
-  revalidatePath("/purchasing/requisitions");
+  revalidatePath("/purchasing", "layout");
+  revalidatePath("/dashboard");
+  revalidatePath("/forms");
+  revalidatePath("/in-flight");
 
   return { ok: true, message: "Purchase order approved." };
 }
