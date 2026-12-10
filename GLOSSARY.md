@@ -74,16 +74,20 @@ An order to a supplier for specific items, quantities, and prices. It can be pla
 _Avoid_: order, purchase
 
 **PO Revision**:
-A new version of a PO after a change to supplier, item, quantity, price, delivery fee, or source quote. It needs approval again.
+A new version of a PO after a change to supplier, item, quantity, price, delivery fee, discount, or source quote. It needs approval again.
 _Avoid_: PO edit, amendment
 
 **Supplier Quote**:
-A supplier's offer for items on an open purchase requisition, with prices, delivery fee, terms, and lead time. Quotes are append-only versions and never reserve stock. Selecting one creates the PO draft.
+A supplier's offer for items on an open purchase requisition, with prices, discount, delivery fee, terms, and lead time. Quotes are append-only versions and never reserve stock. Selecting one creates the PO draft.
 _Avoid_: supplier entry, quotation, bid, proposal
 
 **Delivery Fee**:
 The single amount a supplier quotes for delivering a purchase order. It is included in the PO total and is not allocated to item cost.
 _Avoid_: shipping cost, freight, delivery charge
+
+**Purchase Discount**:
+The single peso amount subtracted from a quote's or PO's goods total. It cannot exceed the goods total and is not allocated to item cost.
+_Avoid_: markdown, rebate, price cut
 
 **Supplier**:
 An outside business that sells items to RCWheels.

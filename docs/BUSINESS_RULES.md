@@ -298,17 +298,18 @@ flowchart TD
 | BR-PU-05 | A new PO starts as Pending Approval and goes to Accounting for review. | Proposal | Built |
 | BR-PU-06 | Accounting decides yes or no on the budget and records a reason. There is no budget table. | Decision 7 | Built; approval reason enforced |
 | BR-PU-07 | When Accounting returns a PO, it becomes For Revision. Purchasing Staff revise it and send it back to Accounting. | Test scenario 6 | Built |
-| BR-PU-08 | A PO cannot be placed until Accounting approves that exact version. A change to supplier, item, quantity, price, delivery fee, or source quote after approval needs reapproval. | Plan rule 2 | Built |
+| BR-PU-08 | A PO cannot be placed until Accounting approves that exact version. A change to supplier, item, quantity, price, delivery fee, discount, or source quote after approval needs reapproval. | Plan rule 2 | Built |
 | BR-PU-09 | Every PO version and its review are kept (`purchase_order_revisions`), including the earlier commitments. Nothing is overwritten. | ERD change 5 | Built |
 | BR-PU-10 | Placing a PO sends it to the Supplier Receiving queue with its expected quantities (connector E). | Proposal | Built |
 | BR-PU-11 | A PO balance is cancelled only with Accounting authorization. Cancelling a PO does not cancel a requisition. A cancelled balance reopens the source PR as a demand review in Purchasing (connector G), showing committed and uncovered quantities. The requisition stays open until it is covered or separately cancelled. | Plan rules 6; test scenario 7 | Built |
 | BR-PU-12 | A user cannot approve a PO they prepared. | Plan rule 11 | Built |
 | BR-PU-13 | Purchasing Staff follow up open POs, and the Accounting Associate can see them. | Proposal | Built |
 | BR-PU-14 | Purchasing Staff can cancel an open PR that no longer needs buying. A reason is required. Cancellation is blocked while a linked PO is Pending Approval, For Revision, Approved, Placed, or Partially Received. Closed and cancelled POs do not block. Cancelling a PR changes no PO, requisition, or stock; the requisition remains in its current status until a separate requisition-cancellation feature exists. | Proposed; Connector G | Built |
-| BR-PU-15 | Only Purchasing Staff record or revise a supplier quote, and only on an open PR. A quote names one supplier, may cover some or all PR lines, and each quantity and unit price must be above zero. The delivery fee is zero or above and defaults to zero. Revisions are new versions; earlier versions are kept. | Proposal; client interview | Built |
+| BR-PU-15 | Only Purchasing Staff record or revise a supplier quote, and only on an open PR. A quote names one supplier, may cover some or all PR lines, and each quantity and unit price must be above zero. The delivery fee is zero or above and defaults to zero. The discount is zero or above, defaults to zero, and may not exceed the quoted goods total. Revisions are new versions; earlier versions are kept. | Proposal; client interview | Built |
 | BR-PU-16 | A quote is an offer. It never reserves quantity, changes a PR status, or authorizes a purchase. Only an approved PO does. | Proposal; client interview | Built |
-| BR-PU-17 | Preparing a PO from a quote stores that quote on the PO version and freezes the quote and delivery fee in the version snapshot. A change to the source quote, delivery fee, or prices creates a new PO version and needs approval again (BR-PU-08). | Plan rule 2; client interview | Built |
+| BR-PU-17 | Preparing a PO from a quote stores that quote on the PO version and freezes the quote, delivery fee, and discount in the version snapshot. A change to the source quote, delivery fee, discount, or prices creates a new PO version and needs approval again (BR-PU-08). | Plan rule 2; client interview | Built |
 | BR-PU-18 | Accounting sees every quote on the source PR when reviewing a PO and approves or returns that exact PO version. Accounting does not select the supplier. | Client interview; decision 7 | Built |
+| BR-PU-19 | Supplier choice stays manual. The quote comparison shows goods, delivery, discount, effective total, and reliability; it highlights the lowest total among offers that cover every PR line at its remaining quantity, but never auto-selects a supplier. | Client interview; decision 14 | Built |
 
 ---
 

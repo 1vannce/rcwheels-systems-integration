@@ -82,11 +82,13 @@ it("defaults the delivery fee to zero and accepts a zero fee", () => {
 
   expect(missing.success).toBe(true);
   expect(missing.data?.deliveryFee).toBe("0.00");
+  expect(missing.data?.discount).toBe("0.00");
 
   const free = CreatePurchaseOrderDto.safeParse({
     purchaseRequisitionId: "4",
     supplierId: "2",
     deliveryFee: "0",
+    discount: "0",
     lines: [
       {
         purchaseRequisitionLineId: "10",
@@ -98,6 +100,42 @@ it("defaults the delivery fee to zero and accepts a zero fee", () => {
 
   expect(free.success).toBe(true);
   expect(free.data?.deliveryFee).toBe("0");
+  expect(free.data?.discount).toBe("0");
+});
+
+it("accepts a discount and refuses a negative or over-precise one", () => {
+  const accepted = CreatePurchaseOrderDto.safeParse({
+    purchaseRequisitionId: "4",
+    supplierId: "2",
+    discount: "25.00",
+    lines: [
+      {
+        purchaseRequisitionLineId: "10",
+        orderedQty: "1",
+        unitPrice: "10",
+      },
+    ],
+  });
+
+  expect(accepted.success).toBe(true);
+  expect(accepted.data?.discount).toBe("25.00");
+
+  for (const discount of ["-1", "10.001", "not-a-discount"]) {
+    expect(
+      CreatePurchaseOrderDto.safeParse({
+        purchaseRequisitionId: "4",
+        supplierId: "2",
+        discount,
+        lines: [
+          {
+            purchaseRequisitionLineId: "10",
+            orderedQty: "1",
+            unitPrice: "10",
+          },
+        ],
+      }).success,
+    ).toBe(false);
+  }
 });
 
 it("refuses a negative or over-precise delivery fee", () => {
@@ -106,6 +144,7 @@ it("refuses a negative or over-precise delivery fee", () => {
       purchaseRequisitionId: "4",
       supplierId: "2",
       deliveryFee,
+      discount: "0.00",
       lines: [
         {
           purchaseRequisitionLineId: "10",

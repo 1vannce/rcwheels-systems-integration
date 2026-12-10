@@ -69,6 +69,7 @@ describeWithDatabase("purchase requisition quote workspace", () => {
       supplierId,
       deliveryTerms: "Deliver to Bay 2",
       deliveryFee,
+      discount: "0.00",
       leadTimeDays: 5,
       expectedDeliveryDate: new Date("2026-12-20"),
       availabilityNote: null,

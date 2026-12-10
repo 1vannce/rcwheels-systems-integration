@@ -34,6 +34,7 @@ export async function createPurchaseOrderAction(
       sourceQuoteId: textField(formData, "sourceQuoteId") || undefined,
       deliveryTerms: deliveryTerms || undefined,
       deliveryFee: textField(formData, "deliveryFee"),
+      discount: textField(formData, "discount"),
       lines: readLines(formData),
     });
 

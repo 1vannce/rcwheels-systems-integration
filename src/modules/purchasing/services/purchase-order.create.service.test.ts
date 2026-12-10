@@ -90,6 +90,7 @@ describeWithDatabase("purchase order create service", () => {
         supplierId: source.supplierId,
         deliveryTerms: "Deliver to Bay 2",
         deliveryFee: "150.00",
+        discount: "100.00",
         lines: [
           {
             purchaseRequisitionLineId: source.purchaseRequisitionLineId,
@@ -120,6 +121,7 @@ describeWithDatabase("purchase order create service", () => {
       currentVersion: 1,
       deliveryTerms: "Deliver to Bay 2",
       deliveryFee: "150.00",
+      discount: "100.00",
     });
     expect(line).toMatchObject({
       purchaseRequisitionLineId: source.purchaseRequisitionLineId,
@@ -136,6 +138,7 @@ describeWithDatabase("purchase order create service", () => {
       supplier: { supplierId: source.supplierId, supplierName: "Sugbo Tire Trading" },
       deliveryTerms: "Deliver to Bay 2",
       deliveryFee: "150.00",
+      discount: "100.00",
       sourceQuote: null,
       lines: [{ purchaseRequisitionLineId: source.purchaseRequisitionLineId, orderedQty: "6" }],
     });
@@ -165,6 +168,7 @@ describeWithDatabase("purchase order create service", () => {
       supplierId: source.supplierId,
       deliveryTerms: "Quote terms: deliver to Bay 2",
       deliveryFee: "100.00",
+      discount: "0.00",
       leadTimeDays: 2,
       expectedDeliveryDate: new Date("2026-12-20"),
       availabilityNote: null,
@@ -185,6 +189,7 @@ describeWithDatabase("purchase order create service", () => {
         sourceQuoteId: quote.quoteId,
         deliveryTerms: "PO terms: deliver to Bay 2",
         deliveryFee: "100.00",
+        discount: "0.00",
         lines: [
           {
             purchaseRequisitionLineId: source.purchaseRequisitionLineId,
@@ -204,6 +209,7 @@ describeWithDatabase("purchase order create service", () => {
     expect(JSON.parse(revision.snapshot)).toMatchObject({
       deliveryTerms: "PO terms: deliver to Bay 2",
       deliveryFee: "100.00",
+      discount: "0.00",
       sourceQuote: {
         quoteId: quote.quoteId,
         supplierId: source.supplierId,
@@ -231,6 +237,7 @@ describeWithDatabase("purchase order create service", () => {
       quoteId: quote.quoteId,
       deliveryTerms: "Revised quote terms",
       deliveryFee: "120.00",
+      discount: "0.00",
       leadTimeDays: 1,
       expectedDeliveryDate: new Date("2026-12-19"),
       availabilityNote: null,
@@ -268,6 +275,7 @@ describeWithDatabase("purchase order create service", () => {
       supplierId: source.supplierId,
       deliveryTerms: null,
       deliveryFee: "0.00",
+      discount: "0.00",
       leadTimeDays: null,
       expectedDeliveryDate: null,
       availabilityNote: null,
@@ -287,6 +295,7 @@ describeWithDatabase("purchase order create service", () => {
         sourceQuoteId: quote.quoteId,
         deliveryTerms: null,
         deliveryFee: "0.00",
+        discount: "0.00",
         lines: [
           {
             purchaseRequisitionLineId: other.purchaseRequisitionLineId,
@@ -309,6 +318,7 @@ describeWithDatabase("purchase order create service", () => {
         sourceQuoteId: quote.quoteId,
         deliveryTerms: null,
         deliveryFee: "0.00",
+        discount: "0.00",
         lines: [
           {
             purchaseRequisitionLineId: source.purchaseRequisitionLineId,
@@ -329,6 +339,7 @@ describeWithDatabase("purchase order create service", () => {
         supplierId: source.supplierId,
         deliveryTerms: null,
         deliveryFee: "0.00",
+        discount: "0.00",
         lines: [
           {
             purchaseRequisitionLineId: source.purchaseRequisitionLineId,
@@ -340,6 +351,29 @@ describeWithDatabase("purchase order create service", () => {
     ).rejects.toThrow("unit price must be above zero");
   });
 
+  it("refuses a discount above the goods total", async () => {
+    const source = await setupOpenPr();
+
+    await expect(
+      createPurchaseOrderService(people.purchasing_staff, {
+        purchaseRequisitionId: source.purchaseRequisitionId,
+        supplierId: source.supplierId,
+        deliveryTerms: null,
+        deliveryFee: "0.00",
+        discount: "9000.01",
+        lines: [
+          {
+            purchaseRequisitionLineId: source.purchaseRequisitionLineId,
+            orderedQty: "6",
+            unitPrice: "1500",
+          },
+        ],
+      }),
+    ).rejects.toThrow("discount cannot exceed the goods total");
+
+    expect(await db.select().from(purchaseOrders)).toHaveLength(0);
+  });
+
   it("refuses a quantity above the PR line's remaining quantity", async () => {
     const source = await setupOpenPr();
 
@@ -349,6 +383,7 @@ describeWithDatabase("purchase order create service", () => {
         supplierId: source.supplierId,
         deliveryTerms: null,
         deliveryFee: "0.00",
+        discount: "0.00",
         lines: [
           {
             purchaseRequisitionLineId: source.purchaseRequisitionLineId,
@@ -371,6 +406,7 @@ describeWithDatabase("purchase order create service", () => {
         supplierId: 999999,
         deliveryTerms: null,
         deliveryFee: "0.00",
+        discount: "0.00",
         lines: [
           {
             purchaseRequisitionLineId: source.purchaseRequisitionLineId,
@@ -391,6 +427,7 @@ describeWithDatabase("purchase order create service", () => {
         supplierId: source.supplierId,
         deliveryTerms: null,
         deliveryFee: "0.00",
+        discount: "0.00",
         lines: [
           {
             purchaseRequisitionLineId: source.purchaseRequisitionLineId,
@@ -411,6 +448,7 @@ describeWithDatabase("purchase order create service", () => {
         supplierId: source.supplierId,
         deliveryTerms: null,
         deliveryFee: "0.00",
+        discount: "0.00",
         lines: [
           {
             purchaseRequisitionLineId: source.purchaseRequisitionLineId,
@@ -436,6 +474,7 @@ describeWithDatabase("purchase order create service", () => {
         supplierId: source.supplierId,
         deliveryTerms: null,
         deliveryFee: "0.00",
+        discount: "0.00",
         lines: [
           {
             purchaseRequisitionLineId: source.purchaseRequisitionLineId,

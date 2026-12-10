@@ -102,6 +102,7 @@ it("maps a purchase order to a register row and totals its lines", () => {
     currentVersion: 1,
     deliveryTerms: null,
     deliveryFee: "150.00",
+    discount: "25.00",
     supplierConfirmedAt: null,
     cancelledBy: null,
     cancelledByName: null,
@@ -134,8 +135,8 @@ it("maps a purchase order to a register row and totals its lines", () => {
   });
 
   expect(row.reference).toBe("PO-0007");
-  // Lines (3 × 10.00) plus the delivery fee, matching the printed total.
-  expect(row.valueCents).toBe(18000);
+  // Lines (3 × 10.00) plus the delivery fee, minus the discount.
+  expect(row.valueCents).toBe(15500);
   expect(row.href).toBe("/purchasing/orders/7/print");
   expect(row.sourceReference).toBe("RF-2026-12-0042");
   expect(row.waitingForRoles).toEqual(["accounting_associate"]);

@@ -148,6 +148,7 @@ describeWithDatabase("purchase order update service", () => {
       sourceQuoteId,
       deliveryTerms: "Deliver to Bay 2",
       deliveryFee: "250.00",
+      discount: "50.00",
       lines: [
         {
           purchaseRequisitionLineId: source.purchaseRequisitionLineId,
@@ -188,6 +189,7 @@ describeWithDatabase("purchase order update service", () => {
       supplierId: source.supplierId,
       deliveryTerms: "Deliver to Bay 2",
       deliveryFee: "250.00",
+      discount: "50.00",
       approvedBy: null,
       approvedAt: null,
     });
@@ -200,6 +202,7 @@ describeWithDatabase("purchase order update service", () => {
     });
     expect(revisions[1]).toMatchObject({ versionNo: 2, budgetOk: null });
     expect(JSON.parse(revisions[1].snapshot).deliveryFee).toBe("250.00");
+    expect(JSON.parse(revisions[1].snapshot).discount).toBe("50.00");
 
     const alerts = await db.select().from(notifications);
     expect(alerts).toContainEqual(
@@ -215,6 +218,21 @@ describeWithDatabase("purchase order update service", () => {
     );
   });
 
+  it("refuses a revised discount above the goods total", async () => {
+    const source = await setupPendingPo();
+    await returnPurchaseOrderService(people.accounting_associate, {
+      purchaseOrderId: source.purchaseOrderId,
+      reason: "Check the discount.",
+    });
+
+    await expect(
+      updatePurchaseOrderService(people.purchasing_staff, {
+        ...revisionInput(source, "8"),
+        discount: "12800.01",
+      }),
+    ).rejects.toThrow("discount cannot exceed the goods total");
+  });
+
   it("records the source quote on the new version and leaves version 1 manual", async () => {
     const source = await setupPendingPo();
     await returnPurchaseOrderService(people.accounting_associate, {
@@ -226,6 +244,7 @@ describeWithDatabase("purchase order update service", () => {
       supplierId: source.supplierId,
       deliveryTerms: "Quote terms",
       deliveryFee: "200.00",
+      discount: "0.00",
       leadTimeDays: 3,
       expectedDeliveryDate: new Date("2026-12-18"),
       availabilityNote: null,

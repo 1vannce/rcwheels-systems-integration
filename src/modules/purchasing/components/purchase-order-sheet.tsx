@@ -132,6 +132,14 @@ export function PurchaseOrderSheet({ order }: { order: PurchaseOrderPrintDto }) 
               </td>
             </tr>
             <tr>
+              <td colSpan={4} className="pt-1 text-right text-sm">
+                Discount
+              </td>
+              <td className="pt-1 pl-2 text-right text-sm tabular-nums">
+                ₱{formatCents(moneyToCents(order.discount))}
+              </td>
+            </tr>
+            <tr>
               <td colSpan={4} className="pt-1 text-right text-sm font-semibold">
                 Total
               </td>

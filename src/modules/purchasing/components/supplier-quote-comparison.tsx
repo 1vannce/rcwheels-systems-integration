@@ -14,6 +14,7 @@ import type {
 import { formatCents, moneyToCents } from "../utils/money.util";
 import { acceptanceBadge } from "../utils/supplier-evaluation.util";
 import {
+  findLowestFullCoverageQuoteIds,
   quoteGrandTotalCents,
   quoteTotalCents,
 } from "../utils/supplier-quote.util";
@@ -65,6 +66,9 @@ export function SupplierQuoteComparison({
   const evaluations = new Map(
     suppliers.map((supplier) => [supplier.supplierId, supplier]),
   );
+  const lowestQuoteIds = new Set(
+    findLowestFullCoverageQuoteIds(quotes, purchaseRequisition.lines),
+  );
 
   return (
     <section className="flex flex-col gap-3">
@@ -100,9 +104,11 @@ export function SupplierQuoteComparison({
                 );
                 const goodsCents = quoteTotalCents(quote.lines);
                 const feeCents = moneyToCents(quote.deliveryFee);
+                const discountCents = moneyToCents(quote.discount);
                 const totalCents = quoteGrandTotalCents(
                   quote.lines,
                   quote.deliveryFee,
+                  quote.discount,
                 );
 
                 return (
@@ -117,6 +123,12 @@ export function SupplierQuoteComparison({
                           v{quote.versionNo}
                         </span>
                       </div>
+
+                      {lowestQuoteIds.has(quote.quoteId) && (
+                        <StatusBadge tone="done">
+                          Lowest total, full coverage
+                        </StatusBadge>
+                      )}
 
                       {usages.length > 0 && (
                         <p className="text-xs font-normal text-muted-foreground">
@@ -140,7 +152,8 @@ export function SupplierQuoteComparison({
 
                       <p className="text-xs font-normal text-muted-foreground">
                         Goods {formatCents(goodsCents)} · Delivery{" "}
-                        {formatCents(feeCents)}
+                        {formatCents(feeCents)} · Discount{" "}
+                        {formatCents(discountCents)}
                       </p>
                       <p className="text-sm font-semibold tabular-nums">
                         Total {formatCents(totalCents)}
@@ -272,6 +285,17 @@ export function SupplierQuoteComparison({
               ))}
             </tr>
             <tr>
+              <td className="p-3 text-right font-medium">Discount</td>
+              {quotes.map((quote) => (
+                <td
+                  key={quote.quoteId}
+                  className="p-3 text-right tabular-nums"
+                >
+                  {formatCents(moneyToCents(quote.discount))}
+                </td>
+              ))}
+            </tr>
+            <tr>
               <td className="p-3 text-right font-semibold">Grand total</td>
               {quotes.map((quote) => (
                 <td
@@ -279,7 +303,11 @@ export function SupplierQuoteComparison({
                   className="p-3 text-right font-semibold tabular-nums"
                 >
                   {formatCents(
-                    quoteGrandTotalCents(quote.lines, quote.deliveryFee),
+                    quoteGrandTotalCents(
+                      quote.lines,
+                      quote.deliveryFee,
+                      quote.discount,
+                    ),
                   )}
                 </td>
               ))}

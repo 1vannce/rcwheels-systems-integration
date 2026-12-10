@@ -253,6 +253,7 @@ describeWithDatabase("purchase order review context service", () => {
         supplierId: source.revisedSupplier.supplierId,
         deliveryTerms: "Quote v1 terms",
         deliveryFee: "100.00",
+        discount: "0.00",
         leadTimeDays: 4,
         expectedDeliveryDate: new Date("2026-12-20"),
         availabilityNote: null,
@@ -285,6 +286,7 @@ describeWithDatabase("purchase order review context service", () => {
         quoteId: sourceQuote.quoteId,
         deliveryTerms: "Quote v2 terms",
         deliveryFee: "120.00",
+        discount: "0.00",
         leadTimeDays: 3,
         expectedDeliveryDate: new Date("2026-12-19"),
         availabilityNote: null,
@@ -307,6 +309,7 @@ describeWithDatabase("purchase order review context service", () => {
       supplierId: otherSupplier.supplierId,
       deliveryTerms: null,
       deliveryFee: "0.00",
+      discount: "0.00",
       leadTimeDays: null,
       expectedDeliveryDate: null,
       availabilityNote: null,
@@ -330,6 +333,7 @@ describeWithDatabase("purchase order review context service", () => {
       versionNo: 1,
       deliveryTerms: "Quote v1 terms",
       deliveryFee: "100.00",
+      discount: "0.00",
     });
     expect(context?.quoteComparison?.quotes).toHaveLength(2);
     expect(
@@ -340,6 +344,7 @@ describeWithDatabase("purchase order review context service", () => {
       quoteId: latestQuote.quoteId,
       versionNo: 2,
       deliveryFee: "120.00",
+      discount: "0.00",
     });
     expect(
       context?.quoteComparison?.suppliers

@@ -35,7 +35,11 @@ export function AccountingReviewQueue({ orders }: { orders: PurchaseOrderDto[] }
           return sum + (Number.isNaN(lineTotal) ? 0 : lineTotal);
         }, 0);
         const fee = Number(order.deliveryFee);
-        const total = goodsTotal + (Number.isNaN(fee) ? 0 : fee);
+        const discount = Number(order.discount);
+        const total =
+          goodsTotal +
+          (Number.isNaN(fee) ? 0 : fee) -
+          (Number.isNaN(discount) ? 0 : discount);
 
         return (
           <section key={order.purchaseOrderId} className="rounded-lg border bg-card p-4 sm:p-5">

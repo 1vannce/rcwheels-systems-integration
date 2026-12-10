@@ -29,6 +29,7 @@ const quoteColumns = {
   versionNo: supplierQuotes.versionNo,
   deliveryTerms: supplierQuotes.deliveryTerms,
   deliveryFee: supplierQuotes.deliveryFee,
+  discount: supplierQuotes.discount,
   leadTimeDays: supplierQuotes.leadTimeDays,
   expectedDeliveryDate: supplierQuotes.expectedDeliveryDate,
   availabilityNote: supplierQuotes.availabilityNote,
@@ -56,6 +57,7 @@ export type SupplierQuoteInputRow = {
   versionNo: number;
   deliveryTerms: string | null;
   deliveryFee: string;
+  discount: string;
   leadTimeDays: number | null;
   expectedDeliveryDate: Date | null;
   availabilityNote: string | null;

@@ -1,0 +1,2 @@
+ALTER TABLE "purchase_orders" ADD COLUMN "discount" numeric(12, 2) DEFAULT '0.00' NOT NULL;--> statement-breakpoint
+ALTER TABLE "supplier_quotes" ADD COLUMN "discount" numeric(12, 2) DEFAULT '0.00' NOT NULL;

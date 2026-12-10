@@ -101,6 +101,7 @@ describeWithDatabase("purchase request coverage from purchase orders", () => {
         supplierId: source.supplierId,
         deliveryTerms: null,
         deliveryFee: "0.00",
+        discount: "0.00",
         lines: source.lines
           .map((line, index) => ({
             purchaseRequisitionLineId: line.purchaseRequisitionLineId,
@@ -253,6 +254,7 @@ describeWithDatabase("purchase request coverage from purchase orders", () => {
       supplierId: source.supplierId,
       deliveryTerms: null,
       deliveryFee: "0.00",
+      discount: "0.00",
       lines: [
         {
           purchaseRequisitionLineId: source.lines[0].purchaseRequisitionLineId,

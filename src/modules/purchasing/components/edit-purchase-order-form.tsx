@@ -55,6 +55,7 @@ export function EditPurchaseOrderForm({
     order.deliveryTerms ?? "",
   );
   const [deliveryFee, setDeliveryFee] = useState(order.deliveryFee);
+  const [discount, setDiscount] = useState(order.discount);
   const [sourceQuoteId, setSourceQuoteId] = useState<number | null>(
     currentRevision?.sourceQuoteId ?? null,
   );
@@ -102,6 +103,7 @@ export function EditPurchaseOrderForm({
     setSupplierId(String(quote.supplierId));
     setDeliveryTerms(quote.deliveryTerms ?? "");
     setDeliveryFee(quote.deliveryFee);
+    setDiscount(quote.discount);
     setSourceQuoteId(quote.quoteId);
     setQuantities(nextQuantities);
     setUnitPrices(nextPrices);
@@ -124,7 +126,11 @@ export function EditPurchaseOrderForm({
     return sum + (Number.isNaN(quantity * price) ? 0 : quantity * price);
   }, 0);
   const fee = Number(deliveryFee);
-  const total = goodsTotal + (Number.isNaN(fee) ? 0 : fee);
+  const discountAmount = Number(discount);
+  const total =
+    goodsTotal +
+    (Number.isNaN(fee) ? 0 : fee) -
+    (Number.isNaN(discountAmount) ? 0 : discountAmount);
 
   if (suppliers.length === 0) {
     return (
@@ -180,8 +186,8 @@ export function EditPurchaseOrderForm({
             ))}
           </select>
           <p className="text-xs text-muted-foreground">
-            Loading a quote replaces the supplier, terms, fee, quantities, and
-            prices. Saving creates a new version for Accounting.
+            Loading a quote replaces the supplier, terms, fee, discount,
+            quantities, and prices. Saving creates a new version for Accounting.
           </p>
           {sourceQuoteId !== null && (
             <button
@@ -232,20 +238,38 @@ export function EditPurchaseOrderForm({
         </div>
       </div>
 
-      <div className="flex flex-col gap-1.5 sm:max-w-xs">
-        <Label htmlFor="deliveryFee">Delivery fee (₱)</Label>
-        <Input
-          id="deliveryFee"
-          name="deliveryFee"
-          value={deliveryFee}
-          onChange={(event) => setDeliveryFee(event.target.value)}
-          inputMode="decimal"
-          className="text-right"
-          placeholder="0.00"
-        />
-        <p className="text-xs text-muted-foreground">
-          Enter 0 if delivery is free.
-        </p>
+      <div className="grid gap-4 sm:grid-cols-2 sm:max-w-xl">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="deliveryFee">Delivery fee (₱)</Label>
+          <Input
+            id="deliveryFee"
+            name="deliveryFee"
+            value={deliveryFee}
+            onChange={(event) => setDeliveryFee(event.target.value)}
+            inputMode="decimal"
+            className="text-right"
+            placeholder="0.00"
+          />
+          <p className="text-xs text-muted-foreground">
+            Enter 0 if delivery is free.
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="discount">Discount (₱)</Label>
+          <Input
+            id="discount"
+            name="discount"
+            value={discount}
+            onChange={(event) => setDiscount(event.target.value)}
+            inputMode="decimal"
+            className="text-right"
+            placeholder="0.00"
+          />
+          <p className="text-xs text-muted-foreground">
+            Cannot exceed the goods total.
+          </p>
+        </div>
       </div>
 
       <div className="overflow-x-auto rounded-lg border bg-card">
@@ -319,7 +343,7 @@ export function EditPurchaseOrderForm({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          Estimated total:{" "}
+          Estimated total (goods + delivery − discount):{" "}
           <span className="font-semibold tabular-nums text-foreground">
             {formatMoney(total)}
           </span>

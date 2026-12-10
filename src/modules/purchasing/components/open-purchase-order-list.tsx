@@ -239,12 +239,22 @@ export function OpenPurchaseOrderList({
                     </td>
                   </tr>
                   <tr>
+                    <td className="p-3 text-right font-medium" colSpan={5}>
+                      Discount
+                    </td>
+                    <td className="p-3 text-right font-semibold tabular-nums" colSpan={3}>
+                      {formatCents(moneyToCents(order.discount))}
+                    </td>
+                  </tr>
+                  <tr>
                     <td className="p-3 text-right font-semibold" colSpan={5}>
-                      Order total (goods + delivery)
+                      Order total (goods + delivery − discount)
                     </td>
                     <td className="p-3 text-right font-semibold tabular-nums" colSpan={3}>
                       {formatCents(
-                        committedCents + moneyToCents(order.deliveryFee),
+                        committedCents +
+                          moneyToCents(order.deliveryFee) -
+                          moneyToCents(order.discount),
                       )}
                     </td>
                   </tr>

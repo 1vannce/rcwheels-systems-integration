@@ -96,6 +96,9 @@ export const supplierQuotes = pgTable(
     deliveryFee: numeric("delivery_fee", { precision: 12, scale: 2 })
       .notNull()
       .default("0.00"),
+    discount: numeric("discount", { precision: 12, scale: 2 })
+      .notNull()
+      .default("0.00"),
     leadTimeDays: integer("lead_time_days"),
     expectedDeliveryDate: date("expected_delivery_date", { mode: "date" }),
     availabilityNote: text("availability_note"),
@@ -162,6 +165,9 @@ export const purchaseOrders = pgTable(
     currentVersion: integer("current_version").notNull().default(1),
     deliveryTerms: text("delivery_terms"),
     deliveryFee: numeric("delivery_fee", { precision: 12, scale: 2 })
+      .notNull()
+      .default("0.00"),
+    discount: numeric("discount", { precision: 12, scale: 2 })
       .notNull()
       .default("0.00"),
     supplierConfirmedAt: timestamp("supplier_confirmed_at", { withTimezone: true }),

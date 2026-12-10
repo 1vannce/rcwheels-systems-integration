@@ -10,6 +10,7 @@ const validCreate = {
   supplierId: "2",
   deliveryTerms: "  Delivered within 5 days  ",
   deliveryFee: "150.00",
+  discount: "0.00",
   leadTimeDays: "5",
   expectedDeliveryDate: "2026-12-20",
   availabilityNote: "",
@@ -31,6 +32,7 @@ describe("supplier quote DTO schemas", () => {
       supplierId: 2,
       deliveryTerms: "Delivered within 5 days",
       deliveryFee: "150.00",
+      discount: "0.00",
       leadTimeDays: 5,
       expectedDeliveryDate: new Date("2026-12-20"),
       availabilityNote: null,
@@ -49,6 +51,7 @@ describe("supplier quote DTO schemas", () => {
       ...validCreate,
       deliveryTerms: "",
       deliveryFee: "",
+      discount: "0.00",
       leadTimeDays: "",
       expectedDeliveryDate: "",
     });
@@ -159,6 +162,25 @@ describe("supplier quote DTO schemas", () => {
       expect(
         CreateSupplierQuoteDto.safeParse({ ...validCreate, deliveryFee })
           .success,
+      ).toBe(false);
+    }
+  });
+
+  it("defaults the discount to zero and accepts a discount", () => {
+    expect(
+      CreateSupplierQuoteDto.parse({ ...validCreate, discount: undefined })
+        .discount,
+    ).toBe("0.00");
+    expect(
+      CreateSupplierQuoteDto.parse({ ...validCreate, discount: "25.00" })
+        .discount,
+    ).toBe("25.00");
+  });
+
+  it("rejects a negative or over-precise discount", () => {
+    for (const discount of ["-1", "10.001", "not-a-discount"]) {
+      expect(
+        CreateSupplierQuoteDto.safeParse({ ...validCreate, discount }).success,
       ).toBe(false);
     }
   });

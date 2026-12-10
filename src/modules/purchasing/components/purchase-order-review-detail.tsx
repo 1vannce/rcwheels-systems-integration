@@ -103,7 +103,8 @@ export function PurchaseOrderReviewDetail({
     order.lines.map((line) => lineTotalCents(line.orderedQty, line.unitPrice)),
   );
   const deliveryFeeCents = moneyToCents(order.deliveryFee);
-  const totalCents = goodsCents + deliveryFeeCents;
+  const discountCents = moneyToCents(order.discount);
+  const totalCents = goodsCents + deliveryFeeCents - discountCents;
   const previousVersion = order.currentVersion - 1;
   const cancellableLines = order.lines
     .filter((line) => compareQuantities(line.outstandingQty, "0") > 0)
@@ -306,6 +307,14 @@ export function PurchaseOrderReviewDetail({
                 </td>
               </tr>
               <tr>
+                <td className="p-3 text-right font-medium" colSpan={6}>
+                  Discount
+                </td>
+                <td className="p-3 text-right tabular-nums">
+                  {formatCents(discountCents)}
+                </td>
+              </tr>
+              <tr>
                 <td className="p-3 text-right font-semibold" colSpan={6}>
                   Order total
                 </td>
@@ -339,14 +348,15 @@ export function PurchaseOrderReviewDetail({
           </p>
         ) : !versionDiff.hasChanges ? (
           <p className="text-sm text-muted-foreground">
-            No changes to the supplier, delivery terms, delivery fee,
+            No changes to the supplier, delivery terms, delivery fee, discount,
             quantities, or prices.
           </p>
         ) : (
           <div className="flex flex-col gap-3">
             {(versionDiff.supplierChanged ||
               versionDiff.deliveryTermsChanged ||
-              versionDiff.deliveryFeeChanged) && (
+              versionDiff.deliveryFeeChanged ||
+              versionDiff.discountChanged) && (
               <ul className="list-disc space-y-1 pl-5 text-sm">
                 {versionDiff.supplierChanged && (
                   <li>
@@ -381,6 +391,18 @@ export function PurchaseOrderReviewDetail({
                     →{" "}
                     <span className="font-medium">
                       {formatMoney(versionDiff.deliveryFee)}
+                    </span>
+                  </li>
+                )}
+                {versionDiff.discountChanged && (
+                  <li>
+                    Discount:{" "}
+                    <span className="font-medium">
+                      {formatMoney(versionDiff.previousDiscount)}
+                    </span>{" "}
+                    →{" "}
+                    <span className="font-medium">
+                      {formatMoney(versionDiff.discount)}
                     </span>
                   </li>
                 )}

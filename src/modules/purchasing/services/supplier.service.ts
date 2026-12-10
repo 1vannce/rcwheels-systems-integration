@@ -125,6 +125,7 @@ export async function buildSupplierEvaluations(
       closedOrderCount: number;
       cancelledOrderCount: number;
       committedCents: number;
+      discountCents: number;
       receiptCount: number;
       deliveredQty: string;
       acceptedQty: string;
@@ -144,6 +145,7 @@ export async function buildSupplierEvaluations(
       closedOrderCount: 0,
       cancelledOrderCount: 0,
       committedCents: 0,
+      discountCents: 0,
       receiptCount: 0,
       deliveredQty: ZERO_QTY,
       acceptedQty: ZERO_QTY,
@@ -179,6 +181,7 @@ export async function buildSupplierEvaluations(
 
     if (COMMITTED_PO_STATUSES.has(order.status)) {
       metrics.committedCents += moneyToCents(order.deliveryFee);
+      metrics.discountCents += moneyToCents(order.discount);
     }
   }
 
@@ -239,7 +242,9 @@ export async function buildSupplierEvaluations(
       placedOrCompletedOrderCount: metrics.placedOrCompletedOrderCount,
       closedOrderCount: metrics.closedOrderCount,
       cancelledOrderCount: metrics.cancelledOrderCount,
-      totalCommittedValue: formatCents(metrics.committedCents),
+      totalCommittedValue: formatCents(
+        Math.max(0, metrics.committedCents - metrics.discountCents),
+      ),
       receiptCount: metrics.receiptCount,
       deliveredQty: metrics.deliveredQty,
       acceptedQty: metrics.acceptedQty,

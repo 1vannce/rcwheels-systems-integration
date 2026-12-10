@@ -75,7 +75,11 @@ export function PurchaseOrderList({ orders }: { orders: PurchaseOrderDto[] }) {
               return sum + (Number.isNaN(lineTotal) ? 0 : lineTotal);
             }, 0);
             const fee = Number(order.deliveryFee);
-            const total = goodsTotal + (Number.isNaN(fee) ? 0 : fee);
+            const discount = Number(order.discount);
+            const total =
+              goodsTotal +
+              (Number.isNaN(fee) ? 0 : fee) -
+              (Number.isNaN(discount) ? 0 : discount);
 
             return (
               <tr key={order.purchaseOrderId} className="hover:bg-muted/50">

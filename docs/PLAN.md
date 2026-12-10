@@ -39,7 +39,7 @@ The client's main problems are incorrect data entry, lost requests and documents
 - Stock balances, reservations, movements, approved adjustments, and item costs and values
 - Manual stock deductions supported by sales records
 - Item reorder points and in-system low-stock alerts
-- Purchase Requisitions (PRs), Purchase Orders (POs), revisions, supplier records, and supplier quotes
+- Purchase Requisitions (PRs), Purchase Orders (POs), revisions, supplier records, supplier quotes, and purchase discounts
 - Supplier receiving, including partial acceptance, Supplier Discrepancy Reports (SDRs), follow-up deliveries, and cancellations
 - Internal dispatch, Acknowledgement Receipts (ARs), Requester Discrepancy Reports (RDRs), returns, and replacements
 - In-system notifications, document attachments, audit history, and individual role-based accounts
@@ -71,8 +71,9 @@ These choices are final for the prototype. They are based on the project documen
 | 9 | Prototype data | Fictional seed data only | The client approved the case study and testing "with limits", and those limits are not defined |
 | 10 | Integration scope | Four internal modules only, with no third-party integration | The proposal's scope |
 | 11 | Header status while a partial remainder waits for its next AR | Out for Delivery while any quantity is in transit; Approved once nothing is in transit and the remainder waits for the next AR (proposed, for team review) | A partly dispatched request stays Out for Delivery so the Custodian can prepare the remainder from it; after the requester accepts, nothing is in transit, so it returns to the Inventory queue as Approved (connector F) |
-| 12 | Supplier quotes | Purchasing Staff record append-only supplier quotes on an open PR. Selecting a quote creates the PO draft; the quote and delivery fee are frozen in the PO version snapshot. Quotes never reserve quantity or authorize a purchase. | Client interview: Purchasing chooses suppliers; Accounting approves |
+| 12 | Supplier quotes | Purchasing Staff record append-only supplier quotes on an open PR. Selecting a quote creates the PO draft; the quote, delivery fee, and discount are frozen in the PO version snapshot. Quotes never reserve quantity or authorize a purchase. | Client interview: Purchasing chooses suppliers; Accounting approves |
 | 13 | Delivery fee | One quoted peso amount per quote and PO, included in every total, default 0. It is not allocated to stock cost. | The client gave no delivery-fee rules; one quoted amount is the smallest honest model |
+| 14 | Purchase discount | One peso amount per quote and PO, subtracted from the goods total, default 0, and never above the goods total. Quotes show the effective total, and the lowest full-coverage offer is highlighted without auto-selecting it. A PO version freezes its discount and needs reapproval when it changes. It is not allocated to stock cost. | Client interview: cheaper price and discounts guide supplier choice; a flat amount is the smallest model that stays comparable |
 
 ## 4. Technical approach
 
@@ -219,7 +220,7 @@ Start with the 28 tables in the proposal's database diagram (section 7.7). The p
   supply catalog. Initial categories are Tires & Rims, Engine & Fluids, Brake Parts, Shop
   Consumables, Office Supplies, Safety & Sanitation, and Other Operational Supplies.
 - `supplier_quotes` and `supplier_quote_lines`, because Purchasing compares offers before selecting one
-- `delivery_fee` on `supplier_quotes` and `purchase_orders`, plus `purchase_order_revisions.source_quote_id`, to keep the quoted delivery cost and the selected quote traceable
+- `delivery_fee` and `discount` on `supplier_quotes` and `purchase_orders`, plus `purchase_order_revisions.source_quote_id`, to keep the quoted delivery cost, discount, and selected quote traceable
 - `stock_balances.is_incomplete`, for the incomplete-balance warning
 
 Sales deductions do not need a new table. They are `stock_movements` rows with a unique source reference.
@@ -267,7 +268,7 @@ Names in **bold** come from the proposal. The rest are proposed.
 ### Rules to enforce in code
 
 1. A requisition approval never approves a purchase, and a low-stock alert never authorizes spending.
-2. A PO cannot be placed until Accounting approves that exact version. A change to supplier, item, quantity, or price needs reapproval.
+2. A PO cannot be placed until Accounting approves that exact version. A change to supplier, item, quantity, price, delivery fee, discount, or source quote needs reapproval.
 3. Supplier receipts post stock once, in Supplier Receiving. Stock is deducted once, at dispatch. Acceptance deducts nothing.
 4. A supplier receipt alone never fulfills a requisition.
 5. A requisition becomes Fulfilled only when all required quantities are accepted or the balance is separately cancelled.
@@ -290,7 +291,7 @@ The order delivers the in-stock path first, then the shortage path. Inventory co
 | **2. Inventory core** | Items, balances, the stock events table as domain functions, adjustments, sales deductions, incomplete-balance flag | Unit tests pass for every stock event, including duplicate and simultaneous posting | L |
 | **3. Requisition and issue** | RF, validation, stock check, urgency, approval, rejection and resubmission, connector A, reservations, partial issue, AR preparation, dispatch | An approved in-stock request reaches dispatch, with stock deducted once | L |
 | **4. Internal delivery** | Connector C, inspection, signed AR, partial acceptance, RDR, returns, inspection results, replacement or cancellation, connector F, Fulfilled | Scenarios 1 to 3 in section 9 pass | M |
-| **5. Purchasing** | Connector B, shortfall calculation, suppliers, supplier quotes and comparison, delivery fee, PO creation from a selected quote, Accounting review with quote context, revision loop, placing orders, connector E | A shortage produces one approved PO from a selected quote and no duplicate demand | L |
+| **5. Purchasing** | Connector B, shortfall calculation, suppliers, supplier quotes and comparison, delivery fee, purchase discount, PO creation from a selected quote, Accounting review with quote context, revision loop, placing orders, connector E | A shortage produces one approved PO from a selected quote and no duplicate demand | L |
 | **6. Supplier receiving** | Inspection against PO balances, partial acceptance, single posting, connector D, SDR, follow-up deliveries, cancellation, connector G | Scenarios 4 to 7 pass | L |
 | **7. Visibility** | Reorder alerts, and dashboard | Scenario 9 passes, and one request can be followed from its RF page | M |
 | **8. Finish** | Full scenario run, opening balance setup, bug fixes, demo script, user guide | All section 9 scenarios pass on the deployed site | M |

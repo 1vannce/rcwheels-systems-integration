@@ -63,6 +63,7 @@ export function SupplierQuoteForm({
     quote?.deliveryTerms ?? "",
   );
   const [deliveryFee, setDeliveryFee] = useState(quote?.deliveryFee ?? "0.00");
+  const [discount, setDiscount] = useState(quote?.discount ?? "0.00");
   const [leadTimeDays, setLeadTimeDays] = useState(
     quote?.leadTimeDays?.toString() ?? "",
   );
@@ -113,7 +114,11 @@ export function SupplierQuoteForm({
     return sum + (Number.isNaN(quantity * price) ? 0 : quantity * price);
   }, 0);
   const fee = Number(deliveryFee);
-  const total = goodsTotal + (Number.isNaN(fee) ? 0 : fee);
+  const discountAmount = Number(discount);
+  const total =
+    goodsTotal +
+    (Number.isNaN(fee) ? 0 : fee) -
+    (Number.isNaN(discountAmount) ? 0 : discountAmount);
 
   return (
     <form
@@ -191,7 +196,7 @@ export function SupplierQuoteForm({
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="deliveryFee">Delivery fee (₱)</Label>
           <Input
@@ -205,6 +210,22 @@ export function SupplierQuoteForm({
           />
           <p className="text-xs text-muted-foreground">
             Enter 0 if delivery is free.
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="discount">Discount (₱)</Label>
+          <Input
+            id="discount"
+            name="discount"
+            value={discount}
+            onChange={(event) => setDiscount(event.target.value)}
+            inputMode="decimal"
+            className="text-right"
+            placeholder="0.00"
+          />
+          <p className="text-xs text-muted-foreground">
+            Enter 0 if there is no discount.
           </p>
         </div>
 
@@ -323,7 +344,7 @@ export function SupplierQuoteForm({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          Quoted total (goods + delivery):{" "}
+          Quoted total (goods + delivery − discount):{" "}
           <span className="font-semibold tabular-nums text-foreground">
             {formatMoney(total)}
           </span>

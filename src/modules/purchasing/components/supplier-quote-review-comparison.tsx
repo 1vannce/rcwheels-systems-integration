@@ -51,7 +51,12 @@ function QuoteCard({
 }) {
   const goodsCents = quoteTotalCents(quote.lines);
   const feeCents = moneyToCents(quote.deliveryFee);
-  const totalCents = quoteGrandTotalCents(quote.lines, quote.deliveryFee);
+  const discountCents = moneyToCents(quote.discount);
+  const totalCents = quoteGrandTotalCents(
+    quote.lines,
+    quote.deliveryFee,
+    quote.discount,
+  );
   const badge = acceptanceBadge(evaluation?.acceptanceRatePercent ?? null);
 
   return (
@@ -92,6 +97,9 @@ function QuoteCard({
           </p>
           <p className="text-xs text-muted-foreground">
             Delivery {formatCents(feeCents)}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Discount {formatCents(discountCents)}
           </p>
           <p className="mt-1 font-semibold tabular-nums">
             Total {formatCents(totalCents)}

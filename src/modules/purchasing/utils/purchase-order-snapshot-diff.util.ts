@@ -91,6 +91,7 @@ export function diffPurchaseOrderSnapshots(
     previous.deliveryFee,
     current.deliveryFee,
   );
+  const discountChanged = !sameMoney(previous.discount, current.discount);
 
   return {
     supplierChanged,
@@ -102,11 +103,15 @@ export function diffPurchaseOrderSnapshots(
     deliveryFeeChanged,
     previousDeliveryFee: previous.deliveryFee,
     deliveryFee: current.deliveryFee,
+    discountChanged,
+    previousDiscount: previous.discount,
+    discount: current.discount,
     lineChanges,
     hasChanges:
       supplierChanged ||
       deliveryTermsChanged ||
       deliveryFeeChanged ||
+      discountChanged ||
       lineChanges.length > 0,
   };
 }

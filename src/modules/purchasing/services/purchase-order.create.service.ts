@@ -22,6 +22,7 @@ import {
 import { findSupplierById } from "../repositories/supplier.repository";
 import type { CreatePurchaseOrderDto } from "../schemas/purchase-order.dto";
 import type { PurchaseOrderSnapshotLine } from "../types/purchasing.dto";
+import { lineTotalCents, moneyToCents, sumCents } from "../utils/money.util";
 import { serializePurchaseOrderSnapshot } from "../utils/purchase-order-snapshot.util";
 import { resolvePurchaseOrderSourceQuote } from "./purchase-order.source-quote.service";
 
@@ -37,6 +38,38 @@ function blocked(
     action: "purchase_order.create",
     details,
   });
+}
+
+/** Rejects a discount above the goods value so the order total stays non-negative. */
+function assertDiscount(
+  discount: string,
+  lines: readonly {
+    orderedQty: string;
+    unitPrice: string;
+  }[],
+): void {
+  let cents: number;
+
+  try {
+    cents = moneyToCents(discount);
+  } catch {
+    throw blocked("Enter a valid discount.", { discount });
+  }
+
+  if (cents < 0) {
+    throw blocked("The discount cannot be negative.", { discount });
+  }
+
+  const goodsCents = sumCents(
+    lines.map((line) => lineTotalCents(line.orderedQty, line.unitPrice)),
+  );
+
+  if (cents > goodsCents) {
+    throw blocked("The discount cannot exceed the goods total.", {
+      discount,
+      goodsCents,
+    });
+  }
 }
 
 /**
@@ -206,11 +239,14 @@ export async function createPurchaseOrderService(
       });
     }
 
+    assertDiscount(dto.discount, linesToInsert);
+
     const purchaseOrderId = await insertPurchaseOrder(tx, {
       supplierId: supplier.supplierId,
       preparedBy: actor.userId,
       deliveryTerms: dto.deliveryTerms,
       deliveryFee: dto.deliveryFee,
+      discount: dto.discount,
     });
 
     await insertPurchaseOrderLines(tx, purchaseOrderId, linesToInsert);
@@ -223,6 +259,7 @@ export async function createPurchaseOrderService(
         supplier,
         deliveryTerms: dto.deliveryTerms,
         deliveryFee: dto.deliveryFee,
+        discount: dto.discount,
         sourceQuote: source.sourceQuote,
         lines: snapshotLines,
       }),
@@ -238,6 +275,7 @@ export async function createPurchaseOrderService(
         supplierId: supplier.supplierId,
         sourceQuoteId: source.sourceQuoteId,
         deliveryFee: dto.deliveryFee,
+        discount: dto.discount,
         lines: linesToInsert,
       },
     });
