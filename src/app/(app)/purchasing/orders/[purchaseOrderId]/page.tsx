@@ -151,7 +151,7 @@ export default async function PurchaseOrderDetailPage({
       )}
 
       {context.canEdit ? (
-        <EditPurchaseOrderForm context={context} />
+        <EditPurchaseOrderForm key={order.currentVersion} context={context} />
       ) : (
         !context.canPlace && (
           <section className="rounded-lg border bg-card p-4 sm:p-5">

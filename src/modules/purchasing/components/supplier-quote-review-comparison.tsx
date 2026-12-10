@@ -7,7 +7,12 @@ import type {
   SupplierEvaluationDto,
   SupplierQuoteDto,
 } from "../types/purchasing.dto";
-import { formatCents, moneyToCents } from "../utils/money.util";
+import {
+  formatCents,
+  lineTotalCents,
+  moneyToCents,
+  sumCents,
+} from "../utils/money.util";
 import { acceptanceBadge } from "../utils/supplier-evaluation.util";
 import {
   linePriceDeltaCents,
@@ -57,6 +62,11 @@ function QuoteCard({
     quote.deliveryFee,
     quote.discount,
   );
+  const poGoodsCents = sumCents(
+    order.lines.map((line) => lineTotalCents(line.orderedQty, line.unitPrice)),
+  );
+  const poTotalCents =
+    poGoodsCents + moneyToCents(order.deliveryFee) - moneyToCents(order.discount);
   const badge = acceptanceBadge(evaluation?.acceptanceRatePercent ?? null);
 
   return (
@@ -90,21 +100,55 @@ function QuoteCard({
             Availability: {formatText(quote.availabilityNote)}
           </p>
         </div>
-        <div className="text-right">
-          <p className="text-xs text-muted-foreground">Goods</p>
-          <p className="font-medium tabular-nums">
-            {formatCents(goodsCents)}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            Delivery {formatCents(feeCents)}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            Discount {formatCents(discountCents)}
-          </p>
-          <p className="mt-1 font-semibold tabular-nums">
-            Total {formatCents(totalCents)}
-          </p>
-        </div>
+        <table className="text-xs">
+          <thead>
+            <tr>
+              <th className="pr-3 text-left font-medium text-muted-foreground">
+                Quote vs PO
+              </th>
+              <th className="px-3 text-right font-medium text-muted-foreground">
+                Quote
+              </th>
+              <th className="pl-3 text-right font-medium text-foreground">
+                PO
+              </th>
+            </tr>
+          </thead>
+          <tbody className="tabular-nums">
+            <tr>
+              <td className="pr-3 text-left text-muted-foreground">Goods</td>
+              <td className="px-3 text-right">{formatCents(goodsCents)}</td>
+              <td className="pl-3 text-right font-medium text-foreground">
+                {formatCents(poGoodsCents)}
+              </td>
+            </tr>
+            <tr>
+              <td className="pr-3 text-left text-muted-foreground">
+                Delivery
+              </td>
+              <td className="px-3 text-right">{formatCents(feeCents)}</td>
+              <td className="pl-3 text-right font-medium text-foreground">
+                {formatCents(moneyToCents(order.deliveryFee))}
+              </td>
+            </tr>
+            <tr>
+              <td className="pr-3 text-left text-muted-foreground">
+                Discount
+              </td>
+              <td className="px-3 text-right">{formatCents(discountCents)}</td>
+              <td className="pl-3 text-right font-medium text-foreground">
+                {formatCents(moneyToCents(order.discount))}
+              </td>
+            </tr>
+            <tr className="font-semibold">
+              <td className="pr-3 text-left">Total</td>
+              <td className="px-3 text-right">{formatCents(totalCents)}</td>
+              <td className="pl-3 text-right text-foreground">
+                {formatCents(poTotalCents)}
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -221,7 +265,9 @@ export function SupplierQuoteReviewComparison({
         <h2 className="text-lg font-semibold">Supplier quote comparison</h2>
         <p className="text-sm text-muted-foreground">
           The PO source quote is shown first. Other latest offers on the same
-          purchase request follow below.
+          purchase request follow below. These are the supplier&apos;s frozen
+          quote amounts; the PO&apos;s current amounts are shown in the review
+          header and Lines section.
         </p>
       </div>
 
