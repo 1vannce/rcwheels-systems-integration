@@ -105,13 +105,19 @@ export function AccountingReviewQueue({ orders }: { orders: PurchaseOrderDto[] }
                       {formatMoney(Number.isNaN(fee) ? 0 : fee)}
                     </td>
                   </tr>
+                  <tr>
+                    <td className="p-2 font-medium" colSpan={3}>Discount</td>
+                    <td className="p-2 text-right tabular-nums">
+                      {formatMoney(Number.isNaN(discount) ? 0 : discount)}
+                    </td>
+                  </tr>
                 </tbody>
               </table>
             </div>
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-muted-foreground">
-                Estimated total:{" "}
+                Estimated total (goods + delivery − discount):{" "}
                 <span className="font-semibold tabular-nums text-foreground">
                   {formatMoney(total)}
                 </span>
