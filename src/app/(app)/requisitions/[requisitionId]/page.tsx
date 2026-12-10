@@ -154,10 +154,14 @@ export default async function RequisitionDetailPage({
   const nothingReservable = reserveLines.every(
     (line) => compareQuantities(line.maxQty, "0") <= 0,
   );
+  const hasReservations = detail.lines.some(
+    (line) => compareQuantities(line.reservedQty, "0") > 0,
+  );
   const canMarkAwaitingStock =
     canReserve &&
     detail.requisition.status === "approved" &&
-    nothingReservable;
+    nothingReservable &&
+    !hasReservations;
   const purchaseContext =
     isCustodian && detail.requisition.status === "awaiting_stock"
       ? await getPurchaseRequestContextService(user, requisitionId)

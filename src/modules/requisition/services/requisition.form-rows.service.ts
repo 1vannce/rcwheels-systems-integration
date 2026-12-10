@@ -175,13 +175,32 @@ export function toAcknowledgementReceiptFormRow(
       row.requestedForUserId,
     ),
     occurredAt: row.preparedAt,
-    statusLabel: row.signedAt === null ? "Prepared" : "Signed",
-    statusTone: row.signedAt === null ? "active" : "done",
+    statusLabel:
+      row.signedAt !== null
+        ? "Signed"
+        : row.dispatchStatus === "dispatched"
+          ? "Dispatched"
+          : row.dispatchStatus === "for_delivery"
+            ? "For Delivery"
+            : "Prepared",
+    statusTone:
+      row.signedAt !== null
+        ? "done"
+        : row.dispatchStatus === "dispatched"
+          ? "active"
+          : "waiting",
     quantitySummary: `${row.lineCount} line${row.lineCount === 1 ? "" : "s"}`,
     valueCents: null,
     href: access.canView ? `/requisitions/${row.requisitionId}` : printHref,
     printHref,
-    waitingForRoles: row.signedAt === null ? ["requester"] : [],
+    waitingForRoles:
+      row.signedAt !== null
+        ? []
+        : row.dispatchStatus === "dispatched"
+          ? ["requester"]
+          : row.dispatchStatus === "for_delivery"
+            ? ["inventory_custodian"]
+            : ["inventory_manager"],
     anchorRequisitionId: row.requisitionId,
     anchorPurchaseOrderId: null,
   };
