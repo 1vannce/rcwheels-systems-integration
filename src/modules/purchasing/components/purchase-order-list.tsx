@@ -6,6 +6,7 @@ import { formatQuantity } from "@/modules/inventory";
 
 import type { PurchaseOrderDto, PurchaseOrderStatus } from "../types/purchasing.dto";
 import { formatPoNumber } from "../utils/po-number.util";
+import { formatPrNumber } from "../utils/pr-number.util";
 
 const dateFormat = new Intl.DateTimeFormat("en-PH", {
   dateStyle: "medium",
@@ -110,7 +111,7 @@ export function PurchaseOrderList({ orders }: { orders: PurchaseOrderDto[] }) {
                       href={`/purchasing/orders?purchaseRequisitionId=${sourcePr}`}
                       className="text-primary underline-offset-4 hover:underline"
                     >
-                      PR #{sourcePr}
+                      {formatPrNumber(sourcePr)}
                     </Link>
                   )}
                 </td>
