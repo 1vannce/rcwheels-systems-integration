@@ -62,16 +62,18 @@ Show the **Dashboard** as the custodian: each role sees only its own work.
    what is there, then **Create purchase request** for the uncovered quantity
    only.
 3. **Purchasing**, **PR queue**: open the PR and use **Record quote** for two suppliers,
-   and compare them. Press **Create purchase order** from the cheaper quote. It
-   goes to Accounting.
+   and compare them. Press **Prepare PO** on the cheaper quote, then **Create
+   purchase order**. The new PO opens and goes to Accounting.
 4. **Accounting**, **Accounting review**: show the source quote and the competing
    offer. Press **Return for revision** with a reason (scenario 6).
 5. **Purchasing**: change the PO and press **Save new version**. It goes back to
-   Accounting. **Accounting** presses **Approve purchase order**. **Purchasing** presses
-   **Place purchase order**.
+   Accounting. **Accounting** fills in the **Budget decision note** and presses
+   **Approve purchase order**. **Purchasing** presses **Place purchase order**.
 6. **Custodian**, **Receiving queue**: open the PO. Accept only part of the
-   delivery, then **Record delivery** (scenario 5). Show the outstanding balance
-   on the PO and that the RF can now continue with the received stock.
+   delivery (a rejected quantity needs an inspection note), then **Record
+   delivery** (scenario 5). The supplier receipt opens; press **Sign receipt**.
+   Show the outstanding balance on the PO and that the RF can now reserve the
+   received stock.
 
 ## 4. Controls (2 minutes)
 

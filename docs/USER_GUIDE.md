@@ -115,8 +115,10 @@ request**.
 
 - **Receiving queue**: placed POs waiting for delivery. Open one to inspect it.
 - On the receive screen, enter what arrived and what you accept per line, then
-  press **Record delivery**. Only accepted quantities go into stock. The rest
-  stays outstanding on the PO.
+  press **Record delivery**. A rejected quantity needs an inspection note. Only
+  accepted quantities go into stock. The rest stays outstanding on the PO.
+- The supplier receipt (SR) opens after recording. Press **Sign receipt** to
+  record that you inspected the delivery. Signing changes no stock.
 - **Supplier discrepancies**: record a supplier discrepancy report (SDR) with
   **Record report** for short, wrong, or damaged deliveries.
 - **Return inspection**: inspect returned items as usable, damaged, or
@@ -137,8 +139,9 @@ request**.
    supplier**. Each supplier shows computed evaluation metrics.
 2. **PR queue**: open a purchase request. Record supplier quotes with **Record
    quote** and compare the latest offer from each supplier.
-3. Press **Create purchase order**. It can start from a selected quote, which is
-   saved with the PO. The new PO goes to Accounting for approval.
+3. Press **Prepare PO** on a quote (or on the PR in the queue), then press
+   **Create purchase order**. A quote you start from is saved with the PO. The
+   new PO opens, and it goes to Accounting for approval.
 4. If Accounting returns it for revision, edit it and press **Save new
    version**. It goes back to Accounting.
 5. After approval, place the order with the supplier by phone or message, then
@@ -155,8 +158,9 @@ not change the RF, any PO, or stock.
 
 1. **Accounting review**: open a PO. You see the source quote and the latest
    offers from other suppliers.
-2. Press **Approve purchase order**, or **Return for revision** with a reason.
-   You cannot approve a PO you prepared yourself.
+2. Fill in the **Budget decision note** and press **Approve purchase order**, or
+   press **Return for revision** with a reason. You cannot approve a PO you
+   prepared yourself.
 3. **PO follow-up**: authorize cancelling a PO balance when the rest will not
    arrive. If the requisition still needs the items, the purchase request reopens
    in the Purchasing queue.
