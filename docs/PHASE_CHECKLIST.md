@@ -100,8 +100,8 @@ applied to the hosted database on 2026-12-08.
 - [ ] Run all end-to-end scenarios on the deployed site (2026-12-09: scenarios 1-3 passed on 2026-12-08; scenarios 4-12 still need a deployed run)
 - [ ] Set up opening balances (the local seed posts the opening balance movement for every item; the deployed database still needs an opening-balance check)
 - [ ] Fix discovered bugs (ongoing; recent fixes are PR #145, the pooler query timeout, and PR #148, the in-flight linked-request link)
-- [ ] Prepare the demo script
-- [ ] Write the user guide
+- [x] Prepare the demo script (`docs/DEMO_SCRIPT.md`, 2026-12-17)
+- [x] Write the user guide (`docs/USER_GUIDE.md`, 2026-12-17)
 - [ ] Verify all section 9 scenarios pass on the deployed site (the remaining coverage is the same deployed run as above)
 
 ## Tracking notes
