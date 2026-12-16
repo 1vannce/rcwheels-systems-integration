@@ -175,6 +175,9 @@
    * quantities line up down a column.
    */
   .data-table {
+    /* Contains visually hidden header text (sr-only is position: absolute), so
+       it scrolls with the table instead of widening the page on phones. */
+    position: relative;
     width: 100%;
     font-size: var(--text-sm);
     font-variant-numeric: tabular-nums;
