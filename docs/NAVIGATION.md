@@ -30,7 +30,7 @@ Reading order that avoids confusion:
 
 | Area | State | Where the code is |
 | --- | --- | --- |
-| Schema, migrations, seed | Schema and migrations defined locally; the hosted DB still needs migrations 0007 and 0008 | `src/db/schema/*`, `drizzle/*.sql`, `src/db/seed.ts` |
+| Schema, migrations, seed | Schema and migrations `0000` to `0011` defined locally; check the hosted DB has every migration before a deployed run | `src/db/schema/*`, `drizzle/*.sql`, `src/db/seed.ts` |
 | Login, roles, screens, audit, notifications, attachments | Done (Phase 1) | `src/modules/core/`, `src/app/login`, `src/app/(app)/layout.tsx` |
 | Admin: users | Account management built: create accounts, assign Requisition Approvers, change roles, reset passwords, and activate or deactivate accounts (BR-AC-08) | `src/app/(app)/admin/users/page.tsx`, `src/modules/core/components/user-directory-table.tsx`, `src/modules/core/components/user-create-form.tsx` |
 | Inventory: items, stock, adjustments, sales deductions | Done (Phase 2), DB-backed tests exist | `src/modules/inventory/`, `src/app/(app)/inventory/`, `src/db/schema/inventory.ts` |
@@ -38,10 +38,14 @@ Reading order that avoids confusion:
 | Purchasing | **Phase 5 built plus supplier quotes and Connector G follow-up** — PR queue with committed/remaining demand, reopened markers and `Cancel PR`; PR quote workspace and comparison; PO editor pre-filled from a quote with delivery fee; source quote stored on each PO version; Accounting review with quote/source context and SDR cancellation context; open PO follow-up | `src/modules/purchasing/`, screens under `src/app/(app)/purchasing/` |
 | Delivery: internal delivery (acceptance, AR signing, RDR, returns) | **Phase 4 built** | `src/modules/delivery/`, screens under `src/app/(app)/delivery/` |
 | Delivery: supplier receiving | **Receiving queue, receive screen, and SDR screen built** (Phase 6); connector D built. `/delivery/receiving` (Inventory Custodian and Delivery Operations view), `/delivery/receiving/[purchaseOrderId]` (inspect and record, Inventory Custodian only), `/delivery/sdr` (Custodian records and edits; Purchasing agrees; either role resolves) | `src/modules/delivery/`, screens under `src/app/(app)/delivery/` |
-| Dashboard | Dashboard exists | `src/app/(app)/dashboard/page.tsx`, `src/app/(app)/[...path]/page.tsx` |
+| Dashboard | Role launcher plus an "at a glance" strip: count cards and panels for each role | `src/app/(app)/dashboard/page.tsx`, `src/modules/core/components/role-dashboard.tsx`, `src/modules/core/services/dashboard-config.service.ts` |
+| Inventory: low-stock review and reorder | Low-stock list, reorder points on the item page, and `Create reorder purchase requisition` with duplicate checks (scenario 9) | `src/app/(app)/inventory/low-stock/page.tsx`, `src/modules/inventory/services/low-stock.service.ts`, `src/modules/inventory/services/reorder.service.ts` |
+| Forms register, related forms, print sheets | RFs, PRs, POs, supplier receipts, ARs, SDRs, RDRs, returns, stock adjustments, and sales deductions in one filterable list; a related-forms table on each detail page; print sheets for the RF, AR, PR, PO, SDR, RDR, and return | `src/app/(app)/forms/page.tsx`, `src/modules/*/services/*.form-rows.service.ts`, `src/components/form-register-table.tsx`, `src/components/related-forms-table.tsx`, `src/components/document-sheet.tsx` |
+| In flight and Exceptions | Open requests by stage, and records that need attention (low stock, incomplete balances, pending counts, open SDRs, pending RDRs, returns awaiting inspection, POs pending Accounting, PRs with uncovered demand), filtered by role | `src/app/(app)/in-flight/page.tsx`, `src/app/(app)/exceptions/page.tsx`, `src/modules/delivery/services/in-flight.service.ts`, `src/modules/delivery/services/exceptions.service.ts` |
 
-Anything not built yet still has a route: `src/app/(app)/[...path]/page.tsx`
-serves a "later phase" page after the real role check, so navigation never 404s.
+Every menu screen is now built. The catch-all route `src/app/(app)/[...path]/page.tsx`
+stays as a fallback: for a screen not in `builtScreens` it serves a "later phase"
+page after the real role check, so navigation never 404s.
 The list of screens, their URLs and which ones are built lives in
 [`src/modules/core/services/navigation.service.ts`](../src/modules/core/services/navigation.service.ts)
 (`builtScreens` and `screenRoutes`). Role → screen permissions live in
