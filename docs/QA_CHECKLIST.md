@@ -522,8 +522,9 @@ reorder points.
 
 ### 6.7 Low-stock review (BR-IN-43, BR-IN-44, BR-PU-02)
 
-- [ ] **QA-INV-40** — `/inventory/low-stock` opens for the Custodian and the
-      Inventory Manager only. It lists every item whose available quantity is at
+- [ ] **QA-INV-40** — `/inventory/low-stock` opens for the Custodian, the
+      Inventory Manager, and `admin@` (QA-ACL-06); every other role gets the
+      forbidden page. It lists every item whose available quantity is at
       or below its reorder point, with its open Purchase Order (outstanding
       quantity) and open Purchase Requisition (quantity not yet on a PO)
       coverage. Items with a reorder point of zero are not listed.
