@@ -37,23 +37,14 @@ export async function submitRequisition(
     await page.getByLabel(/Purpose/).fill(options.purpose);
     await page.getByRole("button", { name: "Submit RF" }).click();
 
-    const viewLink = page.getByRole("button", { name: "View my requests" });
-    await expect(viewLink).toBeVisible({ timeout: 15_000 });
-    await viewLink.click();
-
-    await expect(page).toHaveURL(/\/requisitions\/my-requests/);
-    const row = page.getByRole("row", { name: new RegExp(options.purpose) });
-    await expect(row).toBeVisible();
-
-    const rfLink = row.getByRole("link").first();
-    const rfText = (await rfLink.textContent()) ?? "";
-    const rfNumber = rfText.match(/RF-\d{6}-\d+/)?.[0];
+    // A submitted RF opens on its own page; the heading carries the RF number.
+    await expect(page).toHaveURL(/\/requisitions\/\d+$/, { timeout: 15_000 });
+    const heading = page.getByRole("heading", { level: 1 });
+    await expect(heading).toContainText(/RF-\d{6}-\d+/);
+    const rfNumber = (await heading.textContent())?.match(/RF-\d{6}-\d+/)?.[0];
     if (!rfNumber) {
-      throw new Error(`Could not read RF number from row text: ${rfText}`);
+      throw new Error("Could not read the RF number from the requisition page heading.");
     }
-
-    await rfLink.click();
-    await expect(page).toHaveURL(/\/requisitions\/\d+$/);
     const requisitionUrl = new URL(page.url()).pathname;
 
     return { rfNumber, requisitionUrl };
