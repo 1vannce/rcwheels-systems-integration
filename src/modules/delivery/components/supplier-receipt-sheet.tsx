@@ -33,7 +33,7 @@ export function SupplierReceiptSheet({ receipt }: { receipt: SupplierReceiptDeta
         tone: signed ? "done" : "pending",
       }}
     >
-      <section className="grid gap-6 border-b py-4 sm:grid-cols-2">
+      <section className="grid gap-6 border-b py-4 @lg:grid-cols-2 print:grid-cols-2">
         <div>
           <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             Supplier
@@ -62,8 +62,8 @@ export function SupplierReceiptSheet({ receipt }: { receipt: SupplierReceiptDeta
         </dl>
       </section>
 
-      <section className="py-4">
-        <table className="w-full border-collapse text-sm">
+      <section className="overflow-x-auto py-4 print:overflow-visible">
+        <table className="w-full min-w-[32rem] border-collapse text-sm">
           <thead>
             <tr className="border-b text-left text-xs text-muted-foreground">
               <th className="py-2 pr-3 font-medium">Item</th>
@@ -128,7 +128,7 @@ export function SupplierReceiptSheet({ receipt }: { receipt: SupplierReceiptDeta
         </p>
       </section>
 
-      <section className="grid gap-8 border-t pt-6 sm:grid-cols-2">
+      <section className="grid gap-8 border-t pt-6 @lg:grid-cols-2 print:grid-cols-2">
         <div>
           <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             Received by

@@ -33,7 +33,7 @@ export function DocumentSheet({
   children: ReactNode;
 }) {
   return (
-    <article className="print-document mx-auto w-full max-w-4xl rounded-lg border bg-card p-6 sm:p-8">
+    <article className="print-document @container mx-auto w-full max-w-4xl rounded-lg border bg-card p-6 sm:p-8">
       <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-4">
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">

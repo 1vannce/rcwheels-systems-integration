@@ -209,6 +209,13 @@
     }
   }
 
+  /* Document sheets (RF, AR, PR, PO, receipts, reports): the first column is
+     always the item. Keep it readable on narrow screens and on paper; the
+     table scrolls inside its section when the sheet is narrower. */
+  .print-document th:first-child {
+    min-width: 9rem;
+  }
+
   /* Native select and textarea, matched to the Input primitive. */
   .field-control {
     width: 100%;
