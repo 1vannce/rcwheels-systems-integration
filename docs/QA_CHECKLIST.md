@@ -170,8 +170,9 @@ the later-phase screen.
       with no items from another role. Failed: navigation also exposes Forms,
       Exceptions, and In flight to every role. The expected-menu mismatch is
       tracked in [QA section 3 issue #79](https://github.com/1vannce/rcwheels-systems-integration/issues/79).
-- [ ] **QA-ACL-02** — Unbuilt screens are labelled "Later phase" on the dashboard
-      and open the placeholder page.
+- [ ] **QA-ACL-02** — Every menu entry opens its real screen. None shows the
+      "later phase" placeholder page, which stays only as a fallback (see
+      NAVIGATION.md).
 - [x] **QA-ACL-03** — For every role, open three screens it must not have by
       typing the URL (for example a requester opens `/inventory/items`,
       `/requisitions/approvals`, and `/purchasing/accounting-review`). Each ends
@@ -823,8 +824,8 @@ the Inventory Custodian. Supplier Discrepancy Reports (SDRs) are at
       open a receipt; a requester, requisition approver, or inventory manager ends
       at `/forbidden`. Only the Custodian can sign.
 
-**Not built yet** (do not run): attaching delivery receipts, invoices, or photos
-to a receipt or report.
+Attachments (delivery receipts, invoices, photos) on a supplier receipt are
+checked in QA-SH-07.
 
 ---
 
@@ -833,8 +834,8 @@ to a receipt or report.
 - [ ] **QA-SH-01** — The dashboard greets the user by name, shows the unread
       notification count or "no unread notifications", and groups the role's
       screens.
-- [ ] **QA-SH-02** — Unbuilt entries show "Later phase" and the dashboard itself
-      shows no fabricated counts.
+- [ ] **QA-SH-02** — No menu entry shows "later phase", and the dashboard shows
+      no fabricated counts.
 - [ ] **QA-SH-09** — Each role's dashboard shows its own count cards (for example
       the requester's Active requests, Awaiting stock, Awaiting acceptance, and
       Rejected to review). Each count matches the screen its card opens, and a
