@@ -197,6 +197,14 @@
   .data-table tbody tr:hover {
     background: color-mix(in oklch, var(--muted) 55%, transparent);
   }
+  /* On phones the table scrolls sideways, so keep the first column (usually
+     the item or form number) readable instead of wrapping it word by word. */
+  @media (width < 40rem) {
+    .data-table td:first-child,
+    .data-table th:first-child {
+      min-width: 9rem;
+    }
+  }
 
   /* Native select and textarea, matched to the Input primitive. */
   .field-control {
