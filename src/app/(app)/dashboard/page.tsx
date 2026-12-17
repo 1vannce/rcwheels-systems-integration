@@ -17,6 +17,9 @@ import type {
   DashboardTableRow,
 } from "@/modules/core";
 import {
+  formatRdrNumber,
+  formatSdrNumber,
+  formatSupplierReceiptNumber,
   listDeliveriesToAccept,
   listDiscrepancies,
   listInternalDeliveryQueue,
@@ -26,6 +29,7 @@ import {
 import { compareQuantities, listAdjustments, listItemsWithStock } from "@/modules/inventory";
 import {
   formatPoNumber,
+  formatPrNumber,
   listOpenPurchaseOrdersService,
   listOpenPurchaseRequisitionsService,
   listPendingPurchaseOrdersService,
@@ -35,6 +39,7 @@ import {
   type PurchaseOrderStatus,
 } from "@/modules/purchasing";
 import {
+  formatArNumber,
   formatRfNumber,
   listAllRequisitionsService,
   listApprovedForIssueService,
@@ -168,6 +173,66 @@ function toPurchaseOrderPanelRow(
     actionLabel,
     statusLabel: poStatusLabels[po.status],
     statusTone: poStatusTones[po.status],
+  };
+}
+
+type AuditActivityEntry = Awaited<ReturnType<typeof listLatestAuditActivity>>[number];
+
+/**
+ * Turns an audit row into a readable panel row: the form number where one
+ * exists, a plain-words action, and a link to the record. A blocked attempt
+ * with no record (entity ID 0) shows only the record type. Records without
+ * their own page link to the forms register.
+ */
+function toAuditPanelRow(entry: AuditActivityEntry): ActionPanelRow {
+  const id = entry.entityId;
+  const hasRecord = id > 0;
+  const record = (() => {
+    switch (entry.entityType) {
+      case "requisitions":
+        return { label: "Requisition", number: `Requisition #${id}`, href: `/requisitions/${id}` };
+      case "purchase_requisitions":
+        return {
+          label: "Purchase request",
+          number: formatPrNumber(id),
+          href: `/purchasing/requisitions/${id}`,
+        };
+      case "purchase_orders":
+        return { label: "Purchase order", number: formatPoNumber(id), href: `/purchasing/orders/${id}` };
+      case "supplier_receipts":
+        return {
+          label: "Supplier receipt",
+          number: formatSupplierReceiptNumber(id),
+          href: `/delivery/receipts/${id}`,
+        };
+      case "supplier_discrepancies":
+        return { label: "Supplier discrepancy", number: formatSdrNumber(id), href: `/delivery/sdr/${id}` };
+      case "internal_discrepancies":
+        return { label: "Discrepancy", number: formatRdrNumber(id), href: `/delivery/rdr/${id}` };
+      case "acknowledgement_receipts":
+        return { label: "Acknowledgement receipt", number: formatArNumber(id), href: `/delivery/ars/${id}` };
+      case "items":
+        return { label: "Item", number: `Item #${id}`, href: `/inventory/items/${id}` };
+      case "users":
+        return { label: "User", number: `User #${id}`, href: "/admin/users" };
+      default:
+        return { label: entry.entityType.replaceAll("_", " "), number: `#${id}`, href: "/forms" };
+    }
+  })();
+  const blocked = entry.action.startsWith("blocked:");
+  const words = entry.action
+    .replace(/^blocked:/, "")
+    .replace(/[._:-]+/g, " ")
+    .trim();
+  const title = blocked ? `Blocked: ${words}` : words.charAt(0).toUpperCase() + words.slice(1);
+
+  return {
+    key: `audit-${entry.auditId}`,
+    reference: hasRecord ? record.number : record.label,
+    href: hasRecord ? record.href : "/forms",
+    title,
+    meta: `${entry.actorName ?? "System"} · ${formatDateValue(entry.occurredAt)}`,
+    actionLabel: "View",
   };
 }
 
@@ -390,8 +455,12 @@ async function buildOverviewForUser(user: AppUser): Promise<DashboardOverview> {
         listAllRequisitionsService(),
       ]);
       const pendingAdjustments = adjustments.filter((a) => a.status === "pending");
+      // Same rule as the low-stock review: a reorder point of zero means none
+      // is set, so that item is never low stock (BR-IN-43).
       const lowStockItems = items.filter(
-        (i) => compareQuantities(i.available, i.reorderPoint) <= 0,
+        (i) =>
+          compareQuantities(i.reorderPoint, "0") > 0 &&
+          compareQuantities(i.available, i.reorderPoint) <= 0,
       );
       const activeReqs = allReqs.filter(
         (r) => r.status !== "fulfilled" && r.status !== "cancelled",
@@ -399,7 +468,7 @@ async function buildOverviewForUser(user: AppUser): Promise<DashboardOverview> {
 
       const mainTable: DashboardMainTable = {
         title: "Low-stock items",
-        viewAllHref: "/inventory/items",
+        viewAllHref: "/inventory/low-stock",
         columns: {
           code: "Item Code",
           summary: "Item",
@@ -659,14 +728,7 @@ async function buildOverviewForUser(user: AppUser): Promise<DashboardOverview> {
           },
           latest_audit: {
             count: auditRows.length,
-            rows: auditRows.map((entry) => ({
-              key: `audit-${entry.auditId}`,
-              reference: `${entry.entityType}#${entry.entityId}`,
-              href: "/requisitions",
-              title: entry.action,
-              meta: `${entry.actorName ?? "System"} · ${formatDateValue(entry.occurredAt)}`,
-              actionLabel: "View",
-            })),
+            rows: auditRows.map(toAuditPanelRow),
           },
         }),
       };

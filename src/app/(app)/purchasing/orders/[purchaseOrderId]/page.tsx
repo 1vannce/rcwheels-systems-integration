@@ -17,6 +17,7 @@ import {
 import {
   canReadRequisitionsThroughPurchaseService,
   formatPoNumber,
+  formatPrNumber,
   getPurchaseOrderEditContextService,
   listPurchaseOrderChainRowsService,
   type PurchaseOrderStatus,
@@ -134,7 +135,7 @@ export default async function PurchaseOrderDetailPage({
         </div>
         <div>
           <p className="text-xs text-muted-foreground">Source PR</p>
-          <p className="mt-1 font-medium">{sourcePr === null ? "—" : `#${sourcePr}`}</p>
+          <p className="mt-1 font-medium">{sourcePr === null ? "—" : formatPrNumber(sourcePr)}</p>
         </div>
         <div>
           <p className="text-xs text-muted-foreground">Delivery terms</p>

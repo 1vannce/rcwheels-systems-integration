@@ -18,7 +18,7 @@ export default function LoginPage() {
   });
 
   return (
-    <div className="grid min-h-svh bg-background lg:grid-cols-2">
+    <main className="grid min-h-svh bg-background lg:grid-cols-2">
       <div className="relative flex flex-col justify-between gap-4 p-6 md:p-10">
         <div className="flex flex-col gap-2">
           <Image src={wordmark} alt={brand.name} priority className="h-11 w-auto self-start" />
@@ -50,6 +50,6 @@ export default function LoginPage() {
           />
         </picture>
       </div>
-    </div>
+    </main>
   )
 }

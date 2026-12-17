@@ -288,7 +288,7 @@ export function MyRequestsView({ requisitions }: MyRequestsViewProps) {
         </div>
 
         {/* Date range */}
-        <div className="flex items-center gap-1 text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
           <input
             type="date"
             aria-label="Submitted from"

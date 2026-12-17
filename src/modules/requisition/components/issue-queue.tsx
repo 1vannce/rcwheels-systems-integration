@@ -194,10 +194,10 @@ export function IssueQueue({
                                 <span
                                   className={`rounded-full px-1.5 text-[11px] font-medium ${
                                     fullStock
-                                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                                      ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-400"
                                       : partialStock
-                                        ? "bg-amber-500/15 text-amber-700 dark:text-amber-400"
-                                        : "bg-destructive/15 text-destructive"
+                                        ? "bg-amber-500/15 text-amber-800 dark:text-amber-400"
+                                        : "bg-destructive/15 text-red-800 dark:text-destructive"
                                   }`}
                                 >
                                   {fullStock

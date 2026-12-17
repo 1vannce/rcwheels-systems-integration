@@ -93,15 +93,15 @@ applied to the hosted database on 2026-12-08.
 - [x] Implement the low-stock review and reorder PR (2026-12-08, `feat/inventory-low-stock-reorder`: `/inventory/low-stock` lists items at or below their reorder point with open PO and PR coverage for the Custodian and Inventory Manager, and reorder notifications open it; the Custodian raises a one-item reorder PR with no requisition line, and a second open reorder PR for the same item is blocked on the server; `low-stock.service.test.ts` and `purchase-requisition.reorder.service.test.ts` pass against local PostgreSQL 18, full suite 521 passed vs 494 on main)
 - [x] Implement the dashboard (2026-12-09: role dashboards are live at `/dashboard`; each role gets its own KPIs, action panels, and recent-request table from `dashboard-config.service.ts`)
 - Linked-record timeline: built 2026-11-27, removed 2026-12-08 because the RF page and its status history cover it
-- [ ] Verify scenario 9 and request tracing from the RF page (2026-12-09: scenario 9's rules pass locally in `reorder.service.test.ts`, `low-stock.service.test.ts`, and `purchase-requisition.reorder.service.test.ts`; the deployed-site scenario 9 run and the RF-page trace click-through are still pending)
+- [ ] Verify scenario 9 and request tracing from the RF page (2026-12-09: scenario 9's rules pass locally in `reorder.service.test.ts`, `low-stock.service.test.ts`, and `purchase-requisition.reorder.service.test.ts`; the deployed-site scenario 9 run is still pending. 2026-12-17: the RF-page trace was clicked through locally on a fulfilled RF, whose Related forms table lists the RF and its signed AR; a shortage RF was then clicked through locally from shortage to supplier receipt, and its Related forms table lists the RF, PR, PO, SR, and SDR; only the deployed-site run is left)
 
 ## Phase 8 - Finish
 
 - [ ] Run all end-to-end scenarios on the deployed site (2026-12-09: scenarios 1-3 passed on 2026-12-08; scenarios 4-12 still need a deployed run)
 - [ ] Set up opening balances (the local seed posts the opening balance movement for every item; the deployed database still needs an opening-balance check)
 - [ ] Fix discovered bugs (ongoing; recent fixes are PR #145, the pooler query timeout, and PR #148, the in-flight linked-request link)
-- [ ] Prepare the demo script
-- [ ] Write the user guide
+- [x] Prepare the demo script (`docs/DEMO_SCRIPT.md`, 2026-12-17)
+- [x] Write the user guide (`docs/USER_GUIDE.md`, 2026-12-17)
 - [ ] Verify all section 9 scenarios pass on the deployed site (the remaining coverage is the same deployed run as above)
 
 ## Tracking notes

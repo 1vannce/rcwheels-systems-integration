@@ -7,7 +7,7 @@ with [PLAN.md](PLAN.md) section 9 (end-to-end scenarios), [BUSINESS_RULES.md](BU
 The prototype uses **fictional data only**. Never put real client records,
 supplier documents, or personal information into the database.
 
-**Baseline:** `feat/document-attachment-ui` (branched from `main` at `63e46b0`, merged with `origin/main` at `b2eff82`, 2026-12-04). Update this line when the checklist is revised for a later commit.
+**Baseline:** `feat/document-attachment-ui` (branched from `main` at `63e46b0`, merged with `origin/main` at `b2eff82`, 2026-12-04). Sections 3.2 and 6.7 and checks QA-SH-09 and QA-SH-10 were added against `main` at `2642218` (2026-12-17), when account administration, the low-stock review, and the role dashboards left section 12. Update this line when the checklist is revised for a later commit.
 
 ## How to use this checklist
 
@@ -159,19 +159,20 @@ the later-phase screen.
 | --- | --- |
 | `requester@` | Requisition: New requisition, My requests. Delivery: Acceptance and AR signing, Requester discrepancies. |
 | `approver@`, `depthead@` | Requisition: Approval queue, Rejected reviews, All requisitions, Completed request. Delivery: Requester discrepancies. |
-| `custodian@` | Requisition: All requisitions. Inventory: Items, Issue queue, AR preparation, Dispatch, Adjustments, Sales deductions, Low-stock review (placeholder). Delivery: Receiving queue, Supplier discrepancies, Return inspection. |
-| `invmanager@` | Requisition: All requisitions. Inventory: Items, Delivery gate, Adjustments, Low-stock review (placeholder). |
+| `custodian@` | Requisition: All requisitions. Inventory: Items, Issue queue, AR preparation, Dispatch, Adjustments, Sales deductions, Low-stock review. Delivery: Receiving queue, Supplier discrepancies, Return inspection. |
+| `invmanager@` | Requisition: All requisitions. Inventory: Items, Delivery gate, Adjustments, Low-stock review. |
 | `purchasing@` | Purchasing: Suppliers, Purchase Requisition queue (shown as "PR queue"), Purchase orders, Open PO follow-up. Delivery: Supplier discrepancies. |
 | `accounting@` | Purchasing: Accounting review, Open PO follow-up. |
 | `delivery@` | Delivery: Receiving queue, Internal delivery queue, Acceptance and AR signing, Return inspection. |
-| `admin@` | Every screen above, including every placeholder. |
+| `admin@` | Every screen above, plus Admin: Users. |
 
 - [!] **QA-ACL-01** — Each seeded account sees exactly the menus in the table,
       with no items from another role. Failed: navigation also exposes Forms,
       Exceptions, and In flight to every role. The expected-menu mismatch is
       tracked in [QA section 3 issue #79](https://github.com/1vannce/rcwheels-systems-integration/issues/79).
-- [ ] **QA-ACL-02** — Unbuilt screens are labelled "Later phase" on the dashboard
-      and open the placeholder page.
+- [ ] **QA-ACL-02** — Every menu entry opens its real screen. None shows the
+      "later phase" placeholder page, which stays only as a fallback (see
+      NAVIGATION.md).
 - [x] **QA-ACL-03** — For every role, open three screens it must not have by
       typing the URL (for example a requester opens `/inventory/items`,
       `/requisitions/approvals`, and `/purchasing/accounting-review`). Each ends
@@ -192,8 +193,40 @@ the later-phase screen.
       is refused. Failed: a direct detail URL exposed another approver's RF;
       see [bug #162](https://github.com/1vannce/rcwheels-systems-integration/issues/162).
 - [x] **QA-ACL-09** — A user with an inactive `users` row cannot sign in, or is
-      refused by `requireUser`, while their history remains. (Requires a manual
-      `is_active = false` update until account administration is built.)
+      refused by `requireUser`, while their history remains. (Deactivate the
+      account from **Users**; see section 3.2.)
+
+### 3.2 Account administration (BR-AC-07, BR-AC-08)
+
+Run as `admin@` at `/admin/users` unless a step says otherwise. Use new
+fictional accounts, not the seeded ones, where a step changes an account.
+
+- [ ] **QA-ACL-10** — Only `admin@` sees **Users**. Any other role that types
+      `/admin/users` ends at `/forbidden`, and the attempt is audited.
+- [ ] **QA-ACL-11** — **Create account** with a new email, name, role, and a
+      temporary password of at least 8 characters creates an active account that
+      can sign in with that password. An email that already exists is refused
+      with "An account with this email already exists."
+- [ ] **QA-ACL-12** — A requester account needs an active Requisition Approver.
+      A user cannot be their own approver ("A user cannot be their own
+      Requisition Approver."), and an inactive approver is refused ("Choose an
+      active Requisition Approver."). A changed approver receives the user's next
+      RF.
+- [ ] **QA-ACL-13** — Changing a role changes the user's menu on their next page
+      load. `admin@` cannot change their own role ("You cannot change your own
+      role.").
+- [ ] **QA-ACL-14** — A Requisition Approver with assigned people cannot be
+      moved to another role or deactivated. The message names how many people
+      to reassign first, and inactive accounts count too.
+- [ ] **QA-ACL-15** — A deactivated account cannot sign in, its past records
+      and history stay visible to others, and reactivating it restores sign-in.
+      `admin@` cannot deactivate their own account ("You cannot deactivate your
+      own account.").
+- [ ] **QA-ACL-16** — Resetting a password to a temporary password of at least 8
+      characters lets the user sign in with it; the old password stops working.
+- [ ] **QA-ACL-17** — Every change above writes an audit row naming `admin@`,
+      the user changed, and the action (use the query in section 4.4). No
+      password appears in the audit details.
 
 ---
 
@@ -488,6 +521,26 @@ reorder points.
       a code review of the diff under test confirms no other module updates
       `quantity_on_hand` directly.
 
+### 6.7 Low-stock review (BR-IN-43, BR-IN-44, BR-PU-02)
+
+- [ ] **QA-INV-40** — `/inventory/low-stock` opens for the Custodian, the
+      Inventory Manager, and `admin@` (QA-ACL-06); every other role gets the
+      forbidden page. It lists every item whose available quantity is at
+      or below its reorder point, with its open Purchase Order (outstanding
+      quantity) and open Purchase Requisition (quantity not yet on a PO)
+      coverage. Items with a reorder point of zero are not listed.
+- [ ] **QA-INV-41** — A reorder alert notification opens the low-stock review.
+- [ ] **QA-INV-42** — The Custodian raises a reorder Purchase Requisition for one
+      item with **Create reorder purchase requisition** and a quantity they
+      enter. The PR has no requisition line, appears in the Purchasing **PR
+      queue**, and the item's row then shows it as coverage.
+- [ ] **QA-INV-43** — A second reorder PR for the same item while the first is
+      open is refused ("Reorder purchase requisition PR-… is already open for
+      <item>."), even when submitted from a stale page.
+- [ ] **QA-INV-44** — A reorder PR for an item that is no longer at or below its
+      reorder point is refused ("This item is no longer at or below its reorder
+      point."). The Inventory Manager sees the review but no create button.
+
 ---
 
 ## 7. Internal delivery
@@ -771,8 +824,8 @@ the Inventory Custodian. Supplier Discrepancy Reports (SDRs) are at
       open a receipt; a requester, requisition approver, or inventory manager ends
       at `/forbidden`. Only the Custodian can sign.
 
-**Not built yet** (do not run): attaching delivery receipts, invoices, or photos
-to a receipt or report.
+Attachments (delivery receipts, invoices, photos) on a supplier receipt are
+checked in QA-SH-07.
 
 ---
 
@@ -781,8 +834,16 @@ to a receipt or report.
 - [ ] **QA-SH-01** — The dashboard greets the user by name, shows the unread
       notification count or "no unread notifications", and groups the role's
       screens.
-- [ ] **QA-SH-02** — Unbuilt entries show "Later phase" and the dashboard itself
-      shows no fabricated counts. Dashboard count cards are not built yet.
+- [ ] **QA-SH-02** — No menu entry shows "later phase", and the dashboard shows
+      no fabricated counts.
+- [ ] **QA-SH-09** — Each role's dashboard shows its own count cards (for example
+      the requester's Active requests, Awaiting stock, Awaiting acceptance, and
+      Rejected to review). Each count matches the screen its card opens, and a
+      card never links to a screen the role cannot open.
+- [ ] **QA-SH-10** — The dashboard's action panels (for example the approver's
+      **Pending your approval**) list the same records as their full screens,
+      and **View all** opens that screen. An empty panel says so instead of
+      showing a blank box.
 - [ ] **QA-SH-03** — The notifications page lists newest first, distinguishes
       unread, and offers mark-one and mark-all-read actions.
 - [ ] **QA-SH-04** — Marking a notification read decrements the sidebar badge and
@@ -820,7 +881,7 @@ is listed for information; it does not replace a manual run.
 | 6 | Accounting returns a Purchase Order; revision reapproved | Purchase Order lifecycle tests | Ready |
 | 7 | Purchase Order balance cancelled while RF still needs items | Cancellation, demand-review, PR-cancellation, and discrepancy DB tests | Ready |
 | 8 | Two users reserve the last unit at the same time | Stock-concurrency DB test | Ready |
-| 9 | Stock at reorder point with a Purchase Order open | Reorder DB test; the low-stock review screen is not built | Ready (alert only) |
+| 9 | Stock at reorder point with a Purchase Order open | Reorder, low-stock, and reorder PR DB tests | Ready |
 | 10 | Same sales source line posted twice; late entry | Inventory DB tests | Ready |
 | 11 | Rejected RF corrected and resubmitted | Requisition DB tests | Ready |
 | 12 | User opens or calls another role's action | Authorization DB tests; manually run locally | Ready |
@@ -870,9 +931,6 @@ built, move its checks into the relevant section and update the baseline.
 | Gap | Where documented |
 | --- | --- |
 | Supplier return to the supplier (service only; no screen or action) | CONFLICTS C17; BR-SR-12 |
-| Low-stock review screen (reorder alerts are built) | PLAN phase 7; PHASE_CHECKLIST |
-| Dashboard count cards | PLAN phase 7; NAVIGATION |
-| System administrator account and role management screen | BUSINESS_RULES BR-AC-08 |
 | Running scenarios on the deployed site; Phase 5 migrations on hosted Supabase | PHASE_CHECKLIST 2026-11-24 note |
 
 ---

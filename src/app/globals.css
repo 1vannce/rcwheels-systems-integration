@@ -175,6 +175,9 @@
    * quantities line up down a column.
    */
   .data-table {
+    /* Contains visually hidden header text (sr-only is position: absolute), so
+       it scrolls with the table instead of widening the page on phones. */
+    position: relative;
     width: 100%;
     font-size: var(--text-sm);
     font-variant-numeric: tabular-nums;
@@ -196,6 +199,21 @@
   }
   .data-table tbody tr:hover {
     background: color-mix(in oklch, var(--muted) 55%, transparent);
+  }
+  /* On phones the table scrolls sideways, so keep the first column (usually
+     the item or form number) readable instead of wrapping it word by word. */
+  @media (width < 40rem) {
+    .data-table td:first-child,
+    .data-table th:first-child {
+      min-width: 9rem;
+    }
+  }
+
+  /* Document sheets (RF, AR, PR, PO, receipts, reports): the first column is
+     always the item. Keep it readable on narrow screens and on paper; the
+     table scrolls inside its section when the sheet is narrower. */
+  .print-document th:first-child {
+    min-width: 9rem;
   }
 
   /* Native select and textarea, matched to the Input primitive. */

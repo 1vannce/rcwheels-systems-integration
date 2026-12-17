@@ -295,8 +295,8 @@ export const dashboardConfigByRole: Record<AppRole, RoleDashboardConfig> = {
       {
         key: "low_stock",
         label: "Low stock items",
-        href: "/inventory/items",
-        screen: "inventory-item-list",
+        href: "/inventory/low-stock",
+        screen: "inventory-low-stock-review",
         icon: "alert-triangle",
         accent: "signal",
       },

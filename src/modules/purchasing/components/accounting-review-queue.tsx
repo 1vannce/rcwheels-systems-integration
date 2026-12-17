@@ -6,6 +6,7 @@ import { formatQuantity } from "@/modules/inventory";
 
 import type { PurchaseOrderDto } from "../types/purchasing.dto";
 import { formatPoNumber } from "../utils/po-number.util";
+import { formatPrNumber } from "../utils/pr-number.util";
 
 function formatMoney(value: number): string {
   return value.toLocaleString("en-PH", {
@@ -57,7 +58,7 @@ export function AccountingReviewQueue({ orders }: { orders: PurchaseOrderDto[] }
                   {order.supplierName} · prepared by {order.preparedByName}
                 </p>
                 {sourcePr !== null && (
-                  <p className="text-xs text-muted-foreground">Source PR #{sourcePr}</p>
+                  <p className="text-xs text-muted-foreground">Source PR {formatPrNumber(sourcePr)}</p>
                 )}
               </div>
               <div className="flex items-center gap-2">
