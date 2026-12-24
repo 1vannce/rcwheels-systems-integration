@@ -57,6 +57,18 @@ describe("AccountingReviewQueue", () => {
     expect(markup).toContain("7,200.00");
   });
 
+  it("shows the discount and subtracts it from the total", () => {
+    const markup = renderToStaticMarkup(
+      createElement(AccountingReviewQueue, {
+        orders: [{ ...order, discount: "50.00" }],
+      }),
+    );
+
+    expect(markup).toContain("Discount");
+    expect(markup).toContain(">50.00<");
+    expect(markup).toContain("7,150.00");
+  });
+
   it("requires opening the PO detail before Accounting can decide", () => {
     expect(renderQueue()).not.toContain("Approve purchase order");
   });
