@@ -65,7 +65,7 @@ describe("AccountingReviewQueue", () => {
     );
 
     expect(markup).toContain("Discount");
-    expect(markup).toContain("50.00");
+    expect(markup).toContain(">50.00<");
     expect(markup).toContain("7,150.00");
   });
 
